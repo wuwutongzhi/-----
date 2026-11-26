@@ -1,0 +1,53 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb281ee3bf0b054c82ac2347e9e782c, type: 3}
+  m_Name: Game Local
+  m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
+  m_GroupName: Game Local
+  m_GUID: 67fe62217ae124d4fb09d5f671a6e352
+  m_SerializeEntries:
+  - m_GUID: 07345ff66599c02478cc39f2e41bd9bd
+    m_Address: Game/UI/Stage
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 310b6d99f2df06e46b8b08ca44ca8f8f
+    m_Address: Game/UI/Computer
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 9303c4fbe2057e14d9ccb2d50b37fd03
+    m_Address: Game/UI/MainMenu
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: b0b4d85e8ef98b34485c3014006eef9d
+    m_Address: Game/UI/DesktopPet
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d551b93076fbde147b10cfb6d3260580
+    m_Address: Game/UI/Browser
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f154102410f4b8a488e9632e2fed442e
+    m_Address: Game/UI/Desktop
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  m_ReadOnly: 0
+  m_Settings: {fileID: 11400000, guid: 3822848ad3938b24f92f7fb06a890597, type: 2}
+  m_SchemaSet:
+    m_Schemas:
+    - {fileID: 11400000, guid: 070ee6227ea85ab4c9c8f8bf9fb2fff9, type: 2}
+    - {fileID: 11400000, guid: c68bb50fb46321749a30e59fdf6fe4fd, type: 2}

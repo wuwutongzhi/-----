@@ -1,0 +1,139 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0aaedd784ad49cc48a2b7c0c5627d0b1, type: 3}
+  m_Name: VivianAnimationLibrary
+  m_EditorClassIdentifier: Assembly-CSharp::DesktopGame.VivianAnimationLibrary
+  DefaultBodyId: ui_mainpage
+  DefaultFacialId: none
+  BodyClips:
+  - Id: ui_mainpage
+    DisplayName: "UI \u00B7 \u4E3B\u9875\u5F85\u673A"
+    Clip: {fileID: 7400000, guid: 8c17122e86ba1323793f3950cfc31ba2, type: 2}
+    FacingYawOffset: 107.5
+  - Id: ui_select_start
+    DisplayName: "UI \u00B7 \u9009\u4EBA\u5165\u573A"
+    Clip: {fileID: 7400000, guid: d0baf62ae6a4a8de94d7f9690c8d3d69, type: 2}
+    FacingYawOffset: -130.2
+  - Id: ui_select_loop
+    DisplayName: "UI \u00B7 \u9009\u4EBA\u5F85\u673A A"
+    Clip: {fileID: 7400000, guid: 2c96a897170dd32f8f37f9fbec79b6cd, type: 2}
+    FacingYawOffset: 62.2
+  - Id: ui_select_loop2
+    DisplayName: "UI \u00B7 \u9009\u4EBA\u5F85\u673A B"
+    Clip: {fileID: 7400000, guid: 46b29bae57936d9e9a73f80866592629, type: 2}
+    FacingYawOffset: 62.2
+  - Id: ui_detail
+    DisplayName: "UI \u00B7 \u8BE6\u60C5\u9875"
+    Clip: {fileID: 7400000, guid: 28a4372df86562228a1c1916364ee817, type: 2}
+    FacingYawOffset: 46.7
+  - Id: ui_equipment
+    DisplayName: "UI \u00B7 \u88C5\u5907\u9875"
+    Clip: {fileID: 7400000, guid: 2446a22fda9c864ef33128de4c232337, type: 2}
+    FacingYawOffset: 124.3
+  - Id: ui_skill
+    DisplayName: "UI \u00B7 \u6280\u80FD\u9875"
+    Clip: {fileID: 7400000, guid: 364411c4b92f1990d7fa6ffb3302bb63, type: 2}
+    FacingYawOffset: -141
+  - Id: ui_gacha_start
+    DisplayName: "\u62BD\u5361 \u00B7 \u51FA\u573A\u6F14\u51FA"
+    Clip: {fileID: 7400000, guid: 924ffa4c3e7b9cb431600832cb614710, type: 2}
+    FacingYawOffset: 0
+  - Id: ui_gacha_loop
+    DisplayName: "\u62BD\u5361 \u00B7 \u5F85\u673A A"
+    Clip: {fileID: 7400000, guid: b2c1f4b553e41467379e9b13f4890257, type: 2}
+    FacingYawOffset: 65.9
+  - Id: ui_gacha_loop2
+    DisplayName: "\u62BD\u5361 \u00B7 \u5F85\u673A B"
+    Clip: {fileID: 7400000, guid: 3b639df4263b87c297025624299f4e90, type: 2}
+    FacingYawOffset: 62.2
+  - Id: gal_idle
+    DisplayName: "\u5267\u60C5 \u00B7 \u5F85\u673A"
+    Clip: {fileID: 7400000, guid: 9e6c845f6b78254b89ee4aea36425b2c, type: 2}
+  - Id: pose_happy
+    DisplayName: "\u5267\u60C5 \u00B7 \u5F00\u5FC3\u7AD9\u59FF"
+    Clip: {fileID: 7400000, guid: e9cba70e30359a6970012c3b223ade00, type: 2}
+  - Id: pose_think
+    DisplayName: "\u5267\u60C5 \u00B7 \u601D\u8003\u7AD9\u59FF"
+    Clip: {fileID: 7400000, guid: c345652067aa9bbf99766dc4b49f4e6a, type: 2}
+  - Id: pose_excited_a
+    DisplayName: "\u5267\u60C5 \u00B7 \u7279\u522B\u59FF\u6001 A"
+    Clip: {fileID: 7400000, guid: a46962ffff2c2a9e456ae28885a0da88, type: 2}
+  - Id: pose_excited_b
+    DisplayName: "\u5267\u60C5 \u00B7 \u7279\u522B\u59FF\u6001 B"
+    Clip: {fileID: 7400000, guid: 905ec29deeaf3c629566e23c1ed44bd0, type: 2}
+  - Id: gal_shy
+    DisplayName: "\u5267\u60C5 \u00B7 \u5BB3\u7F9E\u7AD9\u59FF"
+    Clip: {fileID: 7400000, guid: 35a96b81c2315a6b3a2d6e0e617422b4, type: 2}
+  - Id: gal_surprise
+    DisplayName: "\u5267\u60C5 \u00B7 \u60CA\u8BB6\u7AD9\u59FF"
+    Clip: {fileID: 7400000, guid: ad9962bd71379c65293953374248d2a8, type: 2}
+  - Id: gal_sad
+    DisplayName: "\u5267\u60C5 \u00B7 \u96BE\u8FC7\u59FF\u6001 A"
+    Clip: {fileID: 7400000, guid: 89a60230b636705bb0a88d3e4bb58e89, type: 2}
+  - Id: gal_sad2
+    DisplayName: "\u5267\u60C5 \u00B7 \u96BE\u8FC7\u59FF\u6001 B"
+    Clip: {fileID: 7400000, guid: 9c76d6c43fcee316ae634bd1ebb5fd5f, type: 2}
+  - Id: gal_angry
+    DisplayName: "\u5267\u60C5 \u00B7 \u751F\u6C14\u7AD9\u59FF"
+    Clip: {fileID: 7400000, guid: 4fc833b948026c078134bfe5c178828f, type: 2}
+  - Id: maincity_idle
+    DisplayName: "\u4E3B\u57CE \u00B7 \u65E5\u5E38\u5F85\u673A"
+    Clip: {fileID: 7400000, guid: 3e33567f9006a9fffa3d58ecd1b060d6, type: 2}
+  FacialClips:
+  - Id: expr_idle
+    DisplayName: "Idle (\u5F85\u673A)"
+    Clip: {fileID: 7400000, guid: 192a0b6350eba7a4bb1051e1938ca54d, type: 2}
+  - Id: expr_happy
+    DisplayName: "Happy (\u5F00\u5FC3)"
+    Clip: {fileID: 7400000, guid: c936a98c65eb29f43b61855bbea766ef, type: 2}
+  - Id: expr_shy
+    DisplayName: "Shy (\u5BB3\u7F9E)"
+    Clip: {fileID: 7400000, guid: 6bd8fc80a102d114583b1bc93343ce0d, type: 2}
+  - Id: expr_surprise
+    DisplayName: "Surprise (\u60CA\u8BB6)"
+    Clip: {fileID: 7400000, guid: 4a33249e45fa532468281ff4258503f2, type: 2}
+  - Id: expr_think
+    DisplayName: "Think (\u601D\u8003)"
+    Clip: {fileID: 7400000, guid: f0d988efd8c94084c9d6f587a8d76f19, type: 2}
+  - Id: expr_special
+    DisplayName: "Special (\u7279\u522B)"
+    Clip: {fileID: 7400000, guid: adba70f785304304abe04381eaa0dd86, type: 2}
+  - Id: expr_sad
+    DisplayName: "Sad (\u96BE\u8FC7)"
+    Clip: {fileID: 7400000, guid: 3fdff56a3f000ad4c9b1991dd35c7cf0, type: 2}
+  - Id: expr_angry
+    DisplayName: "Angry (\u751F\u6C14)"
+    Clip: {fileID: 7400000, guid: 3d0413ee7f161c94cb5927706f329521, type: 2}
+  - Id: blink_idle
+    DisplayName: "Idle \u7728\u773C"
+    Clip: {fileID: 7400000, guid: 6e11d69de04a0c14db2c7acc3cd91ebf, type: 2}
+  - Id: blink_happy
+    DisplayName: "Happy \u7728\u773C"
+    Clip: {fileID: 7400000, guid: 3535c230bedc47d4b8f44766be861044, type: 2}
+  - Id: blink_shy
+    DisplayName: "Shy \u7728\u773C"
+    Clip: {fileID: 7400000, guid: 8eef9ac8ad3212a4faa115b4973296f9, type: 2}
+  - Id: blink_surprise
+    DisplayName: "Surprise \u7728\u773C"
+    Clip: {fileID: 7400000, guid: 036e0486b803852469f3b075131a7912, type: 2}
+  - Id: blink_think
+    DisplayName: "Think \u7728\u773C"
+    Clip: {fileID: 7400000, guid: 7f13ad36bed459f449df5635246de6bb, type: 2}
+  - Id: blink_special
+    DisplayName: "Special \u7728\u773C"
+    Clip: {fileID: 7400000, guid: 4c0ecf9147089de4690e094efa3c406c, type: 2}
+  - Id: blink_sad
+    DisplayName: "Sad \u7728\u773C"
+    Clip: {fileID: 7400000, guid: d854c3d42bf672c4b9821e79fe16f5d0, type: 2}
+  - Id: blink_angry
+    DisplayName: "Angry \u7728\u773C"
+    Clip: {fileID: 7400000, guid: 04e927fe3aad0374a8e79e269a507580, type: 2}

@@ -1,0 +1,10 @@
+{
+    "name": "WWDialogue.Editor",
+    "rootNamespace": "WWDialogue.Editor",
+    "references": [
+        "WWDialogue.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ]
+}

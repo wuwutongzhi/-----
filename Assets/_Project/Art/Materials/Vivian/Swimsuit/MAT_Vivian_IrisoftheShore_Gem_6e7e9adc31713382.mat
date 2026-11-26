@@ -1,0 +1,152 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: MAT_Vivian_IrisoftheShore_Gem_6e7e9adc31713382
+  m_Shader: {fileID: 4800000, guid: 5949413532e8dff4f96b7a9a9d65967a, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords:
+  - _ZZZ_NATIVE_MAPS
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: cb99da574d98be748a7c4d62817b31c1, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BumpMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LightTex:
+        m_Texture: {fileID: 2800000, guid: bf0f1125d24f5b24da5069b4d6e5f454, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MatCapTex:
+        m_Texture: {fileID: 2800000, guid: a0e29d197a06dfa4cbdd95bd7a161a2c, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MatCapTex2:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MatCapTex3:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MatCapTex4:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MatCapTex5:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MetallicGlossMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _OtherDataTex:
+        m_Texture: {fileID: 2800000, guid: e0cd269563d610b4ba66a0760c28bbf1, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _OtherDataTex2:
+        m_Texture: {fileID: 2800000, guid: e9d85df41e26c6e45805b0c30f14243d, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _AlbedoSmoothness: 0.11000001
+    - _AmbientInShadow: 0.32
+    - _AmbientWeight: 0
+    - _BumpScale: 0
+    - _CharacterLutWeight: 1
+    - _CullMode: 2
+    - _FallbackFresnelRim: 0.12
+    - _IsSkinMaterial: 0
+    - _MatCapBlend: 0
+    - _MatCapIntensity: 1
+    - _MatCapRefractDepth5: 0
+    - _Metallic: 0
+    - _MipBias: 0
+    - _OutlineDistanceScale: 0.55
+    - _OutlineLit: 0.85
+    - _OutlineMaxDistance: 4
+    - _OutlineUseBakedNormal: 1
+    - _OutlineVertexColorWeight: 0
+    - _OutlineWidth: 0
+    - _OutlineZOffset: 0
+    - _ReceiveShadowStrength: 0.35
+    - _RimGain: 0.65
+    - _RimSurfaceEnable: 1
+    - _RimWidthScale: 1
+    - _ShadowBiasScale: 0.65
+    - _ShadowOffset: 0.05
+    - _SkinMatId: 1
+    - _Smoothness: 0.35
+    - _SpecularIntensity: 0.45
+    - _UseBackfaceUV: 0
+    - _UseEmission: 0
+    - _UseEntityInfoY: 0
+    - _UseMatCap: 1
+    - _UseMatCapMask: 1
+    - _UseNativeMaps: 1
+    - _UseStandardMaps: 0
+    m_Colors:
+    - _AmbientTint: {r: 0.28, g: 0.28, b: 0.34, a: 1}
+    - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
+    - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
+    - _MatCapColor: {r: 1, g: 1, b: 1, a: 1}
+    - _MatCapColor1: {r: 0, g: 0.49104118, b: 1, a: 1}
+    - _MatCapColor2: {r: 1, g: 1, b: 1, a: 1}
+    - _MatCapColor3: {r: 1, g: 1, b: 1, a: 1}
+    - _MatCapColor4: {r: 1, g: 1, b: 1, a: 1}
+    - _MatCapColor5: {r: 1, g: 1, b: 1, a: 1}
+    - _MatCapParams1: {r: 3.59, g: 2.32, b: 0, a: 0}
+    - _MatCapParams2: {r: 1, g: 1, b: 0, a: 0}
+    - _MatCapParams3: {r: 1, g: 1, b: 0, a: 0}
+    - _MatCapParams4: {r: 1, g: 1, b: 0, a: 0}
+    - _MatCapParams5: {r: 1, g: 1, b: 0, a: 0}
+    - _MatCapRefract1: {r: 0, g: 0, b: 0, a: 0}
+    - _MatCapRefract2: {r: 0, g: 0, b: 0, a: 0}
+    - _MatCapRefract3: {r: 0, g: 0, b: 0, a: 0}
+    - _MatCapRefract4: {r: 0, g: 0, b: 0, a: 0}
+    - _MatCapRefract5: {r: 0, g: 0, b: 0, a: 0}
+    - _MatCapRefractDepth14: {r: 0, g: 0, b: 0, a: 0}
+    - _OutlineColor: {r: 1, g: 1, b: 1, a: 1}
+    - _OutlineColor2: {r: 1, g: 1, b: 1, a: 1}
+    - _OutlineColor3: {r: 1, g: 1, b: 1, a: 1}
+    - _OutlineColor4: {r: 1, g: 1, b: 1, a: 1}
+    - _OutlineColor5: {r: 1, g: 1, b: 1, a: 1}
+    - _PostFrontTint: {r: 1, g: 1, b: 1, a: 1}
+    - _PostShadowTint: {r: 0.97, g: 0.97, b: 1, a: 1}
+    - _PostShallowTint: {r: 0.99, g: 0.99, b: 1, a: 1}
+    - _PostSssTint: {r: 1, g: 0.9, b: 0.88, a: 1}
+    - _RimColor: {r: 1, g: 0.96, b: 0.94, a: 1}
+    - _ShadowColor: {r: 0.6, g: 0.6, b: 0.6, a: 1}
+    - _ShadowColor2: {r: 0.6, g: 0.6, b: 0.6, a: 1}
+    - _ShadowColor3: {r: 0.6, g: 0.6, b: 0.6, a: 1}
+    - _ShadowColor4: {r: 0.6, g: 0.6, b: 0.6, a: 1}
+    - _ShadowColor5: {r: 0.6, g: 0.6, b: 0.6, a: 1}
+    - _ShallowColor: {r: 0.8, g: 0.8, b: 0.8, a: 1}
+    - _ShallowColor2: {r: 0.8, g: 0.8, b: 0.8, a: 1}
+    - _ShallowColor3: {r: 0.8, g: 0.8, b: 0.8, a: 1}
+    - _ShallowColor4: {r: 0.8, g: 0.8, b: 0.8, a: 1}
+    - _ShallowColor5: {r: 0.8, g: 0.8, b: 0.8, a: 1}
+    - _SpecularColor: {r: 1, g: 1, b: 1, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

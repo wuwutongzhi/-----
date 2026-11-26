@@ -1,0 +1,125 @@
+.dialogue-window {
+    flex-grow: 1;
+}
+
+.dialogue-grow {
+    flex-grow: 1;
+    min-width: 0;
+}
+
+.dialogue-toolbar-label {
+    margin-left: 6px;
+    margin-right: 4px;
+    -unity-text-align: middle-left;
+}
+
+.dialogue-panel {
+    padding-left: 5px;
+    padding-right: 5px;
+}
+
+#dialogue-character-search {
+    align-self: stretch;
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.dialogue-header,
+.dialogue-horizontal {
+    flex-direction: row;
+    align-items: center;
+}
+
+.dialogue-header {
+    min-height: 26px;
+    justify-content: space-between;
+}
+
+.dialogue-header-title {
+    flex-grow: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    -unity-font-style: bold;
+}
+
+.dialogue-content {
+    margin-top: 3px;
+    padding-bottom: 5px;
+}
+
+.dialogue-category {
+    margin-top: 4px;
+    border-bottom-width: 1px;
+    border-bottom-color: rgba(128, 128, 128, 0.30);
+}
+
+.dialogue-row {
+    min-height: 22px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    -unity-text-align: middle-left;
+}
+
+.dialogue-selected,
+.dialogue-selected:hover {
+    background-color: rgba(67, 133, 206, 0.45);
+}
+
+.dialogue-line {
+    margin-bottom: 5px;
+    padding-top: 3px;
+    padding-right: 3px;
+    padding-bottom: 3px;
+    padding-left: 3px;
+    border-left-width: 2px;
+    border-left-color: rgba(128, 128, 128, 0.30);
+    background-color: rgba(128, 128, 128, 0.08);
+}
+
+.dialogue-selected-line {
+    border-left-color: rgb(67, 133, 206);
+    background-color: rgba(67, 133, 206, 0.15);
+}
+
+.dialogue-line-number {
+    min-width: 20px;
+    -unity-text-align: middle-center;
+}
+
+.dialogue-line-text {
+    min-height: 46px;
+    margin-top: 3px;
+    white-space: normal;
+}
+
+.dialogue-line-text .unity-base-text-field__input {
+    min-height: 42px;
+    white-space: normal;
+}
+
+.dialogue-detail-title {
+    margin-top: 7px;
+    margin-bottom: 4px;
+    white-space: normal;
+    -unity-font-style: bold;
+}
+
+#dialogue-details .unity-base-field {
+    margin-top: 3px;
+    margin-bottom: 3px;
+}
+
+#dialogue-details .unity-base-field__label {
+    min-width: 80px;
+    width: 82px;
+}
+
+.dialogue-hint {
+    margin-top: 5px;
+    margin-bottom: 5px;
+    white-space: normal;
+    opacity: 0.74;
+}

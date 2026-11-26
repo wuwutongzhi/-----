@@ -1,0 +1,6 @@
+{
+    "name": "WWSave.Editor",
+    "rootNamespace": "WWSave.Editor",
+    "references": ["WWSave.Runtime"],
+    "includePlatforms": ["Editor"]
+}

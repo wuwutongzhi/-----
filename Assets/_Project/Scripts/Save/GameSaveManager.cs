@@ -1,0 +1,291 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Cysharp.Threading.Tasks;
+using UnityEngine;
+using WWSave;
+
+namespace DesktopGame
+{
+    public static class VivianOutfitIds
+    {
+        public const string Default = "default";
+        public const string Swimsuit = "swimsuit";
+
+        public static string Normalize(string id)
+        {
+            if (!string.IsNullOrEmpty(id) && id.Equals(Swimsuit, StringComparison.OrdinalIgnoreCase))
+                return Swimsuit;
+            return Default;
+        }
+    }
+
+    [Serializable]
+    public sealed class PetRadialSaveState
+    {
+        public string[] SlotActionIds;
+        public string ActiveOutfitId = VivianOutfitIds.Default;
+    }
+
+    public readonly struct ManualSlotInfo
+    {
+        public readonly int Index;
+        public readonly string SlotId;
+        public readonly string Title;
+        public readonly SaveSlot SavedSlot;
+        public bool IsOccupied => SavedSlot != null && SavedSlot.Error == SaveError.None;
+
+        public ManualSlotInfo(int index, string slotId, string title, SaveSlot savedSlot)
+        {
+            Index = index;
+            SlotId = slotId;
+            Title = title;
+            SavedSlot = savedSlot;
+        }
+    }
+
+    /// <summary>
+    /// Global save service built on WWSave.SaveSystem.
+    /// Supports AutoSave vs ManualSave preference, 5 selectable manual slots, and automatic slots.
+    /// </summary>
+    public sealed class GameSaveManager : ISaveable<PetRadialSaveState>, IDisposable
+    {
+        public const int ManualSlotCount = 5;
+        private const string AutoSaveSettingKey = "save_mode_auto";
+
+        private readonly SaveSystem _saveSystem;
+        private readonly IDisposable _registration;
+        private string[] _radialSlotIds = PetActionCatalog.NormalizeSlots(null);
+        private string _activeOutfitId = VivianOutfitIds.Default;
+        private bool _settingsLoaded;
+
+        public string SaveId => "pet_radial_wheel";
+        public bool IsAutoSave { get; private set; } = true;
+        public bool HasUnsavedChanges { get; private set; }
+        public string ActiveSlotId => _saveSystem.ActiveSlotId;
+        public string SaveDirectory => _saveSystem.DirectoryPath;
+        public IReadOnlyList<string> RadialSlotIds => _radialSlotIds;
+        public string ActiveOutfitId => _activeOutfitId;
+
+        public event Action RadialSlotsChanged;
+        public event Action<string> OutfitChanged;
+        public event Action<bool> SaveModeChanged;
+        public event Action<bool> DirtyStateChanged;
+
+        public GameSaveManager()
+        {
+            _saveSystem = new SaveSystem(directory: null, sceneLoader: null, automaticSlots: 3);
+            _registration = _saveSystem.Register(this);
+        }
+
+        public void Dispose()
+        {
+            _registration?.Dispose();
+        }
+
+        public static string GetManualSlotId(int slotIndex) => $"manual-slot-{slotIndex + 1}";
+        public static string GetManualSlotTitle(int slotIndex) => $"存档槽 {slotIndex + 1}";
+
+        public async UniTask EnsureSettingsLoadedAsync()
+        {
+            if (_settingsLoaded)
+                return;
+
+            try
+            {
+                IsAutoSave = await _saveSystem.Settings.GetAsync(AutoSaveSettingKey, true).AsUniTask();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[GameSaveManager] Failed to load save mode setting, defaulting to AutoSave: {ex.Message}");
+                IsAutoSave = true;
+            }
+            _settingsLoaded = true;
+            SaveModeChanged?.Invoke(IsAutoSave);
+        }
+
+        public async UniTask SetAutoSaveAsync(bool autoSave)
+        {
+            await EnsureSettingsLoadedAsync();
+            if (IsAutoSave == autoSave)
+                return;
+
+            IsAutoSave = autoSave;
+            SaveModeChanged?.Invoke(IsAutoSave);
+            try
+            {
+                await _saveSystem.Settings.SetAsync(AutoSaveSettingKey, autoSave).AsUniTask();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogException(ex);
+            }
+        }
+
+        public async UniTask<IReadOnlyList<SaveSlot>> ListValidSlotsAsync()
+        {
+            var result = await _saveSystem.ListSlotsAsync().AsUniTask();
+            if (!result.Success || result.Value == null)
+                return Array.Empty<SaveSlot>();
+
+            return result.Value.Where(s => s != null && s.Error == SaveError.None).ToArray();
+        }
+
+        public async UniTask<ManualSlotInfo[]> GetManualSlotsStatusAsync()
+        {
+            var all = await ListValidSlotsAsync();
+            var byId = new Dictionary<string, SaveSlot>(StringComparer.Ordinal);
+            for (int i = 0; i < all.Count; i++)
+                byId[all[i].Id] = all[i];
+
+            var list = new ManualSlotInfo[ManualSlotCount];
+            for (int i = 0; i < ManualSlotCount; i++)
+            {
+                string id = GetManualSlotId(i);
+                byId.TryGetValue(id, out var existing);
+                list[i] = new ManualSlotInfo(i, id, GetManualSlotTitle(i), existing);
+            }
+            return list;
+        }
+
+        public async UniTask<SaveSlot> GetLatestAutoSlotAsync()
+        {
+            var all = await ListValidSlotsAsync();
+            for (int i = 0; i < all.Count; i++)
+            {
+                if (all[i].IsAutomatic)
+                    return all[i];
+            }
+            return null;
+        }
+
+        public async UniTask<bool> StartNewGameAsync()
+        {
+            await EnsureSettingsLoadedAsync();
+            var result = await _saveSystem.StartNewGameAsync().AsUniTask();
+            if (!result.Success)
+            {
+                Debug.LogError($"[GameSaveManager] StartNewGame failed: {result.Error} - {result.Message}");
+                return false;
+            }
+            SetDirty(false);
+            return true;
+        }
+
+        public async UniTask<bool> LoadSlotAsync(string slotId)
+        {
+            await EnsureSettingsLoadedAsync();
+            var result = await _saveSystem.LoadAsync(slotId).AsUniTask();
+            if (!result.Success)
+            {
+                Debug.LogError($"[GameSaveManager] Load '{slotId}' failed: {result.Error} - {result.Message}");
+                return false;
+            }
+            SetDirty(false);
+            return true;
+        }
+
+        public async UniTask<bool> DeleteSlotAsync(string slotId)
+        {
+            var result = await _saveSystem.DeleteAsync(slotId).AsUniTask();
+            return result.Success;
+        }
+
+        /// <summary>
+        /// Applies edited radial slots in memory. In AutoSave mode, immediately commits an automatic WWSave slot.
+        /// In ManualSave mode, marks unsaved changes so the player saves to a chosen manual slot via Start -> Save.
+        /// </summary>
+        public async UniTask<bool> SetRadialSlotsAsync(IReadOnlyList<string> newSlotIds)
+        {
+            await EnsureSettingsLoadedAsync();
+            _radialSlotIds = PetActionCatalog.NormalizeSlots(newSlotIds);
+            RadialSlotsChanged?.Invoke();
+
+            if (IsAutoSave)
+            {
+                string label = $"自动存档 · {DateTime.Now:MM-dd HH:mm}";
+                var result = await _saveSystem.SaveAutomaticAsync(label).AsUniTask();
+                if (!result.Success)
+                {
+                    Debug.LogError($"[GameSaveManager] AutoSave failed: {result.Error} - {result.Message}");
+                    SetDirty(true);
+                    return false;
+                }
+                SetDirty(false);
+                return true;
+            }
+
+            SetDirty(true);
+            return true;
+        }
+
+        public async UniTask<SaveResult<SaveSlot>> SaveToManualSlotAsync(int slotIndex)
+        {
+            await EnsureSettingsLoadedAsync();
+            int clamped = Mathf.Clamp(slotIndex, 0, ManualSlotCount - 1);
+            string slotId = GetManualSlotId(clamped);
+            string displayName = GetManualSlotTitle(clamped);
+            var result = await _saveSystem.SaveAsync(slotId, displayName).AsUniTask();
+            if (result.Success)
+                SetDirty(false);
+            else
+                Debug.LogError($"[GameSaveManager] SaveToManualSlot({slotId}) failed: {result.Error} - {result.Message}");
+            return result;
+        }
+
+        public async UniTask<bool> SetOutfitAsync(string outfitId)
+        {
+            await EnsureSettingsLoadedAsync();
+            string normalized = VivianOutfitIds.Normalize(outfitId);
+            if (_activeOutfitId == normalized)
+                return true;
+
+            _activeOutfitId = normalized;
+            OutfitChanged?.Invoke(_activeOutfitId);
+
+            if (IsAutoSave)
+            {
+                string label = $"自动存档 · {DateTime.Now:MM-dd HH:mm}";
+                var result = await _saveSystem.SaveAutomaticAsync(label).AsUniTask();
+                if (!result.Success)
+                {
+                    Debug.LogError($"[GameSaveManager] AutoSave after outfit change failed: {result.Error} - {result.Message}");
+                    SetDirty(true);
+                    return false;
+                }
+                SetDirty(false);
+                return true;
+            }
+
+            SetDirty(true);
+            return true;
+        }
+
+        public PetRadialSaveState CaptureState()
+        {
+            var copy = new string[_radialSlotIds.Length];
+            Array.Copy(_radialSlotIds, copy, _radialSlotIds.Length);
+            return new PetRadialSaveState
+            {
+                SlotActionIds = copy,
+                ActiveOutfitId = _activeOutfitId
+            };
+        }
+
+        public void RestoreState(PetRadialSaveState state)
+        {
+            _radialSlotIds = PetActionCatalog.NormalizeSlots(state?.SlotActionIds);
+            _activeOutfitId = VivianOutfitIds.Normalize(state?.ActiveOutfitId);
+            RadialSlotsChanged?.Invoke();
+            OutfitChanged?.Invoke(_activeOutfitId);
+        }
+
+        private void SetDirty(bool dirty)
+        {
+            if (HasUnsavedChanges == dirty)
+                return;
+            HasUnsavedChanges = dirty;
+            DirtyStateChanged?.Invoke(dirty);
+        }
+    }
+}

@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e1b1a2671e5994498b5faa8d3924c9d, type: 3}
+  m_Name: Conv_Vivian_Daily_4
+  m_EditorClassIdentifier: WWDialogue.Runtime::WWDialogue.DialogueConversation
+  _id: Conv_Vivian_Daily_4
+  _title: "\u65E5\u5E38\xB7\u8F6C\u5708"
+  _lines:
+  - _id: Conv_Vivian_Daily_4_l0
+    _speaker: {fileID: 11400000, guid: 2bc3021e244570546861aa864413a2a9, type: 2}
+    _text: "\u8FD9\u5957\u88D9\u6446\u5728\u5149\u7EBF\u4E0B\u662F\u4E0D\u662F\u5F88\u597D\u770B\uFF1F\u53F3\u952E\u8BA9\u6211\u8F6C\u4E2A\u5708\u7ED9\u4F60\u770B\u4E5F\u53EF\u4EE5\u54E6\uFF01"
+    _facingMode: 0
+    _facingTarget: {fileID: 0}
+    _expressionKey: Special
+    _voice: {fileID: 0}
+    _soundEffect: {fileID: 0}

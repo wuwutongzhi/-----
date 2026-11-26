@@ -1,0 +1,68 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: MAT_Vivian_IrisoftheShore_Body_1_T_510148a3534304ce
+  m_Shader: {fileID: 4800000, guid: 604ddc4a22dda8343a56916c1ca7735e, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords:
+  - _ZZZ_NATIVE_MAPS
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: ac3e872f459c6f648aa576d18208ed1d, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LightTex:
+        m_Texture: {fileID: 2800000, guid: 1b8a75b335284794282648c4238919d1, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _OtherDataTex:
+        m_Texture: {fileID: 2800000, guid: 588e3068db762e946b951dc6a4051aa6, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _OtherDataTex2:
+        m_Texture: {fileID: 2800000, guid: 0a9478ba42e3f62418a7b55c48437ff3, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _AlbedoSmoothness: 0.11000001
+    - _AlphaScale: 0.65
+    - _AmbientInShadow: 0.32
+    - _AmbientWeight: 0
+    - _ApplyCharacterLut: 1
+    - _BumpScale: 1
+    - _CullMode: 2
+    - _ReceiveShadowStrength: 0.25
+    - _ShadowOffset: 0.04
+    - _Smoothness: 0.45
+    - _SpecularIntensity: 0.35
+    - _UseNativeMaps: 1
+    m_Colors:
+    - _AmbientTint: {r: 0.3, g: 0.3, b: 0.36, a: 1}
+    - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
+    - _PostFrontTint: {r: 1, g: 0.99, b: 0.98, a: 1}
+    - _PostShadowTint: {r: 0.9, g: 0.88, b: 0.96, a: 1}
+    - _PostShallowTint: {r: 0.96, g: 0.95, b: 1, a: 1}
+    - _PostSssTint: {r: 1, g: 0.9, b: 0.92, a: 1}
+    - _ShadowColor: {r: 0.80392164, g: 0.79215693, b: 0.87843144, a: 1}
+    - _ShallowColor: {r: 0.854902, g: 0.8745099, b: 0.90196085, a: 1}
+    - _SpecularColor: {r: 1, g: 1, b: 1, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

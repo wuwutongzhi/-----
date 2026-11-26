@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e1b1a2671e5994498b5faa8d3924c9d, type: 3}
+  m_Name: Conv_Vivian_First
+  m_EditorClassIdentifier: WWDialogue.Runtime::WWDialogue.DialogueConversation
+  _id: Conv_Vivian_First
+  _title: "\u521D\u89C1\u95EE\u5019"
+  _lines:
+  - _id: Conv_Vivian_First_l0
+    _speaker: {fileID: 11400000, guid: 2bc3021e244570546861aa864413a2a9, type: 2}
+    _text: "\u547C\u2014\u2014\u7EC8\u4E8E\u6765\u5230\u4F60\u7684\u684C\u9762\u4E0A\u4E86\u5462\u3002\u521D\u6B21\u89C1\u9762\uFF0C\u6211\u662F\u8587\u8587\u5B89\u3002"
+    _facingMode: 0
+    _facingTarget: {fileID: 0}
+    _expressionKey: Happy
+    _voice: {fileID: 0}
+    _soundEffect: {fileID: 0}
+  - _id: Conv_Vivian_First_l1
+    _speaker: {fileID: 11400000, guid: 2bc3021e244570546861aa864413a2a9, type: 2}
+    _text: "\u4EE5\u540E\u5DE5\u4F5C\u6216\u6478\u9C7C\u7684\u65F6\u5019\uFF0C\u6211\u90FD\u4F1A\u5B89\u9759\u5730\u966A\u5728\u4F60\u8EAB\u8FB9\u54E6\u3002"
+    _facingMode: 0
+    _facingTarget: {fileID: 0}
+    _expressionKey: Shy
+    _voice: {fileID: 0}
+    _soundEffect: {fileID: 0}

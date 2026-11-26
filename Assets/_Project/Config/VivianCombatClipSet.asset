@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 030e9b7f6aa90f4499ffdb2be023b463, type: 3}
+  m_Name: VivianCombatClipSet
+  m_EditorClassIdentifier: Assembly-CSharp::DesktopGame.VivianCombatClipSet
+  IdleLoop: {fileID: 7400000, guid: dabaf162175988348abae2de3a6218a1, type: 2}
+  WalkStart: {fileID: 7400000, guid: c4d3f479acbf4574890d350f8b02d8e3, type: 2}
+  WalkLoop: {fileID: 7400000, guid: c6532dc2dc2a6c249b5b7ff85a66d284, type: 2}
+  WalkEnd: {fileID: 7400000, guid: f025823948b70764a979decb14861eb1, type: 2}
+  RunLoop: {fileID: 7400000, guid: cb12c05946d9f414e900f94c5cd63a7e, type: 2}
+  RunEnd: {fileID: 7400000, guid: 45a99909d9081e24ea45a43296b5bfb1, type: 2}
+  TurnBack: {fileID: 7400000, guid: 8214d3b3ec2a7a04f81f34ded77834c5, type: 2}
+  EvadeFront: {fileID: 7400000, guid: b2e28be1d7b27a1438e8c8c6895248e6, type: 2}
+  EvadeBack: {fileID: 7400000, guid: bf1297da035ea8b4184a55bd127d88b8, type: 2}
+  AttackRush: {fileID: 7400000, guid: d940b7061a348794eb59313cbbfb79a2, type: 2}
+  AttackRushEnd: {fileID: 7400000, guid: e2e517e421cc9eb4594b44ecb17862cd, type: 2}
+  AttackNormal:
+  - {fileID: 7400000, guid: e6e786d04430131449ff1da2f4b92d42, type: 2}
+  - {fileID: 7400000, guid: c257fc37c229ac142a75a9570dd3f2fe, type: 2}
+  - {fileID: 7400000, guid: 75ecf52028860784e8bed316fd80d117, type: 2}
+  - {fileID: 7400000, guid: 75b568d6863f0b54da81ba2c2ee8ba2f, type: 2}
+  AttackNormalEnd:
+  - {fileID: 7400000, guid: 85027f71c68477d43a0532082aaedeb8, type: 2}
+  - {fileID: 7400000, guid: 1ea3117e2efe66c4fa7a028b8d9a1fa0, type: 2}
+  - {fileID: 7400000, guid: aa8c41aa6ff44814f8220c19faea2c99, type: 2}
+  - {fileID: 7400000, guid: 6ba072cddb59a65458023464a186e65a, type: 2}
+  AttackExSpecial: {fileID: 7400000, guid: e12a644f62a72bd488817745b0c3c892, type: 2}
+  AttackExSpecialEnd: {fileID: 7400000, guid: 5416df5927b05ba45a7aa441e6017cc1, type: 2}
+  UltimateStart: {fileID: 7400000, guid: ffa5966e78ceedb42958f56e5aa3b3e3, type: 2}
+  UltimateMain: {fileID: 7400000, guid: ab05c4fe55d801047a59306fb5ce4719, type: 2}
+  UltimateEnd: {fileID: 7400000, guid: 1d50dd734ace5ad4098b952c2a388bd4, type: 2}
+  FacialIdle: {fileID: 7400000, guid: 192a0b6350eba7a4bb1051e1938ca54d, type: 2}
+  FacialFocus: {fileID: 7400000, guid: 3d0413ee7f161c94cb5927706f329521, type: 2}
+  FacialSpecial: {fileID: 7400000, guid: adba70f785304304abe04381eaa0dd86, type: 2}
+  FacialHappy: {fileID: 7400000, guid: c936a98c65eb29f43b61855bbea766ef, type: 2}

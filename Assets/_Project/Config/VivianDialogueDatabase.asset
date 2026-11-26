@@ -1,0 +1,95 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8fee7805e18655f42b051a9f1d3fb809, type: 3}
+  m_Name: VivianDialogueDatabase
+  m_EditorClassIdentifier: WWDialogue.Runtime::WWDialogue.DialogueDatabase
+  _characters:
+  - {fileID: 11400000, guid: 2bc3021e244570546861aa864413a2a9, type: 2}
+  _entries:
+  - _id: vivian_first
+    _owner: {fileID: 11400000, guid: 2bc3021e244570546861aa864413a2a9, type: 2}
+    _category: 0
+    _triggers: 2
+    _requiredEventKey: 
+    _affinityCharacter: {fileID: 0}
+    _minimumAffinity: 0
+    _triggerEventKey: 
+    _priority: 300
+    _playLimit: 1
+    _weight: 1
+    _requiredCompletedEntryId: 
+    _conversation: {fileID: 11400000, guid: 8337cbe57a2319943800fd5bf7aa26dc, type: 2}
+  - _id: vivian_second
+    _owner: {fileID: 11400000, guid: 2bc3021e244570546861aa864413a2a9, type: 2}
+    _category: 1
+    _triggers: 2
+    _requiredEventKey: 
+    _affinityCharacter: {fileID: 0}
+    _minimumAffinity: 0
+    _triggerEventKey: 
+    _priority: 200
+    _playLimit: 1
+    _weight: 1
+    _requiredCompletedEntryId: vivian_first
+    _conversation: {fileID: 11400000, guid: 9896b3005acdddc4ca8f8a9ef78eb59c, type: 2}
+  - _id: vivian_daily_1
+    _owner: {fileID: 11400000, guid: 2bc3021e244570546861aa864413a2a9, type: 2}
+    _category: 2
+    _triggers: 2
+    _requiredEventKey: 
+    _affinityCharacter: {fileID: 0}
+    _minimumAffinity: 0
+    _triggerEventKey: 
+    _priority: 100
+    _playLimit: 0
+    _weight: 1
+    _requiredCompletedEntryId: 
+    _conversation: {fileID: 11400000, guid: b0a22aef2e7b4e64fa4a81c66802b291, type: 2}
+  - _id: vivian_daily_2
+    _owner: {fileID: 11400000, guid: 2bc3021e244570546861aa864413a2a9, type: 2}
+    _category: 2
+    _triggers: 2
+    _requiredEventKey: 
+    _affinityCharacter: {fileID: 0}
+    _minimumAffinity: 0
+    _triggerEventKey: 
+    _priority: 100
+    _playLimit: 0
+    _weight: 1
+    _requiredCompletedEntryId: 
+    _conversation: {fileID: 11400000, guid: 162cb797768db8749ae058e097432f43, type: 2}
+  - _id: vivian_daily_3
+    _owner: {fileID: 11400000, guid: 2bc3021e244570546861aa864413a2a9, type: 2}
+    _category: 2
+    _triggers: 2
+    _requiredEventKey: 
+    _affinityCharacter: {fileID: 0}
+    _minimumAffinity: 0
+    _triggerEventKey: 
+    _priority: 100
+    _playLimit: 0
+    _weight: 1
+    _requiredCompletedEntryId: 
+    _conversation: {fileID: 11400000, guid: 1f9866b062181014bbaad4ad2c2bc0a0, type: 2}
+  - _id: vivian_daily_4
+    _owner: {fileID: 11400000, guid: 2bc3021e244570546861aa864413a2a9, type: 2}
+    _category: 2
+    _triggers: 2
+    _requiredEventKey: 
+    _affinityCharacter: {fileID: 0}
+    _minimumAffinity: 0
+    _triggerEventKey: 
+    _priority: 100
+    _playLimit: 0
+    _weight: 1
+    _requiredCompletedEntryId: 
+    _conversation: {fileID: 11400000, guid: c8f5c65474e9d384d90736c99e4eeffd, type: 2}

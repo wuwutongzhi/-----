@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e1b1a2671e5994498b5faa8d3924c9d, type: 3}
+  m_Name: Conv_Vivian_Daily_2
+  m_EditorClassIdentifier: WWDialogue.Runtime::WWDialogue.DialogueConversation
+  _id: Conv_Vivian_Daily_2
+  _title: "\u65E5\u5E38\xB7\u5BB3\u7F9E"
+  _lines:
+  - _id: Conv_Vivian_Daily_2_l0
+    _speaker: {fileID: 11400000, guid: 2bc3021e244570546861aa864413a2a9, type: 2}
+    _text: "\u8BF6\u3001\u7A81\u7136\u4E00\u76F4\u6233\u6211\u5E72\u561B\u5440\u2026\u2026\u867D\u7136\u6211\u4E0D\u8BA8\u538C\u5C31\u662F\u4E86\u3002"
+    _facingMode: 0
+    _facingTarget: {fileID: 0}
+    _expressionKey: Shy
+    _voice: {fileID: 0}
+    _soundEffect: {fileID: 0}

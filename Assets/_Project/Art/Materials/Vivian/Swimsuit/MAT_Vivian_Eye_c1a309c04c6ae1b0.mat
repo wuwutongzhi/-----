@@ -1,0 +1,69 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: MAT_Vivian_Eye_c1a309c04c6ae1b0
+  m_Shader: {fileID: 4800000, guid: 20edaa3721655e14d8f6f9de2d4e4dca, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: 2008
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: 786ac53c13675ac4a8a96785cf5b97b3, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _CorneaMask:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _EyeColorMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _AlphaClip: 0
+    - _AmbientInShadow: 0.35
+    - _AmbientWeight: 0
+    - _CharacterLutWeight: 1
+    - _CorneaCurvature: 1.6
+    - _CorneaHighlightSize: 0.1
+    - _CorneaHighlightStrength: 0.15
+    - _DstBlend: 10
+    - _FeatureThroughAlpha: 1
+    - _IrisMinBrightness: 0.78
+    - _PremultiplyAlpha: 1
+    - _ReceiveShadowStrength: 0.1
+    - _RimGain: 0
+    - _RimSurfaceEnable: 0
+    - _RimWidthScale: 1
+    - _Smoothness: 0.88
+    - _SpecularIntensity: 0.45
+    - _SrcBlend: 1
+    - _UseEyeLut: 0
+    - _ZWrite: 0
+    m_Colors:
+    - _AmbientTint: {r: 0.35, g: 0.35, b: 0.4, a: 1}
+    - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
+    - _CorneaCenterUV: {r: 0.5, g: 0.5, b: 0, a: 0}
+    - _CorneaHighlightColor: {r: 1, g: 0.99, b: 0.98, a: 1}
+    - _RimColor: {r: 1, g: 1, b: 1, a: 1}
+    - _ShadowColor: {r: 0.9, g: 0.777828, b: 0.777828, a: 1}
+    - _ShallowColor: {r: 0.95, g: 0.88214284, b: 0.88214284, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1
