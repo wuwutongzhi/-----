@@ -468,6 +468,95 @@ MonoBehaviour:
   - {fileID: -6288072647309666549}
   - {fileID: 7518938298396184218}
   - {fileID: -1410297666881709256}
+  - {fileID: 693869979943332986}
+--- !u!114 &693869979943332986
+MonoBehaviour:
+  m_ObjectHideFlags: 3
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f89e3bd5e763d24f8fc0d6cc6d18134, type: 3}
+  m_Name: WWZZZPipelineVolume
+  m_EditorClassIdentifier: WWShader.Runtime::WWShader.ZZZ.WWZZZPipelineVolume
+  active: 1
+  enablePipeline:
+    m_OverrideState: 1
+    m_Value: 0
+  showcaseMode:
+    m_OverrideState: 1
+    m_Value: 0
+  enableHairShadow:
+    m_OverrideState: 1
+    m_Value: 1
+  enableEyeThroughHair:
+    m_OverrideState: 1
+    m_Value: 1
+  eyeThroughIntensity:
+    m_OverrideState: 1
+    m_Value: 1
+  enableCharacterLut:
+    m_OverrideState: 1
+    m_Value: 1
+  customCharacterLut:
+    m_OverrideState: 1
+    m_Value: {fileID: 0}
+  lutIntensity:
+    m_OverrideState: 1
+    m_Value: 0.65
+  lutExposure:
+    m_OverrideState: 1
+    m_Value: 1
+  lutCharacterOnly:
+    m_OverrideState: 1
+    m_Value: 1
+  enableScreenSpaceRim:
+    m_OverrideState: 1
+    m_Value: 1
+  rimWidth:
+    m_OverrideState: 1
+    m_Value: 1
+  rimIntensity:
+    m_OverrideState: 1
+    m_Value: 0.75
+  globalRimColor:
+    m_OverrideState: 1
+    m_Value: {r: 1, g: 1, b: 1, a: 1}
+  enableTransparentPass:
+    m_OverrideState: 1
+    m_Value: 1
+  enableNapBloom:
+    m_OverrideState: 1
+    m_Value: 1
+  bloomThreshold:
+    m_OverrideState: 1
+    m_Value: 0.88
+  bloomPrefilterGain:
+    m_OverrideState: 1
+    m_Value: 1
+  bloomIntensity:
+    m_OverrideState: 1
+    m_Value: 0.32
+  bloomLevelWeights:
+    m_OverrideState: 1
+    m_Value: {x: 0.38, y: 0.3, z: 0.22, w: 0.14}
+  entityParams:
+    m_OverrideState: 1
+    m_Value: {x: 1, y: 1, z: 0, w: 1}
+  rimStyle:
+    m_OverrideState: 1
+    m_Value: {x: 1, y: 0, z: 1, w: 1}
+  showcaseAmbientColor:
+    m_OverrideState: 1
+    m_Value: {r: 0.26, g: 0.26, b: 0.31, a: 1}
+  showcaseAmbientBlend:
+    m_OverrideState: 1
+    m_Value: 0
+  debugView:
+    m_OverrideState: 1
+    m_Value: 0
 --- !u!114 &853819529557874667
 MonoBehaviour:
   m_ObjectHideFlags: 3
