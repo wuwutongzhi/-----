@@ -1,17 +1,9 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace WWDialogue
 {
-    public enum DialogueCategory
-    {
-        First,
-        Second,
-        Daily,
-        AfterEvent,
-        Story
-    }
-
     [Flags]
     public enum DialogueTrigger
     {
@@ -26,30 +18,28 @@ namespace WWDialogue
     {
         [SerializeField, HideInInspector] private string _id = string.Empty;
         [SerializeField] private DialogueCharacter _owner;
-        [SerializeField] private DialogueCategory _category;
+        [SerializeField] private string _groupTag = "默认";
         [SerializeField] private DialogueTrigger _triggers = DialogueTrigger.Click;
-        [SerializeField] private string _requiredEventKey = string.Empty;
-        [SerializeField] private DialogueCharacter _affinityCharacter;
-        [SerializeField] private int _minimumAffinity;
         [SerializeField] private string _triggerEventKey = string.Empty;
-        [SerializeField] private int _priority;
+        [SerializeField] private int _priority = 100;
         [SerializeField, Min(0)] private int _playLimit;
         [SerializeField, Min(0)] private int _weight = 1;
-        [SerializeField] private string _requiredCompletedEntryId = string.Empty;
+        [SerializeField] private bool _avoidImmediateRepeat = true;
+        [SerializeField] private DialogueInterruptPolicy _interruptPolicy = DialogueInterruptPolicy.InterruptLowerPriority;
+        [SerializeField] private List<DialogueCondition> _conditions = new List<DialogueCondition>();
         [SerializeField] private DialogueConversation _conversation;
 
         public string Id => _id;
         public DialogueCharacter Owner => _owner;
-        public DialogueCategory Category => _category;
+        public string GroupTag => string.IsNullOrWhiteSpace(_groupTag) ? "默认" : _groupTag;
         public DialogueTrigger Triggers => _triggers;
-        public string RequiredEventKey => _requiredEventKey;
-        public DialogueCharacter AffinityCharacter => _affinityCharacter;
-        public int MinimumAffinity => _minimumAffinity;
         public string TriggerEventKey => _triggerEventKey;
         public int Priority => _priority;
         public int PlayLimit => _playLimit;
         public int Weight => _weight;
-        public string RequiredCompletedEntryId => _requiredCompletedEntryId;
+        public bool AvoidImmediateRepeat => _avoidImmediateRepeat;
+        public DialogueInterruptPolicy InterruptPolicy => _interruptPolicy;
+        public IReadOnlyList<DialogueCondition> Conditions => _conditions;
         public DialogueConversation Conversation => _conversation;
     }
 }

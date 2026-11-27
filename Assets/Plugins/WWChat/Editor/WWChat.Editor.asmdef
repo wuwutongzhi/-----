@@ -1,0 +1,10 @@
+{
+    "name": "WWChat.Editor",
+    "rootNamespace": "WWChat.Editor",
+    "references": [
+        "WWChat.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ]
+}

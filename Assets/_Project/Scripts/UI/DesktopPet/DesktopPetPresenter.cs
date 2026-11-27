@@ -16,6 +16,7 @@ namespace DesktopGame
         [Inject] private PetWorldStage _petStage;
         [Inject] private DialogueService _dialogueService;
         [Inject] private DialogueCharacter _vivianDialogueCharacter;
+        [Inject] private VivianDialogueActor _vivianDialogueActor;
         [Inject] private DesktopSession _session;
         [Inject] private GameSaveManager _saveManager;
 
@@ -41,7 +42,10 @@ namespace DesktopGame
             {
                 _saveManager.RadialSlotsChanged += RefreshRadialLabels;
                 _saveManager.OutfitChanged += OnOutfitChanged;
+                _saveManager.DialogueProgressRestored += OnDialogueProgressRestored;
                 _petStage.SetOutfit(_saveManager.ActiveOutfitId);
+                if (_dialogueService != null && _saveManager.DialogueProgress.Count > 0)
+                    _dialogueService.RestoreProgress(_saveManager.DialogueProgress);
             }
 
             View.Viewport.LeftClicked += OnLeftClicked;
@@ -131,6 +135,7 @@ namespace DesktopGame
             {
                 _saveManager.RadialSlotsChanged -= RefreshRadialLabels;
                 _saveManager.OutfitChanged -= OnOutfitChanged;
+                _saveManager.DialogueProgressRestored -= OnDialogueProgressRestored;
             }
 
             if (View != null)
@@ -552,12 +557,21 @@ namespace DesktopGame
                 RefreshDialogueView();
         }
 
-        private void OnDialogueEnded(DialogueEntry entry, DialogueEndReason reason)
+        private void OnDialogueProgressRestored(IReadOnlyList<DialogueProgressRecord> records)
         {
+            _dialogueService?.RestoreProgress(records);
+        }
+
+        private void OnDialogueEnded(DialogueConversation conversation, string entryId, DialogueEndReason reason)
+        {
+            _vivianDialogueActor?.StopPresentation();
             if (View != null)
                 View.HideDialogue();
             if (_petStage != null && _petStage.Character != null)
                 _petStage.Character.PlayFacialById(VivianCharacterController.FacialNoneId);
+
+            if (reason == DialogueEndReason.Completed && _saveManager != null && _dialogueService != null)
+                _saveManager.SetDialogueProgressAsync(_dialogueService.CaptureProgress()).Forget();
         }
 
         private void RefreshDialogueView()
@@ -570,24 +584,25 @@ namespace DesktopGame
             {
                 if (!_dialogueService.IsPlaying || _dialogueService.CurrentLine == null)
                 {
+                    _vivianDialogueActor?.StopPresentation();
                     View.HideDialogue();
                     _petStage.Character?.PlayFacialById(VivianCharacterController.FacialNoneId);
                     return;
                 }
 
-                var line = _dialogueService.CurrentLine;
+                var context = _dialogueService.BuildCurrentContext(_vivianDialogueActor);
+                var line = context.Line;
                 _dialogueService.MarkCurrentLineDisplayed();
                 string speaker = line.Speaker != null && !string.IsNullOrEmpty(line.Speaker.DisplayName)
                     ? line.Speaker.DisplayName
                     : "薇薇安";
-                bool hasMore = _dialogueService.ActiveEntry != null
-                    && _dialogueService.ActiveEntry.Conversation != null
-                    && _dialogueService.CurrentLineIndex + 1 < _dialogueService.ActiveEntry.Conversation.Lines.Count;
 
-                View.ShowDialogue(speaker, line.Text, hasMore);
+                View.ShowDialogue(speaker, line.Text, context.HasMoreLines);
                 View.PositionDialogueBubble(_petStage.GetSpeechAnchorScreenPoint());
 
-                if (_petStage.Character != null)
+                if (_vivianDialogueActor != null && line.Speaker == _vivianDialogueCharacter)
+                    _vivianDialogueActor.PresentLine(line, null);
+                else if (_petStage.Character != null && !line.IsNarrator)
                     _petStage.Character.SetExpressionByKey(line.ExpressionKey);
             }
             finally

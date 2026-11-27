@@ -7,10 +7,14 @@ using UnityEngine.UIElements;
 
 namespace WWDialogue
 {
+    /// <summary>
+    /// Built-in UI Toolkit presentation view supporting DialogueBox, Thought, and BarkSubtitle out of the box.
+    /// Automatically registers with DialogueSceneController as an IDialoguePresentationView.
+    /// </summary>
     [AddComponentMenu("WWDialogue/Default Dialogue View")]
     [DisallowMultipleComponent]
     [RequireComponent(typeof(UIDocument))]
-    public sealed class DialogueDefaultView : MonoBehaviour
+    public sealed class DialogueDefaultView : MonoBehaviour, IDialoguePresentationView
     {
         private const string ResourcePath = "WWDialogue/";
         private static readonly string[] CjkFonts =
@@ -19,15 +23,18 @@ namespace WWDialogue
             "Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", "WenQuanYi Zen Hei"
         };
 
-        [SerializeField, Tooltip("Defaults to the Dialogue Scene Controller on this GameObject.")]
+        [SerializeField, Tooltip("Defaults to the Dialogue Scene Controller on this GameObject or in the scene.")]
         private DialogueSceneController _controller;
         [SerializeField, Tooltip("Optional. Uses the UI Document's panel or creates a runtime panel when left empty.")]
         private PanelSettings _panelSettings;
         [SerializeField, Tooltip("Optional. Assign a font that covers the languages in your dialogue.")]
         private Font _font;
-        [SerializeField, Min(1)] private float _charactersPerSecond = 36;
+        [SerializeField] private bool _handleDialogueBox = true;
+        [SerializeField] private bool _handleThought = true;
+        [SerializeField] private bool _handleBarkSubtitle = true;
+        [SerializeField, Min(1)] private float _charactersPerSecond = 38f;
         [SerializeField, Min(0.02f)] private float _fastForwardInterval = 0.12f;
-        [SerializeField, Tooltip("Use L for the log and either Ctrl key for fast-forward with the legacy Input Manager.")]
+        [SerializeField, Tooltip("Use L for the log and Ctrl for fast-forward with the legacy Input Manager.")]
         private bool _useBuiltInShortcuts = true;
 
         private UIDocument _document;
@@ -40,6 +47,7 @@ namespace WWDialogue
         private Label _speaker;
         private Label _text;
         private ScrollView _body;
+        private VisualElement _buttonsRow;
         private Button _next;
         private Button _close;
         private Button _openLog;
@@ -49,10 +57,8 @@ namespace WWDialogue
         private IReadOnlyList<DialogueHistoryEntry> _drawnHistory;
         private DialogueHistoryEntry _drawnHistoryTail;
         private int _drawnHistoryCount = -1;
-        private DialogueService _shownService;
-        private DialogueLine _shownLine;
-        private ulong _shownSession;
-        private int _shownLineIndex;
+        private DialogueLineContext _currentContext;
+        private bool _hasActiveContext;
         private string _fullText;
         private int[] _elementStarts = Array.Empty<int>();
         private int _visibleElements;
@@ -75,8 +81,10 @@ namespace WWDialogue
             if (!_controller)
                 _controller = GetComponent<DialogueSceneController>();
             if (!_controller)
+                _controller = FindAnyObjectByType<DialogueSceneController>();
+            if (!_controller)
             {
-                Debug.LogWarning("Dialogue Default View requires a Dialogue Scene Controller reference.", this);
+                Debug.LogWarning("DialogueDefaultView requires a DialogueSceneController in the scene.", this);
                 return;
             }
 
@@ -86,14 +94,13 @@ namespace WWDialogue
 
             ConfigurePanel();
             BuildView();
-            _controller.Changed += Refresh;
-            Refresh();
+            _controller.RegisterView(this);
         }
 
         private void OnDisable()
         {
             if (_controller)
-                _controller.Changed -= Refresh;
+                _controller.UnregisterView(this);
 
             if (_layer != null)
             {
@@ -112,6 +119,7 @@ namespace WWDialogue
             _speaker = null;
             _text = null;
             _body = null;
+            _buttonsRow = null;
             _next = null;
             _close = null;
             _openLog = null;
@@ -121,6 +129,7 @@ namespace WWDialogue
             _drawnHistory = null;
             _drawnHistoryTail = null;
             _drawnHistoryCount = -1;
+            _hasActiveContext = false;
             IsLogOpen = false;
             _externalFastForward = false;
             _legacyFastForward = false;
@@ -130,15 +139,97 @@ namespace WWDialogue
                 _activeSettings != _originalSettings)
                 _document.panelSettings = _originalSettings;
 
-            if (_runtimeSettings)
-                Destroy(_runtimeSettings);
-            if (_runtimeFont)
-                Destroy(_runtimeFont);
+            if (_runtimeSettings) Destroy(_runtimeSettings);
+            if (_runtimeFont) Destroy(_runtimeFont);
             _document = null;
             _originalSettings = null;
             _activeSettings = null;
             _runtimeSettings = null;
             _runtimeFont = null;
+        }
+
+        public bool Supports(DialoguePresentationStyle style, string customStyleKey)
+        {
+            return style switch
+            {
+                DialoguePresentationStyle.DialogueBox => _handleDialogueBox,
+                DialoguePresentationStyle.Thought => _handleThought,
+                DialoguePresentationStyle.BarkSubtitle => _handleBarkSubtitle,
+                _ => false
+            };
+        }
+
+        public void ShowLine(DialogueLineContext context)
+        {
+            if (_card == null || context.Line == null)
+                return;
+
+            _currentContext = context;
+            _hasActiveContext = true;
+
+            ApplyStyleClasses(context.EffectiveStyle, context.AutoAdvance);
+
+            _card.style.display = DisplayStyle.Flex;
+            _layer.style.display = DisplayStyle.Flex;
+
+            _fullText = context.Line.Text ?? string.Empty;
+            _elementStarts = ParseTextElements(_fullText);
+            _visibleElements = context.EffectiveStyle == DialoguePresentationStyle.BarkSubtitle ? _elementStarts.Length : 0;
+            _typingTime = 0f;
+            _recordedLine = false;
+            ResetFastForwardWait();
+            _body.style.height = context.EffectiveStyle == DialoguePresentationStyle.BarkSubtitle ? StyleKeyword.Auto : 54;
+            _body.scrollOffset = Vector2.zero;
+
+            var speaker = context.Line.Speaker;
+            bool showSpeaker = speaker != null;
+            _speaker.style.display = showSpeaker ? DisplayStyle.Flex : DisplayStyle.None;
+            if (showSpeaker)
+            {
+                _speaker.text = string.IsNullOrWhiteSpace(speaker.DisplayName) ? speaker.name : speaker.DisplayName;
+                _speaker.style.color = speaker.AccentColor;
+            }
+
+            DrawCurrentText();
+            if (!IsLogOpen && !IsTyping)
+                RecordCurrentLine();
+        }
+
+        public void Hide()
+        {
+            _hasActiveContext = false;
+            _fullText = null;
+            _elementStarts = Array.Empty<int>();
+            if (_card != null)
+                _card.style.display = DisplayStyle.None;
+            if (_layer != null)
+                _layer.style.display = IsLogOpen ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+
+        public bool TryContinue()
+        {
+            if (!IsVisible || IsLogOpen)
+                return false;
+
+            if (IsTyping)
+            {
+                FinishTyping();
+                return true;
+            }
+
+            return false;
+        }
+
+        private void ApplyStyleClasses(DialoguePresentationStyle style, bool autoAdvance)
+        {
+            _layer.EnableInClassList("ww-style-thought", style == DialoguePresentationStyle.Thought);
+            _layer.EnableInClassList("ww-style-bark", style == DialoguePresentationStyle.BarkSubtitle);
+            _card.EnableInClassList("ww-dialogue-card--thought", style == DialoguePresentationStyle.Thought);
+            _card.EnableInClassList("ww-dialogue-card--bark", style == DialoguePresentationStyle.BarkSubtitle);
+
+            bool isBark = style == DialoguePresentationStyle.BarkSubtitle;
+            _card.pickingMode = isBark ? PickingMode.Ignore : PickingMode.Position;
+            _buttonsRow.style.display = isBark && autoAdvance ? DisplayStyle.None : DisplayStyle.Flex;
         }
 
         private void ConfigurePanel()
@@ -198,13 +289,13 @@ namespace WWDialogue
             _body.AddToClassList("ww-dialogue-scroll");
             _card.Add(_body);
 
-            _text = new Label { name = "ww-dialogue-text", enableRichText = false, pickingMode = PickingMode.Position };
+            _text = new Label { name = "ww-dialogue-text", enableRichText = true, pickingMode = PickingMode.Position };
             _text.AddToClassList("ww-dialogue-text");
             _card.RegisterCallback<ClickEvent>(OnCardClicked);
             _body.Add(_text);
 
-            var buttons = new VisualElement();
-            buttons.AddToClassList("ww-dialogue-buttons");
+            _buttonsRow = new VisualElement();
+            _buttonsRow.AddToClassList("ww-dialogue-buttons");
             _close = new Button(Close) { name = "ww-dialogue-close", text = _useChineseLabels ? "关闭" : "Close" };
             _openLog = new Button(ToggleLog) { name = "ww-dialogue-open-log", text = _useChineseLabels ? "日志" : "Log" };
             _next = new Button(ContinueFromButton) { name = "ww-dialogue-next" };
@@ -212,10 +303,10 @@ namespace WWDialogue
             _openLog.AddToClassList("ww-dialogue-button");
             _next.AddToClassList("ww-dialogue-button");
             _next.AddToClassList("ww-dialogue-next");
-            buttons.Add(_openLog);
-            buttons.Add(_close);
-            buttons.Add(_next);
-            _card.Add(buttons);
+            _buttonsRow.Add(_openLog);
+            _buttonsRow.Add(_close);
+            _buttonsRow.Add(_next);
+            _card.Add(_buttonsRow);
             BuildLog();
 
             _layer.RegisterCallback<GeometryChangedEvent>(ResizeBody);
@@ -235,7 +326,7 @@ namespace WWDialogue
 
             var header = new VisualElement();
             header.AddToClassList("ww-dialogue-log-header");
-            var title = new Label(_useChineseLabels ? "对话日志" : "Dialogue log");
+            var title = new Label(_useChineseLabels ? "对话日志" : "Dialogue Log");
             title.AddToClassList("ww-dialogue-log-title");
             header.Add(title);
             _logClose = new Button(ToggleLog) { name = "ww-dialogue-log-close", text = _useChineseLabels ? "关闭" : "Close" };
@@ -259,8 +350,7 @@ namespace WWDialogue
             if (_font)
             {
                 var font = FontAsset.CreateFontAsset(_font);
-                if (font)
-                    return font;
+                if (font) return font;
             }
 
 #if !UNITY_WEBGL || UNITY_EDITOR
@@ -269,10 +359,8 @@ namespace WWDialogue
             {
                 if (!Array.Exists(installed, name => string.Equals(name, family, StringComparison.OrdinalIgnoreCase)))
                     continue;
-
                 var font = FontAsset.CreateFontAsset(family, null, 48);
-                if (font)
-                    return font;
+                if (font) return font;
             }
 #endif
             return null;
@@ -280,6 +368,9 @@ namespace WWDialogue
 
         private void ResizeBody(GeometryChangedEvent _)
         {
+            if (_hasActiveContext && _currentContext.EffectiveStyle == DialoguePresentationStyle.BarkSubtitle)
+                return;
+
             float availableHeight = _layer.layout.height;
             float textHeight = _text.layout.height;
             if (!(availableHeight > 0) || !(textHeight > 0))
@@ -288,50 +379,6 @@ namespace WWDialogue
             float limit = Mathf.Clamp(availableHeight * 0.28f, 54, 205);
             _body.style.height = Mathf.Clamp(textHeight + 8, 54, limit);
         }
-
-        private void Refresh()
-        {
-            var service = _controller.Service;
-            var line = _controller.IsPresenting ? service?.CurrentLine : null;
-            _card.style.display = line != null ? DisplayStyle.Flex : DisplayStyle.None;
-            _layer.style.display = line != null || IsLogOpen ? DisplayStyle.Flex : DisplayStyle.None;
-            if (line == null)
-            {
-                _shownLine = null;
-                _shownService = null;
-                _fullText = null;
-                _elementStarts = Array.Empty<int>();
-                return;
-            }
-
-            if (!IsSameLine(service, line))
-            {
-                _shownService = service;
-                _shownLine = line;
-                _shownSession = service.SessionVersion;
-                _shownLineIndex = service.CurrentLineIndex;
-                _fullText = line.Text ?? string.Empty;
-                _elementStarts = ParseTextElements(_fullText);
-                _visibleElements = 0;
-                _typingTime = 0;
-                _recordedLine = false;
-                ResetFastForwardWait();
-                _body.style.height = 54;
-                _body.scrollOffset = Vector2.zero;
-            }
-
-            _speaker.text = DisplaySpeaker(line.Speaker ? line.Speaker.DisplayName : null);
-            DrawCurrentText();
-            if (!IsLogOpen && !IsTyping)
-                RecordCurrentLine();
-        }
-
-        private bool IsSameLine(DialogueService service, DialogueLine line) =>
-            ReferenceEquals(_shownService, service) && ReferenceEquals(_shownLine, line) &&
-            _shownSession == service.SessionVersion && _shownLineIndex == service.CurrentLineIndex;
-
-        private string DisplaySpeaker(string name) => string.IsNullOrWhiteSpace(name)
-            ? (_useChineseLabels ? "旁白" : "Narrator") : name;
 
         private void LateUpdate()
         {
@@ -354,6 +401,7 @@ namespace WWDialogue
                 DrawLogIfChanged();
                 return;
             }
+
             if (!IsVisible)
                 return;
 
@@ -368,7 +416,7 @@ namespace WWDialogue
                 else
                 {
                     _fastForwardWait -= elapsed;
-                    if (_fastForwardWait <= 0)
+                    if (_fastForwardWait <= 0f)
                         Continue();
                 }
                 return;
@@ -377,7 +425,7 @@ namespace WWDialogue
             if (!IsTyping)
                 return;
 
-            _typingTime += elapsed * Mathf.Max(1, _charactersPerSecond);
+            _typingTime += elapsed * Mathf.Max(1f, _charactersPerSecond);
             int count = Mathf.FloorToInt(_typingTime);
             if (count <= 0)
                 return;
@@ -436,7 +484,7 @@ namespace WWDialogue
 
         private void DrawLogIfChanged()
         {
-            var history = _controller.Service?.History;
+            var history = _controller?.Service?.History;
             int count = history?.Count ?? 0;
             var tail = count > 0 ? history[count - 1] : null;
             if (ReferenceEquals(history, _drawnHistory) && count == _drawnHistoryCount &&
@@ -459,9 +507,11 @@ namespace WWDialogue
             {
                 var row = new VisualElement();
                 row.AddToClassList("ww-dialogue-log-row");
-                var name = new Label(DisplaySpeaker(entry.SpeakerName)) { enableRichText = false };
+                var name = new Label(string.IsNullOrWhiteSpace(entry.SpeakerName)
+                    ? (_useChineseLabels ? "旁白" : "Narrator")
+                    : entry.SpeakerName) { enableRichText = false };
                 name.AddToClassList("ww-dialogue-log-speaker");
-                var text = new Label(entry.Text) { enableRichText = false };
+                var text = new Label(entry.Text) { enableRichText = true };
                 text.AddToClassList("ww-dialogue-text");
                 row.Add(name);
                 row.Add(text);
@@ -471,6 +521,9 @@ namespace WWDialogue
 
         private static int[] ParseTextElements(string text)
         {
+            if (string.IsNullOrEmpty(text))
+                return Array.Empty<int>();
+
             var starts = StringInfo.ParseCombiningCharacters(text);
             int count = 0;
             int regionalIndicators = 0;
@@ -480,7 +533,6 @@ namespace WWDialogue
                 int end = i + 1 < starts.Length ? starts[i + 1] : text.Length;
                 int codePoint = char.IsSurrogatePair(text, index) ? char.ConvertToUtf32(text, index) : text[index];
                 bool regional = codePoint >= 0x1f1e6 && codePoint <= 0x1f1ff;
-                // Unity's legacy Unicode tables can split CRLF and common emoji sequences into multiple text elements.
                 bool joinsPrevious = index > 0 && ((text[index - 1] == '\r' && codePoint == '\n') ||
                     codePoint == 0x200d || text[index - 1] == '\u200d' ||
                     (codePoint >= 0x1f3fb && codePoint <= 0x1f3ff) ||
@@ -507,7 +559,7 @@ namespace WWDialogue
             }
 
             _text.text = _fullText;
-            bool isLastLine = _shownLineIndex + 1 >= _shownService.ActiveEntry.Conversation.Lines.Count;
+            bool isLastLine = !_hasActiveContext || !_currentContext.HasMoreLines;
             _next.text = _useChineseLabels ? (isLastLine ? "结束" : "下一句") : (isLastLine ? "Finish" : "Next");
         }
 
@@ -520,8 +572,8 @@ namespace WWDialogue
 
         private void RecordCurrentLine()
         {
-            var service = _controller.Service;
-            if (_recordedLine || service == null || !service.IsPlaying || !IsSameLine(service, service.CurrentLine))
+            var service = _controller?.Service;
+            if (_recordedLine || service == null || !service.IsPlaying)
                 return;
 
             _recordedLine = true;
@@ -529,7 +581,6 @@ namespace WWDialogue
         }
 
         private void ResetFastForwardWait() => _fastForwardWait = Mathf.Max(0.02f, _fastForwardInterval);
-
         private void ContinueFromButton() => Continue();
 
         private void OnCardClicked(ClickEvent evt)

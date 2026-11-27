@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -11,10 +12,12 @@ namespace WWSave
 {
     public sealed class SaveSystem
     {
+        private const int MaxOperationHistory = 64;
         private static readonly List<WeakReference<SaveSystem>> Instances = new();
         private readonly int _owner = Thread.CurrentThread.ManagedThreadId;
         private readonly LocalSaveStorage _storage;
         private readonly SaveBindings _global = new();
+        private readonly List<SaveOperationRecord> _history = new();
         private readonly ISaveSceneLoader _sceneLoader;
         private readonly int _automaticSlots;
         private Task _tail = Task.CompletedTask;
@@ -37,6 +40,10 @@ namespace WWSave
         public string LastMessage { get; private set; }
         public bool RestoreRequired { get; private set; }
         public IReadOnlyList<string> Participants => _global.Ids;
+        public IReadOnlyList<SaveOperationRecord> OperationHistory => _history;
+
+        public event Action<SaveOperationRecord> OperationCompleted;
+        public static event Action<SaveSystem> SystemRegistered;
 
         [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetDiagnostics()
@@ -60,6 +67,14 @@ namespace WWSave
                 Instances.RemoveAll(reference => !reference.TryGetTarget(out _));
                 Instances.Add(new WeakReference<SaveSystem>(this));
             }
+            try { SystemRegistered?.Invoke(this); }
+            catch (Exception error) { UnityEngine.Debug.LogException(error); }
+        }
+
+        public void ClearOperationHistory()
+        {
+            RequireMainThread();
+            _history.Clear();
         }
 
         public static IReadOnlyList<SaveSystem> GetLiveSystems()
@@ -89,17 +104,22 @@ namespace WWSave
             SaveDocument.ValidateSlotId(slotId);
             if (slotId.StartsWith("auto-", StringComparison.Ordinal))
                 throw new ArgumentException("The auto- prefix is reserved for automatic slots.", nameof(slotId));
-            return Enqueue("Save", true, () => SaveCore(slotId, displayName, false));
+            return Enqueue("Save", slotId, true, () => SaveCore(slotId, displayName, false));
         }
 
-        public Task<SaveResult<SaveSlot>> SaveAutomaticAsync(string displayName = null) =>
-            Enqueue("Auto Save", true, () => SaveCore(
-                $"auto-{CampaignId}-{Guid.NewGuid():N}", displayName, true));
+        public Task<SaveResult<SaveSlot>> SaveAutomaticAsync(string displayName = null)
+        {
+            return Enqueue("Auto Save", null, true, () =>
+            {
+                var id = $"auto-{CampaignId}-{Guid.NewGuid():N}";
+                return SaveCore(id, displayName, true);
+            });
+        }
 
         public Task<SaveResult<SaveSlot>> LoadAsync(string slotId)
         {
             SaveDocument.ValidateSlotId(slotId);
-            return Enqueue("Load", false, async () =>
+            return Enqueue("Load", slotId, false, async () =>
             {
                 var (document, slot) = await Task.Run(() => _storage.Read(slotId));
                 var global = SaveDocument.Object(document, "global");
@@ -114,7 +134,7 @@ namespace WWSave
         }
 
         public Task<SaveResult<bool>> StartNewGameAsync(string initialSceneId = null) =>
-            Enqueue("New Game", false, async () =>
+            Enqueue("New Game", null, false, async () =>
             {
                 string sceneId = initialSceneId ?? ActiveSceneId ?? _lastSceneId;
                 EnsureSceneCanOpen(sceneId);
@@ -128,7 +148,7 @@ namespace WWSave
         {
             if (string.IsNullOrWhiteSpace(sceneId))
                 throw new ArgumentException("A scene requires a stable ID.", nameof(sceneId));
-            return Enqueue("Switch Scene", true, async () =>
+            return Enqueue("Switch Scene", sceneId, true, async () =>
             {
                 EnsureUsable();
                 EnsureSceneCanOpen(sceneId);
@@ -146,7 +166,7 @@ namespace WWSave
         {
             if (!root)
                 throw new ArgumentNullException(nameof(root));
-            return Enqueue("Activate Scene", true, () =>
+            return Enqueue("Activate Scene", root.SceneId, true, () =>
             {
                 EnsureUsable();
                 if (_scene)
@@ -169,13 +189,13 @@ namespace WWSave
         }
 
         public Task<SaveResult<IReadOnlyList<SaveSlot>>> ListSlotsAsync() =>
-            Enqueue("List Slots", false, async () =>
+            Enqueue("List Slots", null, false, async () =>
                 new SaveResult<IReadOnlyList<SaveSlot>>(await Task.Run(_storage.List)));
 
         public Task<SaveResult<bool>> DeleteAsync(string slotId)
         {
             SaveDocument.ValidateSlotId(slotId);
-            return Enqueue("Delete", false, async () =>
+            return Enqueue("Delete", slotId, false, async () =>
             {
                 await Task.Run(() => _storage.Delete(slotId));
                 if (ActiveSlotId == slotId)
@@ -343,21 +363,22 @@ namespace WWSave
                 throw new SaveFailure(SaveError.RestoreRequired, "Load a valid slot or start a new game before saving again.");
         }
 
-        private Task<SaveResult<T>> Enqueue<T>(string operation, bool sessionBound, Func<Task<SaveResult<T>>> action)
+        private Task<SaveResult<T>> Enqueue<T>(string operation, string slotId, bool sessionBound, Func<Task<SaveResult<T>>> action)
         {
             RequireMainThread();
             var previous = _tail;
             var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             _tail = completion.Task;
             PendingOperations++;
-            return Execute(previous, completion, operation, sessionBound ? _session : null, action);
+            return Execute(previous, completion, operation, slotId, sessionBound ? _session : null, action);
         }
 
         private async Task<SaveResult<T>> Execute<T>(Task previous, TaskCompletionSource<bool> completion,
-            string operation, long? session, Func<Task<SaveResult<T>>> action)
+            string operation, string slotId, long? session, Func<Task<SaveResult<T>>> action)
         {
             await previous;
             Operation = operation;
+            var watch = Stopwatch.StartNew();
             SaveResult<T> result;
             try
             {
@@ -369,12 +390,27 @@ namespace WWSave
             {
                 result = Failure<T>(error);
             }
+            watch.Stop();
+
+            string resolvedSlotId = slotId;
+            if (string.IsNullOrEmpty(resolvedSlotId) && result.Value is SaveSlot resultSlot)
+                resolvedSlotId = resultSlot.Id;
+
             LastOperation = operation;
             LastError = result.Error;
             LastMessage = result.Message;
             Operation = null;
             PendingOperations--;
+
+            var record = new SaveOperationRecord(
+                DateTimeOffset.UtcNow, operation, resolvedSlotId, result.Error, result.Message, watch.Elapsed.TotalMilliseconds);
+            if (_history.Count >= MaxOperationHistory)
+                _history.RemoveAt(0);
+            _history.Add(record);
+
             completion.SetResult(true);
+            try { OperationCompleted?.Invoke(record); }
+            catch (Exception error) { UnityEngine.Debug.LogException(error); }
             return result;
         }
 

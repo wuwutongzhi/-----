@@ -255,7 +255,20 @@ namespace DesktopGame
                 return;
             }
 
-            switch (key.Trim().ToLowerInvariant())
+            string trimmed = key.Trim();
+            if (trimmed.Equals(FacialNoneId, System.StringComparison.OrdinalIgnoreCase))
+            {
+                PlayFacialById(FacialNoneId);
+                return;
+            }
+
+            if (_library != null && _library.GetFacial(trimmed) != null)
+            {
+                PlayFacialById(trimmed);
+                return;
+            }
+
+            switch (trimmed.ToLowerInvariant())
             {
                 case "happy": PlayFacialById(FacialHappyId); break;
                 case "shy": PlayFacialById(FacialShyId); break;

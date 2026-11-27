@@ -1,0 +1,211 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &-8003647161620929961
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8961d7ec0e6c8004b8933337e01dda68, type: 3}
+  m_Name: "Reaction_\u65B0\u8868\u60C5\u53CD\u5E94"
+  m_EditorClassIdentifier: WWChat.Runtime::WWChat.ChatReaction
+  _id: 5102fb538fc143c49c82407eadb64484
+  _title: "\u65B0\u8868\u60C5\u53CD\u5E94"
+  _channel: {fileID: -7348912657788892808}
+  _matchMode: 1
+  _stamp: {fileID: 0}
+  _categoryTag: "\u80AF\u5B9A"
+  _priority: 100
+  _weight: 1
+  _avoidImmediateRepeat: 1
+  _conditions: []
+  _replies: []
+  _effects: []
+  _triggerThreadId: 
+--- !u!114 &-7756300382402566733
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bde2ea9d9669ef74cbcac013e886c787, type: 3}
+  m_Name: "Contact_\u6211"
+  m_EditorClassIdentifier: WWChat.Runtime::WWChat.ChatContact
+  _id: a21cabe1e3b5483f9de861ff976252a6
+  _displayName: "\u6211"
+  _bio: 
+  _isPlayer: 1
+  _accentColor: {r: 0.35, g: 0.72, b: 0.94, a: 1}
+  _defaultAvatar: {fileID: 0}
+  _avatarVariants: []
+--- !u!114 &-7348912657788892808
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 59b30932853487648a0085defa074805, type: 3}
+  m_Name: "Channel_\u65B0\u79C1\u804A"
+  m_EditorClassIdentifier: WWChat.Runtime::WWChat.ChatChannel
+  _id: f56475aa6d0b475ab4aa83266f621a83
+  _kind: 0
+  _title: "\u65B0\u79C1\u804A"
+  _groupIcon: {fileID: 0}
+  _primaryContact: {fileID: 0}
+  _members:
+  - {fileID: -7756300382402566733}
+  _allowFreeStamp: 1
+--- !u!114 &-2361262552800566871
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 59b30932853487648a0085defa074805, type: 3}
+  m_Name: "Channel_\u65B0\u89D2\u8272"
+  m_EditorClassIdentifier: WWChat.Runtime::WWChat.ChatChannel
+  _id: 18ee00e4078346faabdd1e1ea057f7f3
+  _kind: 0
+  _title: "\u65B0\u89D2\u8272"
+  _groupIcon: {fileID: 0}
+  _primaryContact: {fileID: 7642884861574734227}
+  _members:
+  - {fileID: 7642884861574734227}
+  - {fileID: -7756300382402566733}
+  _allowFreeStamp: 1
+--- !u!114 &-2186336795176542058
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8961d7ec0e6c8004b8933337e01dda68, type: 3}
+  m_Name: "Reaction_\u65B0\u8868\u60C5\u53CD\u5E94"
+  m_EditorClassIdentifier: WWChat.Runtime::WWChat.ChatReaction
+  _id: 9d3409b68dfa4e61a93d95a28b56ba2e
+  _title: "\u65B0\u8868\u60C5\u53CD\u5E94"
+  _channel: {fileID: -7348912657788892808}
+  _matchMode: 1
+  _stamp: {fileID: 0}
+  _categoryTag: "\u80AF\u5B9A"
+  _priority: 100
+  _weight: 1
+  _avoidImmediateRepeat: 1
+  _conditions: []
+  _replies: []
+  _effects: []
+  _triggerThreadId: 
+--- !u!114 &-1994900831334735406
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a0b7ebad926cbbd4180ff91ffaf4bf86, type: 3}
+  m_Name: "Thread_\u65B0\u804A\u5929\u5267\u60C5"
+  m_EditorClassIdentifier: WWChat.Runtime::WWChat.ChatThread
+  _id: df5e03c4048044fba97fbadcb41f32cd
+  _title: "\u65B0\u804A\u5929\u5267\u60C5"
+  _groupTag: "\u5267\u60C5"
+  _channel: {fileID: -7348912657788892808}
+  _priority: 100
+  _playLimit: 1
+  _autoDeliverWhenEligible: 0
+  _conditions: []
+  _blocks:
+  - _id: root
+    _title: "\u4E3B\u7EBF"
+    _messages: []
+    _endingKind: 0
+    _nextBlockId: 
+    _nextThreadId: 
+    _choices: []
+    _stampRoutes: []
+    _allowedStamps: []
+    _timeoutSeconds: 0
+    _timeoutBlockId: 
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cccdf89686d6a6a4fa17eabd6f03ddbd, type: 3}
+  m_Name: ChatDatabase
+  m_EditorClassIdentifier: WWChat.Runtime::WWChat.ChatDatabase
+  _contacts:
+  - {fileID: -7756300382402566733}
+  - {fileID: 7642884861574734227}
+  _stamps: []
+  _channels:
+  - {fileID: 7477225960699234653}
+  - {fileID: -7348912657788892808}
+  - {fileID: -2361262552800566871}
+  _threads:
+  - {fileID: -1994900831334735406}
+  _reactions:
+  - {fileID: -2186336795176542058}
+  - {fileID: -8003647161620929961}
+--- !u!114 &7477225960699234653
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 59b30932853487648a0085defa074805, type: 3}
+  m_Name: "Channel_\u65B0\u7FA4\u804A"
+  m_EditorClassIdentifier: WWChat.Runtime::WWChat.ChatChannel
+  _id: 65cc7d85806c42faaccbeef6b1f3a64a
+  _kind: 1
+  _title: "\u65B0\u7FA4\u804A"
+  _groupIcon: {fileID: 0}
+  _primaryContact: {fileID: 0}
+  _members:
+  - {fileID: -7756300382402566733}
+  _allowFreeStamp: 1
+--- !u!114 &7642884861574734227
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bde2ea9d9669ef74cbcac013e886c787, type: 3}
+  m_Name: "Contact_\u670B\u53CB1"
+  m_EditorClassIdentifier: WWChat.Runtime::WWChat.ChatContact
+  _id: fefa143ca70e4a65b89d502ace746156
+  _displayName: "\u670B\u53CB1"
+  _bio: 
+  _isPlayer: 0
+  _accentColor: {r: 0.86590403, g: 0.92, b: 0.53360003, a: 1}
+  _defaultAvatar: {fileID: 0}
+  _avatarVariants:
+  - _key: mood_1
+    _displayName: "\u65B0\u60C5\u7EEA"
+    _sprite: {fileID: 0}

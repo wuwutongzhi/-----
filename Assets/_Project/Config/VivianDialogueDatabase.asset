@@ -1,5 +1,135 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!114 &-8305371370296205264
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e1b1a2671e5994498b5faa8d3924c9d, type: 3}
+  m_Name: Conv_Vivian_Second
+  m_EditorClassIdentifier: WWDialogue.Runtime::WWDialogue.DialogueConversation
+  _id: Conv_Vivian_Second
+  _title: "\u684C\u9762\u5C0F\u8D34\u58EB"
+  _defaultStyle: 2
+  _customStyleKey: 
+  _isBlocking: 0
+  _autoAdvance: 0
+  _defaultAutoDuration: 0
+  _lines:
+  - _id: Conv_Vivian_Second_l0
+    _speaker: {fileID: 4021249178017535365}
+    _text: "\u6309\u4F4F\u5DE6\u952E\u53EF\u4EE5\u628A\u6211\u632A\u5230\u684C\u9762\u7684\u4EFB\u4F55\u89D2\u843D\uFF0C\u53F3\u952E\u62D6\u52A8\u6216\u8005\u53F3\u952E\u83DC\u5355\u8FD8\u80FD\u8BA9\u6211\u8F6C\u5708\u548C\u505A\u52A8\u4F5C\u5462\u3002"
+    _presentationOverride: 0
+    _customStyleKey: 
+    _worldAnchorKey: 
+    _autoAdvanceDelay: 0
+    _expressionKey: expr_happy
+    _actionKey: 
+    _facingMode: 0
+    _facingTarget: {fileID: 0}
+    _voice: {fileID: 0}
+    _soundEffect: {fileID: 0}
+    _signalKey: 
+  - _id: Conv_Vivian_Second_l1
+    _speaker: {fileID: 4021249178017535365}
+    _text: "\u5982\u679C\u60F3\u8FD1\u8DDD\u79BB\u89C2\u5BDF\u706F\u5149\u548C\u7EC6\u8282\uFF0C\u4E5F\u53EF\u4EE5\u53CC\u51FB\u684C\u9762\u4E0A\u7684\u300C\u821E\u53F0\u300D\u56FE\u6807\u6765\u627E\u6211\u54E6\u3002"
+    _presentationOverride: 0
+    _customStyleKey: 
+    _worldAnchorKey: 
+    _autoAdvanceDelay: 0
+    _expressionKey: expr_special
+    _actionKey: pose_excited_a
+    _facingMode: 0
+    _facingTarget: {fileID: 0}
+    _voice: {fileID: 0}
+    _soundEffect: {fileID: 0}
+    _signalKey: 
+--- !u!114 &-4169637073724139726
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e1b1a2671e5994498b5faa8d3924c9d, type: 3}
+  m_Name: Conv_Vivian_First
+  m_EditorClassIdentifier: WWDialogue.Runtime::WWDialogue.DialogueConversation
+  _id: Conv_Vivian_First
+  _title: "\u521D\u89C1\u95EE\u5019"
+  _defaultStyle: 2
+  _customStyleKey: 
+  _isBlocking: 0
+  _autoAdvance: 0
+  _defaultAutoDuration: 0
+  _lines:
+  - _id: Conv_Vivian_First_l0
+    _speaker: {fileID: 4021249178017535365}
+    _text: "\u547C\u2014\u2014\u7EC8\u4E8E\u6765\u5230\u4F60\u7684\u684C\u9762\u4E0A\u4E86\u5462\u3002\u521D\u6B21\u89C1\u9762\uFF0C\u6211\u662F\u8587\u8587\u5B89\u3002"
+    _presentationOverride: 0
+    _customStyleKey: 
+    _worldAnchorKey: 
+    _autoAdvanceDelay: 0
+    _expressionKey: expr_happy
+    _actionKey: pose_happy
+    _facingMode: 0
+    _facingTarget: {fileID: 0}
+    _voice: {fileID: 0}
+    _soundEffect: {fileID: 0}
+    _signalKey: 
+  - _id: Conv_Vivian_First_l1
+    _speaker: {fileID: 4021249178017535365}
+    _text: "\u4EE5\u540E\u5DE5\u4F5C\u6216\u6478\u9C7C\u7684\u65F6\u5019\uFF0C\u6211\u90FD\u4F1A\u5B89\u9759\u5730\u966A\u5728\u4F60\u8EAB\u8FB9\u54E6\u3002"
+    _presentationOverride: 0
+    _customStyleKey: 
+    _worldAnchorKey: 
+    _autoAdvanceDelay: 0
+    _expressionKey: expr_shy
+    _actionKey: gal_shy
+    _facingMode: 0
+    _facingTarget: {fileID: 0}
+    _voice: {fileID: 0}
+    _soundEffect: {fileID: 0}
+    _signalKey: 
+--- !u!114 &-204071998636105643
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e1b1a2671e5994498b5faa8d3924c9d, type: 3}
+  m_Name: Conv_Vivian_Daily_4
+  m_EditorClassIdentifier: WWDialogue.Runtime::WWDialogue.DialogueConversation
+  _id: Conv_Vivian_Daily_4
+  _title: "\u65E5\u5E38\xB7\u8F6C\u5708"
+  _defaultStyle: 2
+  _customStyleKey: 
+  _isBlocking: 0
+  _autoAdvance: 0
+  _defaultAutoDuration: 0
+  _lines:
+  - _id: Conv_Vivian_Daily_4_l0
+    _speaker: {fileID: 4021249178017535365}
+    _text: "\u8FD9\u5957\u88D9\u6446\u5728\u5149\u7EBF\u4E0B\u662F\u4E0D\u662F\u5F88\u597D\u770B\uFF1F\u53F3\u952E\u8BA9\u6211\u8F6C\u4E2A\u5708\u7ED9\u4F60\u770B\u4E5F\u53EF\u4EE5\u54E6\uFF01"
+    _presentationOverride: 0
+    _customStyleKey: 
+    _worldAnchorKey: 
+    _autoAdvanceDelay: 0
+    _expressionKey: expr_special
+    _actionKey: 
+    _facingMode: 0
+    _facingTarget: {fileID: 0}
+    _voice: {fileID: 0}
+    _soundEffect: {fileID: 0}
+    _signalKey: 
 --- !u!114 &11400000
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -13,83 +143,274 @@ MonoBehaviour:
   m_Name: VivianDialogueDatabase
   m_EditorClassIdentifier: WWDialogue.Runtime::WWDialogue.DialogueDatabase
   _characters:
-  - {fileID: 11400000, guid: 2bc3021e244570546861aa864413a2a9, type: 2}
+  - {fileID: 4021249178017535365}
   _entries:
   - _id: vivian_first
-    _owner: {fileID: 11400000, guid: 2bc3021e244570546861aa864413a2a9, type: 2}
-    _category: 0
+    _owner: {fileID: 4021249178017535365}
+    _groupTag: "\u521D\u89C1\u5E8F\u5217"
     _triggers: 2
-    _requiredEventKey: 
-    _affinityCharacter: {fileID: 0}
-    _minimumAffinity: 0
     _triggerEventKey: 
     _priority: 300
     _playLimit: 1
     _weight: 1
-    _requiredCompletedEntryId: 
-    _conversation: {fileID: 11400000, guid: 8337cbe57a2319943800fd5bf7aa26dc, type: 2}
+    _avoidImmediateRepeat: 1
+    _interruptPolicy: 1
+    _conditions: []
+    _conversation: {fileID: -4169637073724139726}
   - _id: vivian_second
-    _owner: {fileID: 11400000, guid: 2bc3021e244570546861aa864413a2a9, type: 2}
-    _category: 1
+    _owner: {fileID: 4021249178017535365}
+    _groupTag: "\u521D\u89C1\u5E8F\u5217"
     _triggers: 2
-    _requiredEventKey: 
-    _affinityCharacter: {fileID: 0}
-    _minimumAffinity: 0
     _triggerEventKey: 
-    _priority: 200
+    _priority: 290
     _playLimit: 1
     _weight: 1
-    _requiredCompletedEntryId: vivian_first
-    _conversation: {fileID: 11400000, guid: 9896b3005acdddc4ca8f8a9ef78eb59c, type: 2}
+    _avoidImmediateRepeat: 1
+    _interruptPolicy: 1
+    _conditions: []
+    _conversation: {fileID: -8305371370296205264}
   - _id: vivian_daily_1
-    _owner: {fileID: 11400000, guid: 2bc3021e244570546861aa864413a2a9, type: 2}
-    _category: 2
+    _owner: {fileID: 4021249178017535365}
+    _groupTag: "\u65E5\u5E38\u968F\u673A"
     _triggers: 2
-    _requiredEventKey: 
-    _affinityCharacter: {fileID: 0}
-    _minimumAffinity: 0
     _triggerEventKey: 
     _priority: 100
     _playLimit: 0
     _weight: 1
-    _requiredCompletedEntryId: 
-    _conversation: {fileID: 11400000, guid: b0a22aef2e7b4e64fa4a81c66802b291, type: 2}
+    _avoidImmediateRepeat: 1
+    _interruptPolicy: 1
+    _conditions: []
+    _conversation: {fileID: 5776753058084282873}
   - _id: vivian_daily_2
-    _owner: {fileID: 11400000, guid: 2bc3021e244570546861aa864413a2a9, type: 2}
-    _category: 2
+    _owner: {fileID: 4021249178017535365}
+    _groupTag: "\u65E5\u5E38\u968F\u673A"
     _triggers: 2
-    _requiredEventKey: 
-    _affinityCharacter: {fileID: 0}
-    _minimumAffinity: 0
     _triggerEventKey: 
     _priority: 100
     _playLimit: 0
     _weight: 1
-    _requiredCompletedEntryId: 
-    _conversation: {fileID: 11400000, guid: 162cb797768db8749ae058e097432f43, type: 2}
+    _avoidImmediateRepeat: 1
+    _interruptPolicy: 1
+    _conditions: []
+    _conversation: {fileID: 3814845617972275927}
   - _id: vivian_daily_3
-    _owner: {fileID: 11400000, guid: 2bc3021e244570546861aa864413a2a9, type: 2}
-    _category: 2
+    _owner: {fileID: 4021249178017535365}
+    _groupTag: "\u65E5\u5E38\u968F\u673A"
     _triggers: 2
-    _requiredEventKey: 
-    _affinityCharacter: {fileID: 0}
-    _minimumAffinity: 0
     _triggerEventKey: 
     _priority: 100
     _playLimit: 0
     _weight: 1
-    _requiredCompletedEntryId: 
-    _conversation: {fileID: 11400000, guid: 1f9866b062181014bbaad4ad2c2bc0a0, type: 2}
+    _avoidImmediateRepeat: 1
+    _interruptPolicy: 1
+    _conditions: []
+    _conversation: {fileID: 4598386404179755230}
   - _id: vivian_daily_4
-    _owner: {fileID: 11400000, guid: 2bc3021e244570546861aa864413a2a9, type: 2}
-    _category: 2
+    _owner: {fileID: 4021249178017535365}
+    _groupTag: "\u65E5\u5E38\u968F\u673A"
     _triggers: 2
-    _requiredEventKey: 
-    _affinityCharacter: {fileID: 0}
-    _minimumAffinity: 0
     _triggerEventKey: 
     _priority: 100
     _playLimit: 0
     _weight: 1
-    _requiredCompletedEntryId: 
-    _conversation: {fileID: 11400000, guid: c8f5c65474e9d384d90736c99e4eeffd, type: 2}
+    _avoidImmediateRepeat: 1
+    _interruptPolicy: 1
+    _conditions: []
+    _conversation: {fileID: -204071998636105643}
+--- !u!114 &3814845617972275927
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e1b1a2671e5994498b5faa8d3924c9d, type: 3}
+  m_Name: Conv_Vivian_Daily_2
+  m_EditorClassIdentifier: WWDialogue.Runtime::WWDialogue.DialogueConversation
+  _id: Conv_Vivian_Daily_2
+  _title: "\u65E5\u5E38\xB7\u5BB3\u7F9E"
+  _defaultStyle: 2
+  _customStyleKey: 
+  _isBlocking: 0
+  _autoAdvance: 0
+  _defaultAutoDuration: 0
+  _lines:
+  - _id: Conv_Vivian_Daily_2_l0
+    _speaker: {fileID: 4021249178017535365}
+    _text: "\u8BF6\u3001\u7A81\u7136\u4E00\u76F4\u6233\u6211\u5E72\u561B\u5440\u2026\u2026\u867D\u7136\u6211\u4E0D\u8BA8\u538C\u5C31\u662F\u4E86\u3002"
+    _presentationOverride: 0
+    _customStyleKey: 
+    _worldAnchorKey: 
+    _autoAdvanceDelay: 0
+    _expressionKey: expr_shy
+    _actionKey: 
+    _facingMode: 0
+    _facingTarget: {fileID: 0}
+    _voice: {fileID: 0}
+    _soundEffect: {fileID: 0}
+    _signalKey: 
+--- !u!114 &4021249178017535365
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 35631b9e52694d6488a685fc25d4e8d3, type: 3}
+  m_Name: Char_Vivian
+  m_EditorClassIdentifier: WWDialogue.Runtime::WWDialogue.DialogueCharacter
+  _id: char_vivian
+  _displayName: "\u8587\u8587\u5B89"
+  _accentColor: {r: 0.76, g: 0.64, b: 0.96, a: 1}
+  _portrait: {fileID: 0}
+  _expressions:
+  - _key: none
+    _displayName: "\u8DDF\u968F\u52A8\u4F5C\u539F\u7248 (none)"
+  - _key: expr_idle
+    _displayName: "Idle (\u5F85\u673A)"
+  - _key: expr_happy
+    _displayName: "Happy (\u5F00\u5FC3)"
+  - _key: expr_shy
+    _displayName: "Shy (\u5BB3\u7F9E)"
+  - _key: expr_surprise
+    _displayName: "Surprise (\u60CA\u8BB6)"
+  - _key: expr_think
+    _displayName: "Think (\u601D\u8003)"
+  - _key: expr_special
+    _displayName: "Special (\u7279\u522B)"
+  - _key: expr_sad
+    _displayName: "Sad (\u96BE\u8FC7)"
+  - _key: expr_angry
+    _displayName: "Angry (\u751F\u6C14)"
+  - _key: blink_idle
+    _displayName: "Idle \u7728\u773C"
+  - _key: blink_happy
+    _displayName: "Happy \u7728\u773C"
+  - _key: blink_shy
+    _displayName: "Shy \u7728\u773C"
+  - _key: blink_surprise
+    _displayName: "Surprise \u7728\u773C"
+  - _key: blink_think
+    _displayName: "Think \u7728\u773C"
+  - _key: blink_special
+    _displayName: "Special \u7728\u773C"
+  - _key: blink_sad
+    _displayName: "Sad \u7728\u773C"
+  - _key: blink_angry
+    _displayName: "Angry \u7728\u773C"
+  _actions:
+  - _key: ui_mainpage
+    _displayName: "UI \xB7 \u4E3B\u9875\u5F85\u673A"
+  - _key: ui_select_start
+    _displayName: "UI \xB7 \u9009\u4EBA\u5165\u573A"
+  - _key: ui_select_loop
+    _displayName: "UI \xB7 \u9009\u4EBA\u5F85\u673A A"
+  - _key: ui_select_loop2
+    _displayName: "UI \xB7 \u9009\u4EBA\u5F85\u673A B"
+  - _key: ui_detail
+    _displayName: "UI \xB7 \u8BE6\u60C5\u9875"
+  - _key: ui_equipment
+    _displayName: "UI \xB7 \u88C5\u5907\u9875"
+  - _key: ui_skill
+    _displayName: "UI \xB7 \u6280\u80FD\u9875"
+  - _key: ui_gacha_start
+    _displayName: "\u62BD\u5361 \xB7 \u51FA\u573A\u6F14\u51FA"
+  - _key: ui_gacha_loop
+    _displayName: "\u62BD\u5361 \xB7 \u5F85\u673A A"
+  - _key: ui_gacha_loop2
+    _displayName: "\u62BD\u5361 \xB7 \u5F85\u673A B"
+  - _key: gal_idle
+    _displayName: "\u5267\u60C5 \xB7 \u5F85\u673A"
+  - _key: pose_happy
+    _displayName: "\u5267\u60C5 \xB7 \u5F00\u5FC3\u7AD9\u59FF"
+  - _key: pose_think
+    _displayName: "\u5267\u60C5 \xB7 \u601D\u8003\u7AD9\u59FF"
+  - _key: pose_excited_a
+    _displayName: "\u5267\u60C5 \xB7 \u7279\u522B\u59FF\u6001 A"
+  - _key: pose_excited_b
+    _displayName: "\u5267\u60C5 \xB7 \u7279\u522B\u59FF\u6001 B"
+  - _key: gal_shy
+    _displayName: "\u5267\u60C5 \xB7 \u5BB3\u7F9E\u7AD9\u59FF"
+  - _key: gal_surprise
+    _displayName: "\u5267\u60C5 \xB7 \u60CA\u8BB6\u7AD9\u59FF"
+  - _key: gal_sad
+    _displayName: "\u5267\u60C5 \xB7 \u96BE\u8FC7\u59FF\u6001 A"
+  - _key: gal_sad2
+    _displayName: "\u5267\u60C5 \xB7 \u96BE\u8FC7\u59FF\u6001 B"
+  - _key: gal_angry
+    _displayName: "\u5267\u60C5 \xB7 \u751F\u6C14\u7AD9\u59FF"
+  - _key: maincity_idle
+    _displayName: "\u4E3B\u57CE \xB7 \u65E5\u5E38\u5F85\u673A"
+  _keySyncSourceGuid: 56e090ab44253274185f2d880e6d5992
+--- !u!114 &4598386404179755230
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e1b1a2671e5994498b5faa8d3924c9d, type: 3}
+  m_Name: Conv_Vivian_Daily_3
+  m_EditorClassIdentifier: WWDialogue.Runtime::WWDialogue.DialogueConversation
+  _id: Conv_Vivian_Daily_3
+  _title: "\u65E5\u5E38\xB7\u9884\u611F"
+  _defaultStyle: 2
+  _customStyleKey: 
+  _isBlocking: 0
+  _autoAdvance: 0
+  _defaultAutoDuration: 0
+  _lines:
+  - _id: Conv_Vivian_Daily_3_l0
+    _speaker: {fileID: 4021249178017535365}
+    _text: "\u4ECA\u5929\u684C\u9762\u4E0A\u7684\u7A7A\u6C14\u5F88\u67D4\u548C\uFF0C\u611F\u89C9\u4F1A\u53D1\u751F\u4EC0\u4E48\u6109\u5FEB\u7684\u5C0F\u4E8B\u5462\u3002"
+    _presentationOverride: 0
+    _customStyleKey: 
+    _worldAnchorKey: 
+    _autoAdvanceDelay: 0
+    _expressionKey: expr_think
+    _actionKey: 
+    _facingMode: 0
+    _facingTarget: {fileID: 0}
+    _voice: {fileID: 0}
+    _soundEffect: {fileID: 0}
+    _signalKey: 
+--- !u!114 &5776753058084282873
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e1b1a2671e5994498b5faa8d3924c9d, type: 3}
+  m_Name: Conv_Vivian_Daily_1
+  m_EditorClassIdentifier: WWDialogue.Runtime::WWDialogue.DialogueConversation
+  _id: Conv_Vivian_Daily_1
+  _title: "\u65E5\u5E38\xB7\u5173\u5FC3"
+  _defaultStyle: 2
+  _customStyleKey: 
+  _isBlocking: 0
+  _autoAdvance: 0
+  _defaultAutoDuration: 0
+  _lines:
+  - _id: Conv_Vivian_Daily_1_l0
+    _speaker: {fileID: 4021249178017535365}
+    _text: "\u76EF\u7740\u5C4F\u5E55\u592A\u4E45\u773C\u775B\u4F1A\u7D2F\u7684\uFF0C\u8981\u4E0D\u8981\u7A0D\u5FAE\u4F11\u606F\u4E00\u4E0B\uFF0C\u987A\u4FBF\u770B\u770B\u6211\uFF1F"
+    _presentationOverride: 0
+    _customStyleKey: 
+    _worldAnchorKey: 
+    _autoAdvanceDelay: 0
+    _expressionKey: expr_happy
+    _actionKey: 
+    _facingMode: 0
+    _facingTarget: {fileID: 0}
+    _voice: {fileID: 0}
+    _soundEffect: {fileID: 0}
+    _signalKey: 

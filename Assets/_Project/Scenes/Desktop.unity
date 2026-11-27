@@ -2765,7 +2765,8 @@ MonoBehaviour:
   _petStage: {fileID: 1589919254}
   _stagePreview: {fileID: 2042202219}
   _vivianDialogueDatabase: {fileID: 11400000, guid: 1202ee944bcb9f54f869602c124411b9, type: 2}
-  _vivianCharacter: {fileID: 11400000, guid: 2bc3021e244570546861aa864413a2a9, type: 2}
+  _vivianCharacter: {fileID: 4021249178017535365, guid: 1202ee944bcb9f54f869602c124411b9, type: 2}
+  _vivianChatDatabase: {fileID: 11400000, guid: e4d40f0403984924f95c534685192a53, type: 2}
 --- !u!1 &1197809324
 GameObject:
   m_ObjectHideFlags: 0

@@ -31,6 +31,6 @@ namespace DesktopGame
             Focus();
         }
 
-        private void Minimize() => View.SetVisible(false);
+        protected virtual void Minimize() => View.SetVisible(false);
     }
 }

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
+using WWDialogue;
 using WWSave;
 
 namespace DesktopGame
@@ -25,6 +26,7 @@ namespace DesktopGame
     {
         public string[] SlotActionIds;
         public string ActiveOutfitId = VivianOutfitIds.Default;
+        public List<DialogueProgressRecord> DialogueProgress = new();
     }
 
     public readonly struct ManualSlotInfo
@@ -57,18 +59,26 @@ namespace DesktopGame
         private readonly IDisposable _registration;
         private string[] _radialSlotIds = PetActionCatalog.NormalizeSlots(null);
         private string _activeOutfitId = VivianOutfitIds.Default;
+        private List<DialogueProgressRecord> _dialogueProgress = new();
         private bool _settingsLoaded;
 
         public string SaveId => "pet_radial_wheel";
         public bool IsAutoSave { get; private set; } = true;
         public bool HasUnsavedChanges { get; private set; }
+        public string CampaignId => _saveSystem.CampaignId;
         public string ActiveSlotId => _saveSystem.ActiveSlotId;
         public string SaveDirectory => _saveSystem.DirectoryPath;
+        public int PendingOperations => _saveSystem.PendingOperations;
+        public string LastOperation => _saveSystem.LastOperation;
+        public SaveError LastError => _saveSystem.LastError;
+        public string LastMessage => _saveSystem.LastMessage;
         public IReadOnlyList<string> RadialSlotIds => _radialSlotIds;
         public string ActiveOutfitId => _activeOutfitId;
+        public IReadOnlyList<DialogueProgressRecord> DialogueProgress => _dialogueProgress;
 
         public event Action RadialSlotsChanged;
         public event Action<string> OutfitChanged;
+        public event Action<IReadOnlyList<DialogueProgressRecord>> DialogueProgressRestored;
         public event Action<bool> SaveModeChanged;
         public event Action<bool> DirtyStateChanged;
 
@@ -81,6 +91,30 @@ namespace DesktopGame
         public void Dispose()
         {
             _registration?.Dispose();
+        }
+
+        public IDisposable Register<T>(ISaveable<T> participant) => _saveSystem.Register(participant);
+
+        public async UniTask<bool> CommitChangeAsync(string context = null)
+        {
+            await EnsureSettingsLoadedAsync();
+            if (IsAutoSave)
+            {
+                string label = $"自动存档 · {DateTime.Now:MM-dd HH:mm}";
+                var result = await _saveSystem.SaveAutomaticAsync(label).AsUniTask();
+                if (!result.Success)
+                {
+                    string suffix = string.IsNullOrEmpty(context) ? string.Empty : $" after {context}";
+                    Debug.LogError($"[GameSaveManager] AutoSave{suffix} failed: {result.Error} - {result.Message}");
+                    SetDirty(true);
+                    return false;
+                }
+                SetDirty(false);
+                return true;
+            }
+
+            SetDirty(true);
+            return true;
         }
 
         public static string GetManualSlotId(int slotIndex) => $"manual-slot-{slotIndex + 1}";
@@ -200,23 +234,7 @@ namespace DesktopGame
             await EnsureSettingsLoadedAsync();
             _radialSlotIds = PetActionCatalog.NormalizeSlots(newSlotIds);
             RadialSlotsChanged?.Invoke();
-
-            if (IsAutoSave)
-            {
-                string label = $"自动存档 · {DateTime.Now:MM-dd HH:mm}";
-                var result = await _saveSystem.SaveAutomaticAsync(label).AsUniTask();
-                if (!result.Success)
-                {
-                    Debug.LogError($"[GameSaveManager] AutoSave failed: {result.Error} - {result.Message}");
-                    SetDirty(true);
-                    return false;
-                }
-                SetDirty(false);
-                return true;
-            }
-
-            SetDirty(true);
-            return true;
+            return await CommitChangeAsync("radial slots change");
         }
 
         public async UniTask<SaveResult<SaveSlot>> SaveToManualSlotAsync(int slotIndex)
@@ -242,23 +260,23 @@ namespace DesktopGame
 
             _activeOutfitId = normalized;
             OutfitChanged?.Invoke(_activeOutfitId);
+            return await CommitChangeAsync("outfit change");
+        }
 
-            if (IsAutoSave)
-            {
-                string label = $"自动存档 · {DateTime.Now:MM-dd HH:mm}";
-                var result = await _saveSystem.SaveAutomaticAsync(label).AsUniTask();
-                if (!result.Success)
-                {
-                    Debug.LogError($"[GameSaveManager] AutoSave after outfit change failed: {result.Error} - {result.Message}");
-                    SetDirty(true);
-                    return false;
-                }
-                SetDirty(false);
-                return true;
-            }
+        public async UniTask<bool> SetDialogueProgressAsync(IReadOnlyList<DialogueProgressRecord> records)
+        {
+            await EnsureSettingsLoadedAsync();
+            _dialogueProgress = records != null
+                ? new List<DialogueProgressRecord>(records)
+                : new List<DialogueProgressRecord>();
+            return await CommitChangeAsync("dialogue progress");
+        }
 
-            SetDirty(true);
-            return true;
+        public async UniTask<bool> ResetDialogueProgressAsync()
+        {
+            bool ok = await SetDialogueProgressAsync(Array.Empty<DialogueProgressRecord>());
+            DialogueProgressRestored?.Invoke(_dialogueProgress);
+            return ok;
         }
 
         public PetRadialSaveState CaptureState()
@@ -268,7 +286,8 @@ namespace DesktopGame
             return new PetRadialSaveState
             {
                 SlotActionIds = copy,
-                ActiveOutfitId = _activeOutfitId
+                ActiveOutfitId = _activeOutfitId,
+                DialogueProgress = new List<DialogueProgressRecord>(_dialogueProgress)
             };
         }
 
@@ -276,8 +295,12 @@ namespace DesktopGame
         {
             _radialSlotIds = PetActionCatalog.NormalizeSlots(state?.SlotActionIds);
             _activeOutfitId = VivianOutfitIds.Normalize(state?.ActiveOutfitId);
+            _dialogueProgress = state?.DialogueProgress != null
+                ? new List<DialogueProgressRecord>(state.DialogueProgress)
+                : new List<DialogueProgressRecord>();
             RadialSlotsChanged?.Invoke();
             OutfitChanged?.Invoke(_activeOutfitId);
+            DialogueProgressRestored?.Invoke(_dialogueProgress);
         }
 
         private void SetDirty(bool dirty)

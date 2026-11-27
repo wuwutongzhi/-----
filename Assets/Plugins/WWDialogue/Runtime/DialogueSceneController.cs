@@ -1,36 +1,50 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace WWDialogue
 {
+    /// <summary>
+    /// Scene-level dialogue host: coordinates DialogueService, automatic actor performance via DialogueActorRegistry,
+    /// multi-style presentation view routing (DialogueBox / SpeechBubble / BarkSubtitle / WorldSpaceText / Thought / Custom),
+    /// and auto-advance timers for non-blocking lines.
+    /// </summary>
     [DisallowMultipleComponent]
     [AddComponentMenu("WWDialogue/Dialogue Scene Controller")]
     public sealed class DialogueSceneController : MonoBehaviour
     {
         [SerializeField] private DialogueDatabase _database;
-        [SerializeField] private DialogueActor _player;
-        [SerializeField] private DialogueActor[] _actors = Array.Empty<DialogueActor>();
-        [SerializeField] private MonoBehaviour _conditionSource;
+        [SerializeField, Tooltip("Optional. Any MonoBehaviour implementing IDialogueConditions.")]
+        private MonoBehaviour _conditionSource;
+        [SerializeField, Tooltip("Optional explicit Player override. Actors marked IsPlayer register automatically.")]
+        private DialogueActor _playerOverride;
 
+        private readonly List<IDialoguePresentationView> _views = new List<IDialoguePresentationView>();
         private DialogueService _subscribedService;
         private Action _serviceChangedHandler;
         private ulong? _ownedSessionVersion;
-        private DialogueActor _origin;
-        private DialogueActor _speakingActor;
+        private IDialogueActor _originActor;
+        private Transform _originAnchor;
+        private IDialogueActor _speakingActor;
+        private IDialoguePresentationView _activeView;
         private int _presentedLineIndex = -1;
+        private bool _autoAdvanceActive;
+        private float _autoAdvanceTimer;
 
         public DialogueService Service { get; private set; }
-        public DialogueActor Player => _player;
+        public IDialogueActor Player => _playerOverride && _playerOverride.IsAvailable
+            ? _playerOverride
+            : DialogueActorRegistry.PlayerActor;
         public bool IsPresenting => Service?.IsPlaying == true && _ownedSessionVersion == Service.SessionVersion;
+        public DialogueLineContext CurrentContext { get; private set; }
 
         public event Action Changed;
+        public event Action<DialogueLineContext> LinePresented;
 
         private void Awake()
         {
-            if (Service == null && _database)
-            {
+            if (Service == null)
                 Service = new DialogueService(_database, _conditionSource as IDialogueConditions);
-            }
         }
 
         private void OnEnable() => Subscribe();
@@ -40,22 +54,52 @@ namespace WWDialogue
             bool hadPresentation = _ownedSessionVersion.HasValue;
             Detach()?.Cancel();
             if (hadPresentation)
-            {
                 Changed?.Invoke();
+        }
+
+        private void Update()
+        {
+            if (!IsPresenting || !_autoAdvanceActive)
+                return;
+
+            _autoAdvanceTimer -= Time.unscaledDeltaTime;
+            if (_autoAdvanceTimer <= 0f)
+            {
+                _autoAdvanceActive = false;
+                Service.Advance();
             }
+        }
+
+        public void RegisterView(IDialoguePresentationView view)
+        {
+            if (view == null || _views.Contains(view))
+                return;
+
+            _views.Add(view);
+            if (IsPresenting && _activeView == null)
+                RouteToView(CurrentContext);
+        }
+
+        public void UnregisterView(IDialoguePresentationView view)
+        {
+            if (view == null)
+                return;
+
+            if (ReferenceEquals(_activeView, view))
+            {
+                _activeView.Hide();
+                _activeView = null;
+            }
+            _views.Remove(view);
         }
 
         public void UseService(DialogueService service)
         {
             if (service == null)
-            {
                 throw new ArgumentNullException(nameof(service));
-            }
 
             if (Service == service)
-            {
                 return;
-            }
 
             var previousSession = Detach();
             Service = service;
@@ -64,21 +108,55 @@ namespace WWDialogue
             Changed?.Invoke();
         }
 
-        public DialogueStartResult Interact(DialogueActor actor, DialogueTrigger trigger = DialogueTrigger.Click)
+        public DialogueStartResult Interact(IDialogueActor actor, DialogueTrigger trigger = DialogueTrigger.Click)
         {
-            return actor && actor.isActiveAndEnabled && actor.Character
-                ? Request(actor, service => service.RequestInteraction(actor.Character, trigger))
+            return actor != null && actor.IsAvailable && actor.Character
+                ? Request(actor, actor.SpeechAnchor, service => service.RequestInteraction(actor.Character, trigger))
                 : DialogueStartResult.InvalidRequest;
         }
 
-        public DialogueStartResult TriggerEvent(string eventKey, DialogueActor origin = null)
+        public DialogueStartResult Interact(DialogueCharacter character, DialogueTrigger trigger = DialogueTrigger.Click, Transform anchor = null)
         {
-            return Request(origin, service => service.RequestEvent(eventKey, origin ? origin.Character : null));
+            if (!character)
+                return DialogueStartResult.InvalidRequest;
+
+            var actor = DialogueActorRegistry.FindActor(character);
+            return Request(actor, anchor ? anchor : actor?.SpeechAnchor, service => service.RequestInteraction(character, trigger));
         }
 
-        public DialogueStartResult PlayEntry(string entryId, DialogueActor origin = null)
+        public DialogueStartResult TriggerEvent(string eventKey, DialogueCharacter owner = null, IDialogueActor origin = null, Transform anchor = null)
         {
-            return Request(origin, service => service.RequestEntry(entryId));
+            var resolvedOwner = owner ? owner : origin?.Character;
+            return Request(origin, anchor ? anchor : origin?.SpeechAnchor, service => service.RequestEvent(eventKey, resolvedOwner));
+        }
+
+        public DialogueStartResult PlayEntry(string entryId, IDialogueActor origin = null, Transform anchor = null)
+        {
+            return Request(origin, anchor ? anchor : origin?.SpeechAnchor, service => service.RequestEntry(entryId));
+        }
+
+        public DialogueStartResult PlayConversation(
+            DialogueConversation conversation,
+            string progressId = null,
+            int playLimit = 0,
+            int priority = 100,
+            DialogueInterruptPolicy interruptPolicy = DialogueInterruptPolicy.InterruptLowerPriority,
+            IDialogueActor origin = null,
+            Transform anchor = null)
+        {
+            return Request(origin, anchor ? anchor : origin?.SpeechAnchor,
+                service => service.RequestConversation(conversation, progressId, playLimit, priority, interruptPolicy));
+        }
+
+        public bool Continue()
+        {
+            if (!IsPresenting)
+                return false;
+
+            if (_activeView != null && _activeView.TryContinue())
+                return true;
+
+            return Service.Advance();
         }
 
         public bool Advance() => IsPresenting && Service.Advance();
@@ -86,22 +164,17 @@ namespace WWDialogue
         public void Cancel()
         {
             if (IsPresenting)
-            {
                 Service.Cancel();
-            }
         }
 
-        private DialogueStartResult Request(DialogueActor origin, Func<DialogueService, DialogueStartResult> request)
+        private DialogueStartResult Request(IDialogueActor origin, Transform anchor, Func<DialogueService, DialogueStartResult> request)
         {
             var service = Service;
             if (service == null || !isActiveAndEnabled)
-            {
                 return DialogueStartResult.InvalidRequest;
-            }
 
-            ulong expectedVersion = unchecked(service.SessionVersion + 1);
+            ulong expectedVersion = unchecked(service.SessionVersion + 1UL);
             var result = request(service);
-            // Service listeners run synchronously and may switch to a different session before the request returns.
             if (result == DialogueStartResult.Started && service.IsPlaying && service.SessionVersion == expectedVersion)
             {
                 if (!isActiveAndEnabled || Service != service)
@@ -111,7 +184,9 @@ namespace WWDialogue
                 else
                 {
                     _ownedSessionVersion = expectedVersion;
-                    _origin = origin;
+                    _originActor = origin;
+                    _originAnchor = anchor;
+                    _presentedLineIndex = -1;
                     PresentCurrentLine();
                     Changed?.Invoke();
                 }
@@ -148,18 +223,12 @@ namespace WWDialogue
         private void OnServiceChanged(DialogueService source)
         {
             if (source != _subscribedService || !_ownedSessionVersion.HasValue)
-            {
                 return;
-            }
 
             if (IsPresenting)
-            {
                 PresentCurrentLine();
-            }
             else
-            {
                 ClearPresentation();
-            }
 
             Changed?.Invoke();
         }
@@ -168,81 +237,83 @@ namespace WWDialogue
         {
             int lineIndex = Service.CurrentLineIndex;
             if (lineIndex == _presentedLineIndex)
-            {
                 return;
-            }
 
-            StopVoice();
+            StopSpeaker();
             _presentedLineIndex = lineIndex;
-            var line = Service.CurrentLine;
+
+            var context = Service.BuildCurrentContext(_originActor, _originAnchor);
+            CurrentContext = context;
+            var line = context.Line;
             if (line == null)
             {
+                HideActiveView();
                 return;
             }
 
-            _speakingActor = FindActor(line.Speaker);
-            if (!_speakingActor)
+            _autoAdvanceActive = context.AutoAdvance;
+            _autoAdvanceTimer = context.AutoDuration;
+
+            _speakingActor = context.SpeakerActor;
+            if (_speakingActor != null)
             {
-                return;
+                IDialogueActor facingTarget = line.FacingMode switch
+                {
+                    DialogueFacingMode.Player => Player,
+                    DialogueFacingMode.Character => DialogueActorRegistry.FindActor(line.FacingTarget, _originActor),
+                    _ => null
+                };
+                _speakingActor.PresentLine(line, facingTarget);
             }
 
-            var facingTarget = line.FacingMode switch
-            {
-                DialogueFacingMode.Player => _player && _player.isActiveAndEnabled ? _player : null,
-                DialogueFacingMode.Character => FindActor(line.FacingTarget),
-                _ => null
-            };
-            _speakingActor.Present(line, facingTarget);
+            RouteToView(context);
+            LinePresented?.Invoke(context);
         }
 
-        private DialogueActor FindActor(DialogueCharacter character)
+        private void RouteToView(DialogueLineContext context)
         {
-            if (!character)
+            IDialoguePresentationView nextView = null;
+            for (int i = 0; i < _views.Count; i++)
             {
-                return null;
-            }
-
-            if (MatchesCharacter(_origin, character))
-            {
-                return _origin;
-            }
-
-            if (MatchesCharacter(_player, character))
-            {
-                return _player;
-            }
-
-            foreach (var actor in _actors)
-            {
-                if (MatchesCharacter(actor, character))
+                var candidate = _views[i];
+                if (candidate != null && candidate.Supports(context.EffectiveStyle, context.EffectiveCustomStyleKey))
                 {
-                    return actor;
+                    nextView = candidate;
+                    break;
                 }
             }
 
-            return null;
+            if (!ReferenceEquals(_activeView, nextView))
+            {
+                _activeView?.Hide();
+                _activeView = nextView;
+            }
+
+            _activeView?.ShowLine(context);
         }
 
-        private static bool MatchesCharacter(DialogueActor actor, DialogueCharacter character)
+        private void HideActiveView()
         {
-            return actor && actor.isActiveAndEnabled && actor.Character == character;
+            _activeView?.Hide();
+            _activeView = null;
         }
 
         private void ClearPresentation()
         {
-            StopVoice();
-            _origin = null;
+            StopSpeaker();
+            HideActiveView();
+            _originActor = null;
+            _originAnchor = null;
             _ownedSessionVersion = null;
             _presentedLineIndex = -1;
+            _autoAdvanceActive = false;
+            _autoAdvanceTimer = 0f;
+            CurrentContext = default;
         }
 
-        private void StopVoice()
+        private void StopSpeaker()
         {
-            if (_speakingActor)
-            {
-                _speakingActor.StopVoice();
-            }
-
+            _speakingActor?.StopPresentation();
             _speakingActor = null;
         }
     }

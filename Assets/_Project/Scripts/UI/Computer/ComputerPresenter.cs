@@ -1,3 +1,7 @@
+using Cysharp.Threading.Tasks;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using VContainer;
 using WWFrame.Managers.UIManager;
 
 namespace DesktopGame
@@ -5,39 +9,261 @@ namespace DesktopGame
     [UIPrefab("Game/UI/Computer")]
     public sealed class ComputerPresenter : DesktopWindowPresenter<ComputerView>
     {
+        private const string FileRenameHint = "提示：修改后缀名（如 .txt / .story / .img）会改变文件的打开与呈现方式；改回原后缀可无损恢复。";
+
+        [Inject] private ComputerFileSystemStore _fileSystem;
+        [Inject] private DesktopOsOverlayHost _osOverlay;
+
+        private string _currentFolderId = ComputerFileSystemStore.RootId;
+        private string _activeFileId;
+
         protected override void OnBeforeShow()
         {
             base.OnBeforeShow();
-            View.ShowRoot();
-            View.Home.onClick.AddListener(View.ShowRoot);
-            View.Documents.onClick.AddListener(View.ShowDocuments);
-            View.Downloads.onClick.AddListener(View.ShowDownloads);
-            View.StartupMessage.onClick.AddListener(OpenStartupMessage);
-            View.Note.onClick.AddListener(OpenNote);
-            View.PetReadme.onClick.AddListener(OpenPetReadme);
+            View.EnsureDynamicUi();
+            _osOverlay?.SetVisualDefaults(View.Font, View.FolderSprite, View.transform, View.FileSprite);
+
+            _currentFolderId = ComputerFileSystemStore.RootId;
+            _activeFileId = null;
+
+            if (View.Home != null)
+                View.Home.onClick.AddListener(GoHome);
+            if (View.SidebarDesktop != null)
+                View.SidebarDesktop.onClick.AddListener(GoDesktopFolder);
+            View.EmptySpaceLeftClicked += OnEmptySpaceLeftClicked;
+            View.EmptySpaceRightClicked += OnEmptySpaceRightClicked;
+
+            if (_fileSystem != null)
+                _fileSystem.Changed += OnFileSystemChanged;
+
+            RefreshCurrentView();
         }
 
         protected override void OnAfterHide()
         {
+            if (_fileSystem != null)
+                _fileSystem.Changed -= OnFileSystemChanged;
+
+            _osOverlay?.HideContextMenu();
+
             base.OnAfterHide();
-            View.Home.onClick.RemoveListener(View.ShowRoot);
-            View.Documents.onClick.RemoveListener(View.ShowDocuments);
-            View.Downloads.onClick.RemoveListener(View.ShowDownloads);
-            View.StartupMessage.onClick.RemoveListener(OpenStartupMessage);
-            View.Note.onClick.RemoveListener(OpenNote);
-            View.PetReadme.onClick.RemoveListener(OpenPetReadme);
+            if (View == null)
+                return;
+
+            if (View.Home != null)
+                View.Home.onClick.RemoveListener(GoHome);
+            if (View.SidebarDesktop != null)
+                View.SidebarDesktop.onClick.RemoveListener(GoDesktopFolder);
+            View.EmptySpaceLeftClicked -= OnEmptySpaceLeftClicked;
+            View.EmptySpaceRightClicked -= OnEmptySpaceRightClicked;
+            View.ClearDynamicContent();
         }
 
-        private void OpenStartupMessage() => View.ShowFile(
-            "我的电脑  /  开机留言.txt", "开机留言.txt",
-            "桌面已经准备好了。\n\n以后，这里会住进一位新朋友。");
+        public void OpenFolder(string folderId)
+        {
+            NavigateToFolder(folderId);
+        }
 
-        private void OpenNote() => View.ShowFile(
-            "我的电脑  /  文档  /  便笺.txt", "便笺.txt",
-            "给桌上的小家伙留个位置。");
+        public void OpenFileById(string fileId)
+        {
+            if (_fileSystem == null || !_fileSystem.TryGetFile(fileId, out var file))
+                return;
 
-        private void OpenPetReadme() => View.ShowFile(
-            "我的电脑  /  下载  /  桌宠说明.txt", "桌宠说明.txt",
-            "桌宠尚未开放。");
+            _osOverlay?.HideContextMenu();
+            _currentFolderId = _fileSystem.FolderExists(file.ParentId) ? file.ParentId : ComputerFileSystemStore.RootId;
+            _activeFileId = file.Id;
+            RefreshCurrentView();
+        }
+
+        private void OnFileSystemChanged()
+        {
+            if (View == null || _fileSystem == null)
+                return;
+
+            if (!string.IsNullOrEmpty(_activeFileId))
+            {
+                if (_fileSystem.TryGetFile(_activeFileId, out var activeFile))
+                    _currentFolderId = _fileSystem.FolderExists(activeFile.ParentId) ? activeFile.ParentId : ComputerFileSystemStore.RootId;
+                else
+                    _activeFileId = null;
+            }
+
+            if (!_fileSystem.FolderExists(_currentFolderId))
+            {
+                _currentFolderId = ComputerFileSystemStore.RootId;
+                _activeFileId = null;
+            }
+
+            RefreshCurrentView();
+        }
+
+        private void GoHome() => NavigateToFolder(ComputerFileSystemStore.RootId);
+        private void GoDesktopFolder() => NavigateToFolder(ComputerFileSystemStore.DesktopId);
+
+        private void NavigateToFolder(string folderId)
+        {
+            if (_fileSystem == null)
+                return;
+
+            _osOverlay?.HideContextMenu();
+            _currentFolderId = _fileSystem.FolderExists(folderId) ? folderId : ComputerFileSystemStore.RootId;
+            _activeFileId = null;
+            RefreshCurrentView();
+        }
+
+        private void OpenFile(string fileId)
+        {
+            if (_fileSystem == null || !_fileSystem.TryGetFile(fileId, out _))
+                return;
+
+            _osOverlay?.HideContextMenu();
+            _activeFileId = fileId;
+            RefreshCurrentView();
+        }
+
+        private void OnEmptySpaceLeftClicked()
+        {
+            _osOverlay?.HideContextMenu();
+        }
+
+        private void OnEmptySpaceRightClicked(Vector2 screenPos)
+        {
+            if (_osOverlay == null || _fileSystem == null)
+                return;
+
+            _osOverlay.ShowContextMenu(
+                screenPos,
+                new OsContextMenuOption("新建文件夹", () => _fileSystem.CreateFolderAsync(_currentFolderId).Forget()),
+                new OsContextMenuOption("新建文本文档 (.txt)", () => _fileSystem.CreateTextFileAsync(_currentFolderId).Forget()));
+        }
+
+        private void OnFolderRightClicked(ComputerFolderEntry folder, Vector2 screenPos)
+        {
+            if (_osOverlay == null || _fileSystem == null)
+                return;
+
+            string folderId = folder.Id;
+            string folderName = folder.Name;
+            if (folder.IsBuiltIn)
+            {
+                _osOverlay.ShowContextMenu(
+                    screenPos,
+                    new OsContextMenuOption("打开", () => NavigateToFolder(folderId)));
+                return;
+            }
+
+            _osOverlay.ShowContextMenu(
+                screenPos,
+                new OsContextMenuOption("打开", () => NavigateToFolder(folderId)),
+                new OsContextMenuOption("重命名", () => RequestRenameFolder(folderId, folderName)),
+                new OsContextMenuOption("删除", () => _fileSystem.DeleteFolderAsync(folderId).Forget(), isDanger: true));
+        }
+
+        private void OnFileRightClicked(ComputerFileEntry file, Vector2 screenPos)
+        {
+            if (_osOverlay == null || _fileSystem == null)
+                return;
+
+            var captured = file;
+            if (captured.IsBuiltIn)
+            {
+                _osOverlay.ShowContextMenu(
+                    screenPos,
+                    new OsContextMenuOption("打开", () => OpenFile(captured.Id)),
+                    new OsContextMenuOption("重命名 / 改后缀", () => RequestRenameFile(captured)));
+                return;
+            }
+
+            _osOverlay.ShowContextMenu(
+                screenPos,
+                new OsContextMenuOption("打开", () => OpenFile(captured.Id)),
+                new OsContextMenuOption("重命名 / 改后缀", () => RequestRenameFile(captured)),
+                new OsContextMenuOption("删除", () => _fileSystem.DeleteFileAsync(captured.Id).Forget(), isDanger: true));
+        }
+
+        private void OnFolderDragBegin(ComputerFolderEntry folder, Sprite iconSprite, PointerEventData eventData)
+        {
+            if (folder.IsBuiltIn)
+                return;
+            _osOverlay?.BeginFolderDrag(folder.Id, folder.Name, iconSprite, eventData);
+        }
+
+        private void OnFileDragBegin(ComputerFileEntry file, Sprite iconSprite, PointerEventData eventData)
+        {
+            _osOverlay?.BeginFileDrag(file.Id, file.Name, iconSprite, eventData);
+        }
+
+        private void OnItemDrag(PointerEventData eventData) => _osOverlay?.UpdateFolderDrag(eventData);
+        private void OnItemDragEnd(PointerEventData eventData) => _osOverlay?.EndFolderDrag(eventData);
+
+        private void RequestRenameFolder(string folderId, string currentName)
+        {
+            if (_osOverlay == null || _fileSystem == null)
+                return;
+
+            _osOverlay.ShowRenameDialog("重命名文件夹", currentName, newName =>
+            {
+                if (!string.IsNullOrWhiteSpace(newName))
+                    _fileSystem.RenameFolderAsync(folderId, newName).Forget();
+            });
+        }
+
+        private void RequestRenameFile(ComputerFileEntry file)
+        {
+            if (_osOverlay == null || _fileSystem == null)
+                return;
+
+            string fileId = file.Id;
+            _osOverlay.ShowRenameDialog(
+                "重命名文件（可修改后缀）",
+                file.Name,
+                newFullName =>
+                {
+                    if (!string.IsNullOrWhiteSpace(newFullName))
+                        _fileSystem.RenameFileAsync(fileId, newFullName).Forget();
+                },
+                selectBeforeExtension: true,
+                hintText: FileRenameHint);
+        }
+
+        private void RefreshCurrentView()
+        {
+            if (View == null || _fileSystem == null)
+                return;
+
+            if (!string.IsNullOrEmpty(_activeFileId) && _fileSystem.TryGetFile(_activeFileId, out var file))
+            {
+                var crumbs = _fileSystem.BuildBreadcrumbs(file.ParentId, file.Name);
+                var captured = file;
+                View.ShowFileByKind(
+                    crumbs,
+                    captured,
+                    onBreadcrumbClicked: NavigateToFolder,
+                    onSaveTextClicked: text => _fileSystem.UpdateFileTextAsync(captured.Id, text).Forget(),
+                    onRenameRequested: () => RequestRenameFile(captured));
+                return;
+            }
+
+            _activeFileId = null;
+            var dirCrumbs = _fileSystem.BuildBreadcrumbs(_currentFolderId);
+            var folders = _fileSystem.GetChildFolders(_currentFolderId);
+            var files = _fileSystem.GetChildFiles(_currentFolderId);
+            View.ShowDirectory(
+                _currentFolderId,
+                dirCrumbs,
+                folders,
+                files,
+                onBreadcrumbClicked: NavigateToFolder,
+                onFolderDoubleClicked: NavigateToFolder,
+                onFolderRightClicked: OnFolderRightClicked,
+                onFolderDragBegin: OnFolderDragBegin,
+                onFolderDrag: OnItemDrag,
+                onFolderDragEnd: OnItemDragEnd,
+                onFileDoubleClicked: OpenFile,
+                onFileRightClicked: OnFileRightClicked,
+                onFileDragBegin: OnFileDragBegin,
+                onFileDrag: OnItemDrag,
+                onFileDragEnd: OnItemDragEnd);
+        }
     }
 }

@@ -15,6 +15,13 @@ public sealed class GameLifetimeScope : LifetimeScope
         builder.Register<IResourceService, AddressablesResourceService>(Lifetime.Singleton);
         builder.Register<ISceneNavigator, SceneNavigator>(Lifetime.Singleton);
         builder.Register<GameSaveManager>(Lifetime.Singleton);
+        builder.Register<BrowserHistoryStore>(Lifetime.Singleton);
+        builder.Register<ComputerFileSystemStore>(Lifetime.Singleton);
+        builder.RegisterBuildCallback(container =>
+        {
+            container.Resolve<BrowserHistoryStore>();
+            container.Resolve<ComputerFileSystemStore>();
+        });
 
         if (_transitionOverlayPrefab != null)
         {

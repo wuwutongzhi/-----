@@ -1,0 +1,156 @@
+using System;
+using UnityEngine;
+
+namespace WWChat
+{
+    public enum ChatChannelKind
+    {
+        Direct = 0,
+        Group = 1
+    }
+
+    public enum ChatMessageKind
+    {
+        Text = 0,
+        Stamp = 1,
+        Image = 2,
+        SystemNotice = 3
+    }
+
+    public enum ChatBlockEndingKind
+    {
+        EndThread = 0,
+        JumpToBlock = 1,
+        JumpToThread = 2,
+        WaitForChoice = 3,
+        WaitForStamp = 4
+    }
+
+    public enum ChatStampMatchMode
+    {
+        SpecificStamp = 0,
+        CategoryTag = 1,
+        AnyFallback = 2
+    }
+
+    public enum ChatConditionKind
+    {
+        StatAtLeast = 0,
+        StatAtMost = 1,
+        FlagEquals = 2,
+        FlagNotSet = 3,
+        ThreadCompleted = 4,
+        ThreadNotCompleted = 5
+    }
+
+    public enum ChatEffectKind
+    {
+        AddStat = 0,
+        SetStat = 1,
+        SetFlag = 2,
+        UnlockStamp = 3,
+        EmitSignal = 4
+    }
+
+    [Serializable]
+    public sealed class ChatAvatarVariant
+    {
+        [SerializeField] private string _key = "default";
+        [SerializeField] private string _displayName = "默认";
+        [SerializeField] private Sprite _sprite;
+
+        public string Key => _key;
+        public string DisplayName => string.IsNullOrWhiteSpace(_displayName) ? _key : _displayName;
+        public Sprite Sprite => _sprite;
+
+        public ChatAvatarVariant() { }
+
+        public ChatAvatarVariant(string key, string displayName, Sprite sprite = null)
+        {
+            _key = key ?? "default";
+            _displayName = displayName ?? _key;
+            _sprite = sprite;
+        }
+    }
+
+    [Serializable]
+    public sealed class ChatCondition
+    {
+        [SerializeField] private ChatConditionKind _kind = ChatConditionKind.StatAtLeast;
+        [SerializeField] private string _key = string.Empty;
+        [SerializeField] private string _stringValue = string.Empty;
+        [SerializeField] private int _intValue;
+
+        public ChatConditionKind Kind => _kind;
+        public string Key => _key;
+        public string StringValue => _stringValue;
+        public int IntValue => _intValue;
+
+        public ChatCondition() { }
+
+        public static ChatCondition StatAtLeast(string statKey, int minValue) => new()
+        {
+            _kind = ChatConditionKind.StatAtLeast,
+            _key = statKey ?? string.Empty,
+            _intValue = minValue
+        };
+
+        public static ChatCondition FlagEquals(string flagKey, string value = "true") => new()
+        {
+            _kind = ChatConditionKind.FlagEquals,
+            _key = flagKey ?? string.Empty,
+            _stringValue = value ?? string.Empty
+        };
+
+        public static ChatCondition ThreadCompleted(string threadId) => new()
+        {
+            _kind = ChatConditionKind.ThreadCompleted,
+            _key = threadId ?? string.Empty
+        };
+    }
+
+    [Serializable]
+    public sealed class ChatEffect
+    {
+        [SerializeField] private ChatEffectKind _kind = ChatEffectKind.AddStat;
+        [SerializeField] private string _key = string.Empty;
+        [SerializeField] private string _stringValue = string.Empty;
+        [SerializeField] private int _intValue;
+        [SerializeField] private ChatStamp _stamp;
+
+        public ChatEffectKind Kind => _kind;
+        public string Key => _key;
+        public string StringValue => _stringValue;
+        public int IntValue => _intValue;
+        public ChatStamp Stamp => _stamp;
+
+        public ChatEffect() { }
+
+        public static ChatEffect AddStat(string statKey, int delta) => new()
+        {
+            _kind = ChatEffectKind.AddStat,
+            _key = statKey ?? string.Empty,
+            _intValue = delta
+        };
+
+        public static ChatEffect SetFlag(string flagKey, string value = "true") => new()
+        {
+            _kind = ChatEffectKind.SetFlag,
+            _key = flagKey ?? string.Empty,
+            _stringValue = value ?? string.Empty
+        };
+
+        public static ChatEffect UnlockStamp(ChatStamp stamp) => new()
+        {
+            _kind = ChatEffectKind.UnlockStamp,
+            _stamp = stamp
+        };
+
+        public static ChatEffect EmitSignal(string signalKey, string payload = "") => new()
+        {
+            _kind = ChatEffectKind.EmitSignal,
+            _key = signalKey ?? string.Empty,
+            _stringValue = payload ?? string.Empty
+        };
+    }
+}

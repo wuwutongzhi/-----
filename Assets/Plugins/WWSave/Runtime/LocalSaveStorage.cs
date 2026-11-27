@@ -81,6 +81,43 @@ namespace WWSave
             }
         }
 
+        internal SaveSlotFileInfo GetSlotFileInfo(string id)
+        {
+            lock (FileGate)
+            {
+                var main = SlotPath(id, false);
+                var backup = SlotPath(id, true);
+                bool mainExists = File.Exists(main);
+                bool backupExists = File.Exists(backup);
+                return new SaveSlotFileInfo(
+                    mainExists, mainExists ? new FileInfo(main).Length : 0,
+                    backupExists, backupExists ? new FileInfo(backup).Length : 0);
+            }
+        }
+
+        internal int DeleteAllSlots()
+        {
+            lock (FileGate)
+            {
+                if (!Directory.Exists(_directory))
+                    return 0;
+
+                int deleted = 0;
+                foreach (var path in Directory.EnumerateFiles(_directory, "slot-*").ToArray())
+                {
+                    var ext = Path.GetExtension(path);
+                    if (ext != ".json" && ext != ".bak")
+                        continue;
+                    var id = Path.GetFileNameWithoutExtension(path).Substring(5);
+                    if (!SaveDocument.IsSlotId(id))
+                        continue;
+                    File.Delete(path);
+                    deleted++;
+                }
+                return deleted;
+            }
+        }
+
         internal static JObject ReadFile(string path)
         {
             try
@@ -151,12 +188,33 @@ namespace WWSave
 
     public sealed class SaveArchive
     {
+        private readonly string _directory;
         private readonly LocalSaveStorage _storage;
 
-        public SaveArchive(string directory) => _storage = new LocalSaveStorage(directory);
+        public SaveArchive(string directory)
+        {
+            _directory = Path.GetFullPath(directory);
+            _storage = new LocalSaveStorage(_directory);
+        }
+
         public Task<IReadOnlyList<SaveSlot>> ListAsync() => Task.Run(_storage.List);
 
         public Task<string> InspectAsync(string slotId, bool? backup = null) =>
             Task.Run(() => _storage.Read(slotId, backup).document.ToString(Formatting.Indented));
+
+        public Task<SaveSlotFileInfo> GetSlotFileInfoAsync(string slotId) =>
+            Task.Run(() => _storage.GetSlotFileInfo(slotId));
+
+        public Task DeleteAsync(string slotId) =>
+            Task.Run(() => _storage.Delete(slotId));
+
+        public Task<int> ClearAllSlotsAsync() =>
+            Task.Run(_storage.DeleteAllSlots);
+
+        public Task<SettingsSnapshot> InspectSettingsAsync(bool? backup = null) =>
+            Task.Run(() => SettingsStore.InspectDirectory(_directory, backup));
+
+        public Task DeleteSettingsAsync() =>
+            Task.Run(() => SettingsStore.DeleteDirectoryFiles(_directory));
     }
 }

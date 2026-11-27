@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using UnityEngine;
 
 namespace WWDialogue
 {
@@ -7,77 +8,162 @@ namespace WWDialogue
     {
         private readonly DialogueDatabase _database;
         private readonly IDialogueConditions _conditions;
-        private readonly List<DialogueHistoryEntry> _history = new();
+        private readonly List<DialogueHistoryEntry> _history = new List<DialogueHistoryEntry>();
+        private readonly Dictionary<string, string> _lastPickedByScope = new Dictionary<string, string>(StringComparer.Ordinal);
+        private Dictionary<string, int> _completionCounts = new Dictionary<string, int>(StringComparer.Ordinal);
         private ulong _lastDisplayedSession;
         private int _lastDisplayedLine = -1;
-        private Dictionary<string, int> _completionCounts = new(StringComparer.Ordinal);
 
+        public DialogueDatabase Database => _database;
         public DialogueEntry ActiveEntry { get; private set; }
-        public DialogueLine CurrentLine => IsPlaying ? ActiveEntry.Conversation.Lines[CurrentLineIndex] : null;
+        public DialogueConversation ActiveConversation { get; private set; }
+        public string ActiveProgressId { get; private set; }
+        public int ActivePriority { get; private set; }
+        public bool ActiveIsBlocking => ActiveConversation != null && ActiveConversation.IsBlocking;
+        public DialogueLine CurrentLine => IsPlaying && CurrentLineIndex >= 0 && CurrentLineIndex < ActiveConversation.Lines.Count
+            ? ActiveConversation.Lines[CurrentLineIndex]
+            : null;
         public int CurrentLineIndex { get; private set; } = -1;
-        public bool IsPlaying => ActiveEntry != null;
+        public bool IsPlaying => ActiveConversation != null;
         public IReadOnlyList<DialogueHistoryEntry> History { get; }
-        internal ulong SessionVersion { get; private set; }
+        public ulong SessionVersion { get; private set; }
 
         public event Action Changed;
-        public event Action<DialogueEntry, DialogueEndReason> Ended;
+        public event Action<DialogueLineContext> LineChanged;
+        public event Action<string, DialogueLineContext> SignalRaised;
+        public event Action<DialogueConversation, string, DialogueEndReason> Ended;
 
-        public DialogueService(DialogueDatabase database, IDialogueConditions conditions = null)
+        public DialogueService(DialogueDatabase database = null, IDialogueConditions conditions = null)
         {
-            if (database == null)
-                throw new ArgumentNullException(nameof(database));
-
             _database = database;
             _conditions = conditions;
             History = _history.AsReadOnly();
         }
 
-        public bool TryInteract(DialogueCharacter owner, DialogueTrigger trigger) =>
+        public bool TryInteract(DialogueCharacter owner, DialogueTrigger trigger = DialogueTrigger.Click) =>
             RequestInteraction(owner, trigger) == DialogueStartResult.Started;
 
         public bool TryTriggerEvent(string eventKey, DialogueCharacter owner = null) =>
             RequestEvent(eventKey, owner) == DialogueStartResult.Started;
 
-        public bool TryPlayEntry(string entryId) => RequestEntry(entryId) == DialogueStartResult.Started;
+        public bool TryPlayEntry(string entryId) =>
+            RequestEntry(entryId) == DialogueStartResult.Started;
 
-        public DialogueStartResult RequestInteraction(DialogueCharacter owner, DialogueTrigger trigger)
+        public bool TryPlayConversation(
+            DialogueConversation conversation,
+            string progressId = null,
+            int playLimit = 0,
+            int priority = 100,
+            DialogueInterruptPolicy interruptPolicy = DialogueInterruptPolicy.InterruptLowerPriority) =>
+            RequestConversation(conversation, progressId, playLimit, priority, interruptPolicy) == DialogueStartResult.Started;
+
+        public DialogueStartResult RequestInteraction(DialogueCharacter owner, DialogueTrigger trigger = DialogueTrigger.Click)
         {
-            if (!IsInteractionTrigger(trigger))
+            if (_database == null || !IsInteractionTrigger(trigger))
                 return DialogueStartResult.InvalidRequest;
-            if (IsPlaying)
-                return DialogueStartResult.Busy;
 
-            return Start(PickCandidate(FindCandidates(owner, trigger, null)));
+            var candidates = FindCandidates(owner, trigger, null);
+            if (candidates.Count == 0)
+                return DialogueStartResult.NoMatch;
+
+            string scopeKey = $"interact:{(owner ? owner.Id : "global")}:{(int)trigger}:{candidates[0].Priority}";
+            var picked = PickCandidate(candidates, scopeKey);
+            return StartEntry(picked, scopeKey);
         }
 
         public DialogueStartResult RequestEvent(string eventKey, DialogueCharacter owner = null)
         {
-            if (string.IsNullOrWhiteSpace(eventKey))
+            if (_database == null || string.IsNullOrWhiteSpace(eventKey))
                 return DialogueStartResult.InvalidRequest;
-            if (IsPlaying)
-                return DialogueStartResult.Busy;
 
-            return Start(PickCandidate(FindCandidates(owner, DialogueTrigger.Event, eventKey)));
+            string trimmed = eventKey.Trim();
+            var candidates = FindCandidates(owner, DialogueTrigger.Event, trimmed);
+            if (candidates.Count == 0)
+                return DialogueStartResult.NoMatch;
+
+            string scopeKey = $"event:{(owner ? owner.Id : "global")}:{trimmed}:{candidates[0].Priority}";
+            var picked = PickCandidate(candidates, scopeKey);
+            return StartEntry(picked, scopeKey);
         }
 
         public DialogueStartResult RequestEntry(string entryId)
         {
-            if (string.IsNullOrWhiteSpace(entryId))
+            if (_database == null || string.IsNullOrWhiteSpace(entryId))
                 return DialogueStartResult.InvalidRequest;
-            if (IsPlaying)
+
+            var entry = _database.FindEntryById(entryId);
+            if (!CanPlayEntry(entry))
+                return DialogueStartResult.NoMatch;
+
+            return StartEntry(entry, null);
+        }
+
+        public DialogueStartResult RequestConversation(
+            DialogueConversation conversation,
+            string progressId = null,
+            int playLimit = 0,
+            int priority = 100,
+            DialogueInterruptPolicy interruptPolicy = DialogueInterruptPolicy.InterruptLowerPriority)
+        {
+            if (conversation == null || conversation.Lines.Count == 0)
+                return DialogueStartResult.InvalidRequest;
+
+            string effectiveId = !string.IsNullOrWhiteSpace(progressId) ? progressId.Trim() : conversation.Id;
+            if (playLimit > 0 && !string.IsNullOrEmpty(effectiveId) && GetCompletionCount(effectiveId) >= playLimit)
+                return DialogueStartResult.NoMatch;
+
+            if (!CanStartWithInterrupt(priority, interruptPolicy))
                 return DialogueStartResult.Busy;
 
-            var entry = FindEntry(entryId);
-            return CanPlay(entry) ? Start(entry) : DialogueStartResult.NoMatch;
+            if (IsPlaying)
+                EndSession(DialogueEndReason.Cancelled);
+
+            return BeginSession(null, conversation, effectiveId, priority);
         }
 
         public IReadOnlyList<DialogueEntry> GetInteractionCandidates(DialogueCharacter owner, DialogueTrigger trigger) =>
-            IsInteractionTrigger(trigger) ? FindCandidates(owner, trigger, null) : Array.Empty<DialogueEntry>();
+            _database != null && IsInteractionTrigger(trigger)
+                ? FindCandidates(owner, trigger, null)
+                : Array.Empty<DialogueEntry>();
 
         public IReadOnlyList<DialogueEntry> GetEventCandidates(string eventKey, DialogueCharacter owner = null) =>
-            !string.IsNullOrWhiteSpace(eventKey)
-                ? FindCandidates(owner, DialogueTrigger.Event, eventKey)
+            _database != null && !string.IsNullOrWhiteSpace(eventKey)
+                ? FindCandidates(owner, DialogueTrigger.Event, eventKey.Trim())
                 : Array.Empty<DialogueEntry>();
+
+        public DialogueLineContext BuildCurrentContext(IDialogueActor preferredOrigin = null, Transform fallbackWorldAnchor = null)
+        {
+            if (!IsPlaying || CurrentLine == null)
+                return default;
+
+            var line = CurrentLine;
+            var style = ActiveConversation.ResolveStyle(line, out string customStyleKey);
+            bool autoAdvance = ActiveConversation.ResolveAutoAdvance(line, out float autoDuration);
+            var speakerActor = line.Speaker ? DialogueActorRegistry.FindActor(line.Speaker, preferredOrigin) : null;
+
+            Transform worldAnchor = null;
+            if (!string.IsNullOrWhiteSpace(line.WorldAnchorKey))
+                worldAnchor = DialogueActorRegistry.FindAnchor(line.WorldAnchorKey);
+            if (worldAnchor == null && speakerActor != null)
+                worldAnchor = speakerActor.SpeechAnchor != null ? speakerActor.SpeechAnchor : speakerActor.ActorTransform;
+            if (worldAnchor == null)
+                worldAnchor = fallbackWorldAnchor;
+
+            return new DialogueLineContext(
+                this,
+                ActiveConversation,
+                ActiveProgressId,
+                line,
+                CurrentLineIndex,
+                ActiveConversation.Lines.Count,
+                style,
+                customStyleKey,
+                speakerActor,
+                worldAnchor,
+                ActiveConversation.IsBlocking,
+                autoAdvance,
+                autoDuration);
+        }
 
         public void MarkCurrentLineDisplayed()
         {
@@ -99,17 +185,19 @@ namespace WWDialogue
             if (!IsPlaying)
                 return false;
 
-            if (CurrentLineIndex + 1 < ActiveEntry.Conversation.Lines.Count)
+            if (CurrentLineIndex + 1 < ActiveConversation.Lines.Count)
             {
                 CurrentLineIndex++;
-                Changed?.Invoke();
+                NotifyLineChanged();
             }
             else
             {
-                string id = ActiveEntry.Id;
-                int count = GetCompletionCount(id);
-                if (count < int.MaxValue)
-                    _completionCounts[id] = count + 1;
+                if (!string.IsNullOrEmpty(ActiveProgressId))
+                {
+                    int count = GetCompletionCount(ActiveProgressId);
+                    if (count < int.MaxValue)
+                        _completionCounts[ActiveProgressId] = count + 1;
+                }
                 EndSession(DialogueEndReason.Completed);
             }
 
@@ -122,10 +210,11 @@ namespace WWDialogue
                 EndSession(DialogueEndReason.Cancelled);
         }
 
-        public int GetCompletionCount(string entryId)
+        public int GetCompletionCount(string progressId)
         {
-            return !string.IsNullOrEmpty(entryId) && _completionCounts.TryGetValue(entryId, out int count)
-                ? count : 0;
+            return !string.IsNullOrEmpty(progressId) && _completionCounts.TryGetValue(progressId, out int count)
+                ? count
+                : 0;
         }
 
         public List<DialogueProgressRecord> CaptureProgress()
@@ -152,104 +241,186 @@ namespace WWDialogue
             }
 
             _completionCounts = restored;
+            _lastPickedByScope.Clear();
             _history.Clear();
             _lastDisplayedLine = -1;
-            EndSession(DialogueEndReason.Cancelled);
+            if (IsPlaying)
+                EndSession(DialogueEndReason.Cancelled);
+            else
+                Changed?.Invoke();
         }
 
         private static bool IsInteractionTrigger(DialogueTrigger trigger) =>
             trigger == DialogueTrigger.Proximity || trigger == DialogueTrigger.Click;
 
-        private DialogueStartResult Start(DialogueEntry entry)
+        private bool CanStartWithInterrupt(int incomingPriority, DialogueInterruptPolicy policy)
         {
-            if (entry == null)
+            if (!IsPlaying)
+                return true;
+
+            return policy switch
+            {
+                DialogueInterruptPolicy.AlwaysInterrupt => true,
+                DialogueInterruptPolicy.InterruptLowerPriority => incomingPriority > ActivePriority || !ActiveIsBlocking,
+                _ => false
+            };
+        }
+
+        private DialogueStartResult StartEntry(DialogueEntry entry, string scopeKey)
+        {
+            if (entry == null || entry.Conversation == null || entry.Conversation.Lines.Count == 0)
                 return DialogueStartResult.NoMatch;
 
+            if (!CanStartWithInterrupt(entry.Priority, entry.InterruptPolicy))
+                return DialogueStartResult.Busy;
+
+            if (IsPlaying)
+                EndSession(DialogueEndReason.Cancelled);
+
+            if (!string.IsNullOrEmpty(scopeKey) && !string.IsNullOrEmpty(entry.Id))
+                _lastPickedByScope[scopeKey] = entry.Id;
+
+            return BeginSession(entry, entry.Conversation, entry.Id, entry.Priority);
+        }
+
+        private DialogueStartResult BeginSession(
+            DialogueEntry entry,
+            DialogueConversation conversation,
+            string progressId,
+            int priority)
+        {
             ActiveEntry = entry;
+            ActiveConversation = conversation;
+            ActiveProgressId = progressId ?? string.Empty;
+            ActivePriority = priority;
             CurrentLineIndex = 0;
             SessionVersion = unchecked(SessionVersion + 1UL);
-            Changed?.Invoke();
+            NotifyLineChanged();
             return DialogueStartResult.Started;
+        }
+
+        private void NotifyLineChanged()
+        {
+            Changed?.Invoke();
+            if (!IsPlaying)
+                return;
+
+            var ctx = BuildCurrentContext();
+            LineChanged?.Invoke(ctx);
+            if (ctx.Line != null && !string.IsNullOrWhiteSpace(ctx.Line.SignalKey))
+                SignalRaised?.Invoke(ctx.Line.SignalKey.Trim(), ctx);
         }
 
         private void EndSession(DialogueEndReason reason)
         {
-            var previous = ActiveEntry;
+            var prevConversation = ActiveConversation;
+            string prevId = ActiveProgressId;
             ActiveEntry = null;
+            ActiveConversation = null;
+            ActiveProgressId = null;
+            ActivePriority = 0;
             CurrentLineIndex = -1;
             Changed?.Invoke();
-            if (previous != null)
-                Ended?.Invoke(previous, reason);
+            if (prevConversation != null)
+                Ended?.Invoke(prevConversation, prevId, reason);
         }
 
-        private DialogueEntry FindEntry(string entryId)
-        {
-            foreach (var entry in _database.Entries)
-            {
-                if (entry != null && entry.Id == entryId)
-                    return entry;
-            }
-
-            return null;
-        }
-
-        private bool CanPlay(DialogueEntry entry)
+        private bool CanPlayEntry(DialogueEntry entry)
         {
             if (entry == null || string.IsNullOrWhiteSpace(entry.Id) || entry.Conversation == null ||
-                entry.Conversation.Lines.Count == 0 ||
-                (entry.PlayLimit != 0 && GetCompletionCount(entry.Id) >= entry.PlayLimit))
-            {
-                return false;
-            }
-
-            string previousId = entry.RequiredCompletedEntryId;
-            bool hasPrevious = !string.IsNullOrWhiteSpace(previousId);
-            if (hasPrevious && (previousId == entry.Id || GetCompletionCount(previousId) == 0))
+                entry.Conversation.Lines.Count == 0)
                 return false;
 
-            if (entry.Category == DialogueCategory.Second)
-            {
-                var previous = hasPrevious ? FindEntry(previousId) : null;
-                if (previous == null || previous.Category != DialogueCategory.First || previous.Owner != entry.Owner)
-                    return false;
-            }
-
-            if (string.IsNullOrWhiteSpace(entry.RequiredEventKey))
-            {
-                if (entry.Category == DialogueCategory.AfterEvent)
-                    return false;
-            }
-            else if (_conditions?.IsEventCompleted(entry.RequiredEventKey) != true)
-            {
+            if (entry.PlayLimit > 0 && GetCompletionCount(entry.Id) >= entry.PlayLimit)
                 return false;
+
+            var conditions = entry.Conditions;
+            if (conditions != null)
+            {
+                for (int i = 0; i < conditions.Count; i++)
+                {
+                    if (!EvaluateCondition(conditions[i], entry.Id))
+                        return false;
+                }
             }
 
-            return entry.AffinityCharacter == null ||
-                (_conditions?.GetAffinity(entry.AffinityCharacter) ?? 0) >= entry.MinimumAffinity;
+            return true;
+        }
+
+        private bool EvaluateCondition(DialogueCondition condition, string selfEntryId)
+        {
+            if (condition == null)
+                return true;
+
+            switch (condition.Kind)
+            {
+                case DialogueConditionKind.EventCompleted:
+                    return !string.IsNullOrWhiteSpace(condition.Key) &&
+                           _conditions?.IsEventCompleted(condition.Key.Trim()) == true;
+
+                case DialogueConditionKind.EventNotCompleted:
+                    return !string.IsNullOrWhiteSpace(condition.Key) &&
+                           _conditions?.IsEventCompleted(condition.Key.Trim()) != true;
+
+                case DialogueConditionKind.EntryCompleted:
+                    return !string.IsNullOrWhiteSpace(condition.Key) &&
+                           condition.Key != selfEntryId &&
+                           GetCompletionCount(condition.Key) > 0;
+
+                case DialogueConditionKind.EntryNotCompleted:
+                    return !string.IsNullOrWhiteSpace(condition.Key) &&
+                           GetCompletionCount(condition.Key) == 0;
+
+                case DialogueConditionKind.AffinityAtLeast:
+                    return condition.Character != null &&
+                           (_conditions?.GetAffinity(condition.Character) ?? 0) >= condition.IntValue;
+
+                case DialogueConditionKind.AffinityAtMost:
+                    return condition.Character != null &&
+                           (_conditions?.GetAffinity(condition.Character) ?? 0) <= condition.IntValue;
+
+                case DialogueConditionKind.CustomFlag:
+                    return !string.IsNullOrWhiteSpace(condition.Key) &&
+                           _conditions?.MatchesCustomFlag(condition.Key.Trim(), condition.StringValue ?? string.Empty) == true;
+
+                default:
+                    return true;
+            }
         }
 
         private IReadOnlyList<DialogueEntry> FindCandidates(DialogueCharacter owner, DialogueTrigger trigger, string eventKey)
         {
             var candidates = new List<DialogueEntry>();
+            if (_database == null)
+                return candidates;
+
             foreach (var entry in _database.Entries)
             {
-                if (entry == null || (entry.Triggers & trigger) == 0 ||
-                    (entry.Owner != owner && !(trigger == DialogueTrigger.Event && entry.Owner == null)) ||
-                    (trigger == DialogueTrigger.Event && entry.TriggerEventKey != eventKey) ||
-                    (candidates.Count > 0 && entry.Priority < candidates[0].Priority) ||
-                    (entry.Category == DialogueCategory.Daily && entry.Weight <= 0) || !CanPlay(entry))
-                {
+                if (entry == null || (entry.Triggers & trigger) == 0)
                     continue;
-                }
+
+                bool ownerMatches = entry.Owner == owner || (trigger == DialogueTrigger.Event && entry.Owner == null);
+                if (!ownerMatches)
+                    continue;
+
+                if (trigger == DialogueTrigger.Event && !string.Equals(entry.TriggerEventKey?.Trim(), eventKey, StringComparison.Ordinal))
+                    continue;
+
+                if (entry.Weight <= 0)
+                    continue;
+
+                if (candidates.Count > 0 && entry.Priority < candidates[0].Priority)
+                    continue;
+
+                if (!CanPlayEntry(entry))
+                    continue;
 
                 if (candidates.Count == 0 || entry.Priority > candidates[0].Priority)
                 {
                     candidates.Clear();
                     candidates.Add(entry);
                 }
-                // A tie follows the first matching rule unless it starts a pool of daily rules.
-                else if (entry.Priority == candidates[0].Priority && candidates[0].Category == DialogueCategory.Daily &&
-                    entry.Category == DialogueCategory.Daily)
+                else if (entry.Priority == candidates[0].Priority)
                 {
                     candidates.Add(entry);
                 }
@@ -258,26 +429,52 @@ namespace WWDialogue
             return candidates;
         }
 
-        private static DialogueEntry PickCandidate(IReadOnlyList<DialogueEntry> candidates)
+        private DialogueEntry PickCandidate(IReadOnlyList<DialogueEntry> candidates, string scopeKey)
         {
             if (candidates.Count == 0)
                 return null;
             if (candidates.Count == 1)
                 return candidates[0];
 
-            double totalWeight = 0;
-            foreach (var entry in candidates)
-                totalWeight += entry.Weight;
+            string lastId = null;
+            if (!string.IsNullOrEmpty(scopeKey))
+                _lastPickedByScope.TryGetValue(scopeKey, out lastId);
 
-            double remaining = UnityEngine.Random.value * totalWeight;
-            foreach (var entry in candidates)
+            // Exclude last-picked entry if AvoidImmediateRepeat is enabled and at least one other candidate exists.
+            var pool = new List<DialogueEntry>(candidates.Count);
+            if (!string.IsNullOrEmpty(lastId))
             {
-                remaining -= entry.Weight;
-                if (remaining < 0)
-                    return entry;
+                for (int i = 0; i < candidates.Count; i++)
+                {
+                    var c = candidates[i];
+                    if (c.Id == lastId && c.AvoidImmediateRepeat)
+                        continue;
+                    pool.Add(c);
+                }
             }
 
-            return candidates[candidates.Count - 1];
+            if (pool.Count == 0)
+            {
+                for (int i = 0; i < candidates.Count; i++)
+                    pool.Add(candidates[i]);
+            }
+
+            if (pool.Count == 1)
+                return pool[0];
+
+            double totalWeight = 0;
+            for (int i = 0; i < pool.Count; i++)
+                totalWeight += Math.Max(1, pool[i].Weight);
+
+            double remaining = UnityEngine.Random.value * totalWeight;
+            for (int i = 0; i < pool.Count; i++)
+            {
+                remaining -= Math.Max(1, pool[i].Weight);
+                if (remaining < 0)
+                    return pool[i];
+            }
+
+            return pool[pool.Count - 1];
         }
     }
 }

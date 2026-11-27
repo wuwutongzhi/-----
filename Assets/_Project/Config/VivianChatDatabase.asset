@@ -1,0 +1,1261 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &-8214210299460209343
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ea0a33edfcdf1d34797140c8bf049c6f, type: 3}
+  m_Name: "Stamp_\u592A\u5F3A\u4E86"
+  m_EditorClassIdentifier: WWChat.Runtime::WWChat.ChatStamp
+  _id: 3a27b5fcfb6c45ff9c37052eaf700891
+  _label: "\u592A\u5F3A\u4E86"
+  _categoryTag: "\u5938\u5938"
+  _sprite: {fileID: 21300000, guid: 10096f8d7599a384db4aac63dce5ccb0, type: 3}
+  _unlockedByDefault: 1
+--- !u!114 &-8024264363913854044
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ea0a33edfcdf1d34797140c8bf049c6f, type: 3}
+  m_Name: "Stamp_\u5173\u6211\u5C41\u4E8B"
+  m_EditorClassIdentifier: WWChat.Runtime::WWChat.ChatStamp
+  _id: 1c7fb82d51a04b7fbbb6470a0521a8aa
+  _label: "\u5173\u6211\u5C41\u4E8B"
+  _categoryTag: "\u6577\u884D"
+  _sprite: {fileID: 21300000, guid: 2bd3bc1d659921348843e109cef41771, type: 3}
+  _unlockedByDefault: 1
+--- !u!114 &-7231746478285349059
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bde2ea9d9669ef74cbcac013e886c787, type: 3}
+  m_Name: "Contact_\u6CD5\u5384\u540C"
+  m_EditorClassIdentifier: WWChat.Runtime::WWChat.ChatContact
+  _id: 34655b44a45f487188da4a5befad6dac
+  _displayName: "\u6CD5\u5384\u540C"
+  _bio: 
+  _isPlayer: 0
+  _accentColor: {r: 0.53360003, g: 0.92, b: 0.641792, a: 1}
+  _defaultAvatar: {fileID: 21300000, guid: 0c575b8fbdbd711438d366ec13ab6b84, type: 3}
+  _avatarVariants: []
+--- !u!114 &-4807705848240610715
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bde2ea9d9669ef74cbcac013e886c787, type: 3}
+  m_Name: "Contact_\u6211"
+  m_EditorClassIdentifier: WWChat.Runtime::WWChat.ChatContact
+  _id: 63e4701489624da8ba180ab6d7b92a0a
+  _displayName: "\u6211"
+  _bio: 
+  _isPlayer: 1
+  _accentColor: {r: 0.35, g: 0.72, b: 0.94, a: 1}
+  _defaultAvatar: {fileID: 21300000, guid: 6091203ff12da95469f302570c0e2809, type: 3}
+  _avatarVariants: []
+--- !u!114 &-4436279809398591744
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a0b7ebad926cbbd4180ff91ffaf4bf86, type: 3}
+  m_Name: "Thread_\u7FA4\u804A\xB7\u4ECA\u665A\u5BB5\u591C"
+  m_EditorClassIdentifier: WWChat.Runtime::WWChat.ChatThread
+  _id: 1149db0a95cb47a9a684fee84f5afe0a
+  _title: "\u7FA4\u804A\xB7\u4ECA\u665A\u5BB5\u591C"
+  _groupTag: "\u5267\u60C5"
+  _channel: {fileID: -2666618931497536495}
+  _priority: 100
+  _playLimit: 1
+  _autoDeliverWhenEligible: 1
+  _conditions: []
+  _blocks:
+  - _id: root
+    _title: "\u4E3B\u7EBF"
+    _messages:
+    - _id: 6636622cada8454e9d6a88628e259f8d
+      _kind: 0
+      _sender: {fileID: 44816355958828273}
+      _avatarVariantKey: 
+      _text: "\u5927\u4F19\u4ECA\u665A\u6253\u7B97\u5403\u4EC0\u4E48\u5440\uFF1F"
+      _stamp: {fileID: 0}
+      _image: {fileID: 0}
+      _delaySeconds: 0.9
+      _showTypingIndicator: 1
+      _recallAfterSeconds: 0
+      _recallNotice: "\u5BF9\u65B9\u64A4\u56DE\u4E86\u4E00\u6761\u6D88\u606F"
+      _soundEffect: {fileID: 0}
+      _effects: []
+    - _id: cef4de5a7d2e42afb26b1c5f29c7cb59
+      _kind: 0
+      _sender: {fileID: -7231746478285349059}
+      _avatarVariantKey: 
+      _text: "\u6211\u6295\u62C9\u9762\u4E00\u7968\uFF0C\u5916\u9762\u975E\u5E38\u51B7\u3002"
+      _stamp: {fileID: 0}
+      _image: {fileID: 0}
+      _delaySeconds: 0.85
+      _showTypingIndicator: 1
+      _recallAfterSeconds: 0
+      _recallNotice: "\u5BF9\u65B9\u64A4\u56DE\u4E86\u4E00\u6761\u6D88\u606F"
+      _soundEffect: {fileID: 0}
+      _effects: []
+    - _id: 10537ab27be14b4bbbedf178891a3c79
+      _kind: 0
+      _sender: {fileID: 7218575932332022286}
+      _avatarVariantKey: 
+      _text: "\u6211\u4E5F\u89C9\u5F97\u559D\u70ED\u6C64\u4E0D\u9519\uFF0C\u4F60\u89C9\u5F97\u5462\uFF1F"
+      _stamp: {fileID: 0}
+      _image: {fileID: 0}
+      _delaySeconds: 0.8
+      _showTypingIndicator: 1
+      _recallAfterSeconds: 0
+      _recallNotice: "\u5BF9\u65B9\u64A4\u56DE\u4E86\u4E00\u6761\u6D88\u606F"
+      _soundEffect: {fileID: 0}
+      _effects: []
+    _endingKind: 3
+    _nextBlockId: 
+    _nextThreadId: 
+    _choices:
+    - _id: 043ab7ceb0c34fe6ae3588fa92edfcdb
+      _buttonLabel: "\u5C31\u5403\u62C9\u9762\uFF0C\u9A6C\u4E0A\u51FA\u53D1\uFF01"
+      _sendText: 
+      _sendStamp: {fileID: 0}
+      _targetBlockId: blk_64fe6364
+      _conditions: []
+      _effects: []
+    - _id: fb328cb203374c51be670fc12ad472ed
+      _buttonLabel: "\u70B9\u70E7\u70E4\u5916\u9001\u5427\uFF0C\u4E0D\u60F3\u51FA\u95E8"
+      _sendText: 
+      _sendStamp: {fileID: 0}
+      _targetBlockId: blk_6a8dee9b
+      _conditions: []
+      _effects: []
+    - _id: 575f8ab562a64ef58280a70e215fbfd5
+      _buttonLabel: "\u975E\u5E38\u51B7\uFF0C\u65E9\u70B9\u7761\u89C9\u7701\u94B1"
+      _sendText: 
+      _sendStamp: {fileID: 0}
+      _targetBlockId: blk_2e561725
+      _conditions: []
+      _effects: []
+    _stampRoutes: []
+    _allowedStamps: []
+    _timeoutSeconds: 0
+    _timeoutBlockId: 
+  - _id: blk_64fe6364
+    _title: "\u56DE\u590D\uFF1A\u5C31\u5403\u62C9\u9762\uFF0C\u9A6C\u4E0A\u51FA\u53D1\uFF01"
+    _messages:
+    - _id: 602a0998128443f1b14458e88d48a311
+      _kind: 0
+      _sender: {fileID: -7231746478285349059}
+      _avatarVariantKey: 
+      _text: "\u77E5\u97F3\uFF01\uFF01\u6211\u8FD9\u5C31\u7A7F\u5916\u5957\uFF01"
+      _stamp: {fileID: 0}
+      _image: {fileID: 0}
+      _delaySeconds: 0.55
+      _showTypingIndicator: 1
+      _recallAfterSeconds: 0
+      _recallNotice: "\u5BF9\u65B9\u64A4\u56DE\u4E86\u4E00\u6761\u6D88\u606F"
+      _soundEffect: {fileID: 0}
+      _effects: []
+    - _id: 872dd64bd07b45f8a14e82688a2098da
+      _kind: 1
+      _sender: {fileID: 7218575932332022286}
+      _avatarVariantKey: 
+      _text: 
+      _stamp: {fileID: -8214210299460209343}
+      _image: {fileID: 0}
+      _delaySeconds: 0.6
+      _showTypingIndicator: 1
+      _recallAfterSeconds: 0
+      _recallNotice: "\u5BF9\u65B9\u64A4\u56DE\u4E86\u4E00\u6761\u6D88\u606F"
+      _soundEffect: {fileID: 0}
+      _effects: []
+    _endingKind: 0
+    _nextBlockId: 
+    _nextThreadId: 
+    _choices: []
+    _stampRoutes: []
+    _allowedStamps: []
+    _timeoutSeconds: 0
+    _timeoutBlockId: 
+  - _id: blk_6a8dee9b
+    _title: "\u56DE\u590D\uFF1A\u70B9\u70E7\u70E4\u5916\u9001\u5427\uFF0C\u4E0D\u60F3\u51FA\u95E8"
+    _messages:
+    - _id: 862a239d1c0c4cbeb5cb813ba4834f01
+      _kind: 0
+      _sender: {fileID: 44816355958828273}
+      _avatarVariantKey: 
+      _text: "\u597D\u8036\uFF01\u90A3\u6211\u6765\u62C9\u62FC\u5355\u94FE\u63A5\uFF01"
+      _stamp: {fileID: 0}
+      _image: {fileID: 0}
+      _delaySeconds: 0.6
+      _showTypingIndicator: 1
+      _recallAfterSeconds: 0
+      _recallNotice: "\u5BF9\u65B9\u64A4\u56DE\u4E86\u4E00\u6761\u6D88\u606F"
+      _soundEffect: {fileID: 0}
+      _effects: []
+    - _id: a38e31181598418d841d99fbcd7a2165
+      _kind: 1
+      _sender: {fileID: 44816355958828273}
+      _avatarVariantKey: 
+      _text: 
+      _stamp: {fileID: 2203145005894236496}
+      _image: {fileID: 0}
+      _delaySeconds: 0.45
+      _showTypingIndicator: 1
+      _recallAfterSeconds: 0
+      _recallNotice: "\u5BF9\u65B9\u64A4\u56DE\u4E86\u4E00\u6761\u6D88\u606F"
+      _soundEffect: {fileID: 0}
+      _effects: []
+    _endingKind: 0
+    _nextBlockId: 
+    _nextThreadId: 
+    _choices: []
+    _stampRoutes: []
+    _allowedStamps: []
+    _timeoutSeconds: 0
+    _timeoutBlockId: 
+  - _id: blk_2e561725
+    _title: "\u56DE\u590D\uFF1A\u975E\u5E38\u51B7\uFF0C\u65E9\u70B9\u7761\u89C9\u7701\u94B1"
+    _messages:
+    - _id: a6e7f6c030c34875b2b7288c5c8b5e94
+      _kind: 0
+      _sender: {fileID: -7231746478285349059}
+      _avatarVariantKey: 
+      _text: "\u597D\u6B8B\u5FCD\u7684\u63D0\u6848\u2026\u2026"
+      _stamp: {fileID: 0}
+      _image: {fileID: 0}
+      _delaySeconds: 0.6
+      _showTypingIndicator: 1
+      _recallAfterSeconds: 0
+      _recallNotice: "\u5BF9\u65B9\u64A4\u56DE\u4E86\u4E00\u6761\u6D88\u606F"
+      _soundEffect: {fileID: 0}
+      _effects: []
+    - _id: daf11fc56f974c7b9bb5912512273e15
+      _kind: 1
+      _sender: {fileID: 44816355958828273}
+      _avatarVariantKey: 
+      _text: 
+      _stamp: {fileID: 1186512667818467489}
+      _image: {fileID: 0}
+      _delaySeconds: 0.55
+      _showTypingIndicator: 1
+      _recallAfterSeconds: 0
+      _recallNotice: "\u5BF9\u65B9\u64A4\u56DE\u4E86\u4E00\u6761\u6D88\u606F"
+      _soundEffect: {fileID: 0}
+      _effects: []
+    _endingKind: 0
+    _nextBlockId: 
+    _nextThreadId: 
+    _choices: []
+    _stampRoutes: []
+    _allowedStamps: []
+    _timeoutSeconds: 0
+    _timeoutBlockId: 
+--- !u!114 &-3612687445466241936
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8961d7ec0e6c8004b8933337e01dda68, type: 3}
+  m_Name: "Reaction_\u901A\u7528\u56DE\u5E94"
+  m_EditorClassIdentifier: WWChat.Runtime::WWChat.ChatReaction
+  _id: d95ef877314947d2b0525eb4ba86487d
+  _title: "\u901A\u7528\u56DE\u5E94"
+  _channel: {fileID: 2675750781790133425}
+  _matchMode: 2
+  _stamp: {fileID: 0}
+  _categoryTag: 
+  _priority: 100
+  _weight: 1
+  _avoidImmediateRepeat: 1
+  _conditions: []
+  _replies:
+  - _id: eba0ec85f686404b992b0dcf6ba10360
+    _kind: 0
+    _sender: {fileID: 7218575932332022286}
+    _avatarVariantKey: 
+    _text: "\u6536\u5230\u5566\uFF01\u6211\u4E5F\u56DE\u4F60\u4E00\u4E2A\uFF5E"
+    _stamp: {fileID: 0}
+    _image: {fileID: 0}
+    _delaySeconds: 0.65
+    _showTypingIndicator: 1
+    _recallAfterSeconds: 0
+    _recallNotice: "\u5BF9\u65B9\u64A4\u56DE\u4E86\u4E00\u6761\u6D88\u606F"
+    _soundEffect: {fileID: 0}
+    _effects: []
+  - _id: 757ca38fdb9d4ffab425e8c63ea14772
+    _kind: 1
+    _sender: {fileID: 7218575932332022286}
+    _avatarVariantKey: 
+    _text: 
+    _stamp: {fileID: -8214210299460209343}
+    _image: {fileID: 0}
+    _delaySeconds: 0.55
+    _showTypingIndicator: 1
+    _recallAfterSeconds: 0
+    _recallNotice: "\u5BF9\u65B9\u64A4\u56DE\u4E86\u4E00\u6761\u6D88\u606F"
+    _soundEffect: {fileID: 0}
+    _effects: []
+  _effects: []
+  _triggerThreadId: 
+--- !u!114 &-2784760569654041890
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a0b7ebad926cbbd4180ff91ffaf4bf86, type: 3}
+  m_Name: "Thread_\u8587\u8587\u5B89\xB7\u6DF1\u591C\u804A\u5929"
+  m_EditorClassIdentifier: WWChat.Runtime::WWChat.ChatThread
+  _id: 6b7f3d2a4fbe447e982886bf0b0638a9
+  _title: "\u8587\u8587\u5B89\xB7\u6DF1\u591C\u804A\u5929"
+  _groupTag: "\u5267\u60C5"
+  _channel: {fileID: 2675750781790133425}
+  _priority: 100
+  _playLimit: 1
+  _autoDeliverWhenEligible: 1
+  _conditions: []
+  _blocks:
+  - _id: root
+    _title: "\u4E3B\u7EBF"
+    _messages:
+    - _id: 3d6be82bd935459a9a83747ae34d6bf3
+      _kind: 0
+      _sender: {fileID: 7218575932332022286}
+      _avatarVariantKey: 
+      _text: "\u5582\u5582\u2014\u2014\u8FD8\u5728\u7535\u8111\u524D\u5417\uFF1F"
+      _stamp: {fileID: 0}
+      _image: {fileID: 0}
+      _delaySeconds: 0.4
+      _showTypingIndicator: 1
+      _recallAfterSeconds: 0
+      _recallNotice: "\u5BF9\u65B9\u64A4\u56DE\u4E86\u4E00\u6761\u6D88\u606F"
+      _soundEffect: {fileID: 0}
+      _effects: []
+    - _id: 7ca0ee4cd16f45f7807968cf92be235e
+      _kind: 0
+      _sender: {fileID: 7218575932332022286}
+      _avatarVariantKey: 
+      _text: "\u521A\u624D\u770B\u4F60\u4E00\u76F4\u6CA1\u52A8\u9F20\u6807\uFF0C\u8FD8\u4EE5\u4E3A\u7761\u7740\u4E86\u5462\u3002"
+      _stamp: {fileID: 0}
+      _image: {fileID: 0}
+      _delaySeconds: 0.85
+      _showTypingIndicator: 1
+      _recallAfterSeconds: 0
+      _recallNotice: "\u5BF9\u65B9\u64A4\u56DE\u4E86\u4E00\u6761\u6D88\u606F"
+      _soundEffect: {fileID: 0}
+      _effects: []
+    - _id: 14f5f52c05384e928090f2e7ef4085fa
+      _kind: 0
+      _sender: {fileID: 7218575932332022286}
+      _avatarVariantKey: 
+      _text: "\u8981\u4E0D\u8981\u7A0D\u5FAE\u4F11\u606F\u4E00\u4E0B\uFF0C\u966A\u6211\u804A\u4E24\u53E5\uFF1F"
+      _stamp: {fileID: 0}
+      _image: {fileID: 0}
+      _delaySeconds: 0.75
+      _showTypingIndicator: 1
+      _recallAfterSeconds: 0
+      _recallNotice: "\u5BF9\u65B9\u64A4\u56DE\u4E86\u4E00\u6761\u6D88\u606F"
+      _soundEffect: {fileID: 0}
+      _effects: []
+    _endingKind: 3
+    _nextBlockId: 
+    _nextThreadId: 
+    _choices:
+    - _id: 21fb155c11614c8b9b57da31b7907ae5
+      _buttonLabel: "\u6B63\u60F3\u6478\u9C7C\u5462\uFF0C\u804A\u4EC0\u4E48\uFF1F"
+      _sendText: 
+      _sendStamp: {fileID: 0}
+      _targetBlockId: blk_5d5322f2
+      _conditions: []
+      _effects: []
+    - _id: 5973de121e644989b7105e9b8c439215
+      _buttonLabel: "\u6211\u5728\u5FD9\uFF0C\u7B49\u4F1A\u627E\u4F60"
+      _sendText: 
+      _sendStamp: {fileID: 0}
+      _targetBlockId: blk_7fca3f12
+      _conditions: []
+      _effects: []
+    - _id: 6b59b8494dd540499c1baeb3c9acc216
+      _buttonLabel: "\u5148\u6597\u56FE\uFF01\u53D1\u4E2A\u8868\u60C5\u5305\u7ED9\u4F60"
+      _sendText: 
+      _sendStamp: {fileID: 0}
+      _targetBlockId: blk_13e545e2
+      _conditions: []
+      _effects: []
+    _stampRoutes: []
+    _allowedStamps: []
+    _timeoutSeconds: 0
+    _timeoutBlockId: 
+  - _id: blk_5d5322f2
+    _title: "\u56DE\u590D\uFF1A\u6B63\u60F3\u6478\u9C7C\u5462\uFF0C\u804A\u4EC0\u4E48\uFF1F"
+    _messages:
+    - _id: a0ea94d9aa9c4fbd89be7788253efabb
+      _kind: 0
+      _sender: {fileID: 7218575932332022286}
+      _avatarVariantKey: 
+      _text: "\u563F\u563F\uFF0C\u5C31\u77E5\u9053\u4F60\u4F1A\u79D2\u56DE\uFF01"
+      _stamp: {fileID: 0}
+      _image: {fileID: 0}
+      _delaySeconds: 0.6
+      _showTypingIndicator: 1
+      _recallAfterSeconds: 0
+      _recallNotice: "\u5BF9\u65B9\u64A4\u56DE\u4E86\u4E00\u6761\u6D88\u606F"
+      _soundEffect: {fileID: 0}
+      _effects: []
+    - _id: 7f6a502b00e44816a7cf1becf1c1b81b
+      _kind: 1
+      _sender: {fileID: 7218575932332022286}
+      _avatarVariantKey: 
+      _text: 
+      _stamp: {fileID: 6170690427691754137}
+      _image: {fileID: 0}
+      _delaySeconds: 0.55
+      _showTypingIndicator: 1
+      _recallAfterSeconds: 0
+      _recallNotice: "\u5BF9\u65B9\u64A4\u56DE\u4E86\u4E00\u6761\u6D88\u606F"
+      _soundEffect: {fileID: 0}
+      _effects: []
+    - _id: 1c51e6f71a204985b2e5a33b2228d60e
+      _kind: 0
+      _sender: {fileID: 7218575932332022286}
+      _avatarVariantKey: 
+      _text: "\u987A\u4FBF\u70B9\u5DE6\u4E0B\u89D2\u7B11\u8138\uFF0C\u968F\u65F6\u90FD\u80FD\u53D1\u8868\u60C5\u5305\u6233\u6211\u54E6\uFF01"
+      _stamp: {fileID: 0}
+      _image: {fileID: 0}
+      _delaySeconds: 0.8
+      _showTypingIndicator: 1
+      _recallAfterSeconds: 0
+      _recallNotice: "\u5BF9\u65B9\u64A4\u56DE\u4E86\u4E00\u6761\u6D88\u606F"
+      _soundEffect: {fileID: 0}
+      _effects: []
+    _endingKind: 0
+    _nextBlockId: 
+    _nextThreadId: 
+    _choices: []
+    _stampRoutes: []
+    _allowedStamps: []
+    _timeoutSeconds: 0
+    _timeoutBlockId: 
+  - _id: blk_7fca3f12
+    _title: "\u56DE\u590D\uFF1A\u6211\u5728\u5FD9\uFF0C\u7B49\u4F1A\u627E\u4F60"
+    _messages:
+    - _id: b0b6882cfb9e4147b179d0ec1d898c92
+      _kind: 0
+      _sender: {fileID: 7218575932332022286}
+      _avatarVariantKey: 
+      _text: "\u5514\u2026\u2026\u597D\u5427\uFF0C\u8F9B\u82E6\u4E86\u3002"
+      _stamp: {fileID: 0}
+      _image: {fileID: 0}
+      _delaySeconds: 0.7
+      _showTypingIndicator: 1
+      _recallAfterSeconds: 0
+      _recallNotice: "\u5BF9\u65B9\u64A4\u56DE\u4E86\u4E00\u6761\u6D88\u606F"
+      _soundEffect: {fileID: 0}
+      _effects: []
+    - _id: 5209e3412ef44b97b271d7c98b3a9432
+      _kind: 0
+      _sender: {fileID: 7218575932332022286}
+      _avatarVariantKey: 
+      _text: "\u624D\u3001\u624D\u6CA1\u6709\u4E00\u76F4\u76EF\u7740\u5C4F\u5E55\u7B49\u4F60\u56DE\u590D\u5462\uFF01\uFF01"
+      _stamp: {fileID: 0}
+      _image: {fileID: 0}
+      _delaySeconds: 0.6
+      _showTypingIndicator: 1
+      _recallAfterSeconds: 2
+      _recallNotice: "\u5BF9\u65B9\u64A4\u56DE\u4E86\u4E00\u6761\u6D88\u606F"
+      _soundEffect: {fileID: 0}
+      _effects: []
+    - _id: 77f374d2bb19443699626da999d364f4
+      _kind: 0
+      _sender: {fileID: 7218575932332022286}
+      _avatarVariantKey: 
+      _text: "\u5FD9\u5B8C\u8BB0\u5F97\u4F11\u606F\u4E00\u4E0B\u54E6\u3002"
+      _stamp: {fileID: 0}
+      _image: {fileID: 0}
+      _delaySeconds: 1.1
+      _showTypingIndicator: 1
+      _recallAfterSeconds: 0
+      _recallNotice: "\u5BF9\u65B9\u64A4\u56DE\u4E86\u4E00\u6761\u6D88\u606F"
+      _soundEffect: {fileID: 0}
+      _effects: []
+    _endingKind: 0
+    _nextBlockId: 
+    _nextThreadId: 
+    _choices: []
+    _stampRoutes: []
+    _allowedStamps: []
+    _timeoutSeconds: 0
+    _timeoutBlockId: 
+  - _id: blk_13e545e2
+    _title: "\u56DE\u590D\uFF1A\u5148\u6597\u56FE\uFF01\u53D1\u4E2A\u8868\u60C5\u5305\u7ED9\u4F60"
+    _messages:
+    - _id: 4d80c3606bbc4d7cb05405e4fd94e2fa
+      _kind: 0
+      _sender: {fileID: 7218575932332022286}
+      _avatarVariantKey: 
+      _text: "\u597D\u5440\uFF0C\u653E\u9A6C\u8FC7\u6765\u5427\uFF01\u70B9\u4E0B\u9762\u7684\u8868\u60C5\u5305\u53D1\u7ED9\u6211\uFF5E"
+      _stamp: {fileID: 0}
+      _image: {fileID: 0}
+      _delaySeconds: 0.65
+      _showTypingIndicator: 1
+      _recallAfterSeconds: 0
+      _recallNotice: "\u5BF9\u65B9\u64A4\u56DE\u4E86\u4E00\u6761\u6D88\u606F"
+      _soundEffect: {fileID: 0}
+      _effects: []
+    _endingKind: 4
+    _nextBlockId: 
+    _nextThreadId: 
+    _choices: []
+    _stampRoutes:
+    - _id: b8b335491fea4501b7a6b217e1862e1e
+      _label: "\u8868\u767D"
+      _matchMode: 1
+      _stamp: {fileID: 0}
+      _categoryTag: "\u8868\u767D"
+      _targetBlockId: blk_87707f81
+      _effects: []
+    - _id: 633301caa972442aa4528651a6a05eb6
+      _label: "\u6577\u884D"
+      _matchMode: 1
+      _stamp: {fileID: 0}
+      _categoryTag: "\u6577\u884D"
+      _targetBlockId: blk_986632f5
+      _effects: []
+    - _id: 599253686e4444b6b810d9761b3cdf2a
+      _label: "\u5176\u4ED6\u4EFB\u610F"
+      _matchMode: 2
+      _stamp: {fileID: 0}
+      _categoryTag: 
+      _targetBlockId: blk_6c45aad6
+      _effects: []
+    _allowedStamps: []
+    _timeoutSeconds: 0
+    _timeoutBlockId: 
+  - _id: blk_87707f81
+    _title: "\u8868\u60C5\u53CD\u5E94\uFF1A\u8868\u767D"
+    _messages:
+    - _id: b35057bcec6d42a68a041c7dff27d755
+      _kind: 0
+      _sender: {fileID: 7218575932332022286}
+      _avatarVariantKey: 
+      _text: "\u8BF6\u8BF6\u8BF6\uFF1F\uFF01\u7A81\u7136\u53D1\u7231\u5FC3\u72AF\u89C4\u5566\uFF01\uFF01"
+      _stamp: {fileID: 0}
+      _image: {fileID: 0}
+      _delaySeconds: 0.55
+      _showTypingIndicator: 1
+      _recallAfterSeconds: 0
+      _recallNotice: "\u5BF9\u65B9\u64A4\u56DE\u4E86\u4E00\u6761\u6D88\u606F"
+      _soundEffect: {fileID: 0}
+      _effects: []
+    - _id: 17eb1f65ba5d46c08397eee5cd1e2ede
+      _kind: 1
+      _sender: {fileID: 7218575932332022286}
+      _avatarVariantKey: 
+      _text: 
+      _stamp: {fileID: 6170690427691754137}
+      _image: {fileID: 0}
+      _delaySeconds: 0.5
+      _showTypingIndicator: 1
+      _recallAfterSeconds: 0
+      _recallNotice: "\u5BF9\u65B9\u64A4\u56DE\u4E86\u4E00\u6761\u6D88\u606F"
+      _soundEffect: {fileID: 0}
+      _effects: []
+    _endingKind: 0
+    _nextBlockId: 
+    _nextThreadId: 
+    _choices: []
+    _stampRoutes: []
+    _allowedStamps: []
+    _timeoutSeconds: 0
+    _timeoutBlockId: 
+  - _id: blk_986632f5
+    _title: "\u8868\u60C5\u53CD\u5E94\uFF1A\u6577\u884D"
+    _messages:
+    - _id: 22c3f13a6df349e98c575527103fba65
+      _kind: 0
+      _sender: {fileID: 7218575932332022286}
+      _avatarVariantKey: 
+      _text: "\u5C45\u7136\u53D1\u8FD9\u79CD\u51B7\u6F20\u8868\u60C5\u2026\u2026\u8BB0\u4EC7\u4E86\u54FC\uFF01"
+      _stamp: {fileID: 0}
+      _image: {fileID: 0}
+      _delaySeconds: 0.55
+      _showTypingIndicator: 1
+      _recallAfterSeconds: 0
+      _recallNotice: "\u5BF9\u65B9\u64A4\u56DE\u4E86\u4E00\u6761\u6D88\u606F"
+      _soundEffect: {fileID: 0}
+      _effects: []
+    - _id: c119d73dfde34cfe9b58034ef789172a
+      _kind: 1
+      _sender: {fileID: 7218575932332022286}
+      _avatarVariantKey: 
+      _text: 
+      _stamp: {fileID: 1186512667818467489}
+      _image: {fileID: 0}
+      _delaySeconds: 0.5
+      _showTypingIndicator: 1
+      _recallAfterSeconds: 0
+      _recallNotice: "\u5BF9\u65B9\u64A4\u56DE\u4E86\u4E00\u6761\u6D88\u606F"
+      _soundEffect: {fileID: 0}
+      _effects: []
+    _endingKind: 0
+    _nextBlockId: 
+    _nextThreadId: 
+    _choices: []
+    _stampRoutes: []
+    _allowedStamps: []
+    _timeoutSeconds: 0
+    _timeoutBlockId: 
+  - _id: blk_6c45aad6
+    _title: "\u8868\u60C5\u53CD\u5E94\uFF1A\u5176\u4ED6\u4EFB\u610F"
+    _messages:
+    - _id: 700ca8e4f9a94eb7b7d5bd5a46a8f940
+      _kind: 0
+      _sender: {fileID: 7218575932332022286}
+      _avatarVariantKey: 
+      _text: "\u54C8\u54C8\u597D\u53EF\u7231\uFF0C\u6211\u4E5F\u56DE\u4F60\u4E00\u4E2A\uFF01"
+      _stamp: {fileID: 0}
+      _image: {fileID: 0}
+      _delaySeconds: 0.55
+      _showTypingIndicator: 1
+      _recallAfterSeconds: 0
+      _recallNotice: "\u5BF9\u65B9\u64A4\u56DE\u4E86\u4E00\u6761\u6D88\u606F"
+      _soundEffect: {fileID: 0}
+      _effects: []
+    - _id: 621819104507475581692f77e52727ba
+      _kind: 1
+      _sender: {fileID: 7218575932332022286}
+      _avatarVariantKey: 
+      _text: 
+      _stamp: {fileID: 2203145005894236496}
+      _image: {fileID: 0}
+      _delaySeconds: 0.5
+      _showTypingIndicator: 1
+      _recallAfterSeconds: 0
+      _recallNotice: "\u5BF9\u65B9\u64A4\u56DE\u4E86\u4E00\u6761\u6D88\u606F"
+      _soundEffect: {fileID: 0}
+      _effects: []
+    _endingKind: 0
+    _nextBlockId: 
+    _nextThreadId: 
+    _choices: []
+    _stampRoutes: []
+    _allowedStamps: []
+    _timeoutSeconds: 0
+    _timeoutBlockId: 
+--- !u!114 &-2666618931497536495
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 59b30932853487648a0085defa074805, type: 3}
+  m_Name: "Channel_\u53CD\u820C\u9E1F\u6478\u9C7C\u7FA4"
+  m_EditorClassIdentifier: WWChat.Runtime::WWChat.ChatChannel
+  _id: 7c80de945c74443c8749cc93c75d80b7
+  _kind: 1
+  _title: "\u53CD\u820C\u9E1F\u6478\u9C7C\u7FA4"
+  _groupIcon: {fileID: 0}
+  _primaryContact: {fileID: 7218575932332022286}
+  _members:
+  - {fileID: 7218575932332022286}
+  - {fileID: -7231746478285349059}
+  - {fileID: 44816355958828273}
+  - {fileID: -4807705848240610715}
+  _allowFreeStamp: 1
+--- !u!114 &-2284719331784021891
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8961d7ec0e6c8004b8933337e01dda68, type: 3}
+  m_Name: "Reaction_\u9053\u6B49\u53CD\u5E94"
+  m_EditorClassIdentifier: WWChat.Runtime::WWChat.ChatReaction
+  _id: 07b0de0875384a929fc48134d95df158
+  _title: "\u9053\u6B49\u53CD\u5E94"
+  _channel: {fileID: 2675750781790133425}
+  _matchMode: 1
+  _stamp: {fileID: 0}
+  _categoryTag: "\u9053\u6B49"
+  _priority: 100
+  _weight: 1
+  _avoidImmediateRepeat: 1
+  _conditions: []
+  _replies:
+  - _id: ee2bac0dab004116a643f967666b6d81
+    _kind: 0
+    _sender: {fileID: 7218575932332022286}
+    _avatarVariantKey: 
+    _text: "\u597D\u5566\u597D\u5566\uFF0C\u539F\u8C05\u4F60\u4E00\u6B21\uFF5E"
+    _stamp: {fileID: 0}
+    _image: {fileID: 0}
+    _delaySeconds: 0.65
+    _showTypingIndicator: 1
+    _recallAfterSeconds: 0
+    _recallNotice: "\u5BF9\u65B9\u64A4\u56DE\u4E86\u4E00\u6761\u6D88\u606F"
+    _soundEffect: {fileID: 0}
+    _effects: []
+  - _id: 1275aa764bd04037b7266c003128d0e8
+    _kind: 1
+    _sender: {fileID: 7218575932332022286}
+    _avatarVariantKey: 
+    _text: 
+    _stamp: {fileID: 2203145005894236496}
+    _image: {fileID: 0}
+    _delaySeconds: 0.55
+    _showTypingIndicator: 1
+    _recallAfterSeconds: 0
+    _recallNotice: "\u5BF9\u65B9\u64A4\u56DE\u4E86\u4E00\u6761\u6D88\u606F"
+    _soundEffect: {fileID: 0}
+    _effects: []
+  _effects: []
+  _triggerThreadId: 
+--- !u!114 &-2124204581120425553
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8961d7ec0e6c8004b8933337e01dda68, type: 3}
+  m_Name: "Reaction_\u6CD5\u5384\u540C\u56DE\u5E94"
+  m_EditorClassIdentifier: WWChat.Runtime::WWChat.ChatReaction
+  _id: 0fc9378c0ca0438c91dd1b9388177c35
+  _title: "\u6CD5\u5384\u540C\u56DE\u5E94"
+  _channel: {fileID: 7470103189448309974}
+  _matchMode: 2
+  _stamp: {fileID: 0}
+  _categoryTag: 
+  _priority: 100
+  _weight: 1
+  _avoidImmediateRepeat: 1
+  _conditions: []
+  _replies:
+  - _id: a2ef5843ef65458dbea89042f948590c
+    _kind: 0
+    _sender: {fileID: -7231746478285349059}
+    _avatarVariantKey: 
+    _text: "\u6536\u5230\uFF0C\u61C2\u4F60\u610F\u601D\u3002"
+    _stamp: {fileID: 0}
+    _image: {fileID: 0}
+    _delaySeconds: 0.65
+    _showTypingIndicator: 1
+    _recallAfterSeconds: 0
+    _recallNotice: "\u5BF9\u65B9\u64A4\u56DE\u4E86\u4E00\u6761\u6D88\u606F"
+    _soundEffect: {fileID: 0}
+    _effects: []
+  - _id: 96bf115eb842414f80239c8813fbd889
+    _kind: 1
+    _sender: {fileID: -7231746478285349059}
+    _avatarVariantKey: 
+    _text: 
+    _stamp: {fileID: 2203145005894236496}
+    _image: {fileID: 0}
+    _delaySeconds: 0.55
+    _showTypingIndicator: 1
+    _recallAfterSeconds: 0
+    _recallNotice: "\u5BF9\u65B9\u64A4\u56DE\u4E86\u4E00\u6761\u6D88\u606F"
+    _soundEffect: {fileID: 0}
+    _effects: []
+  _effects: []
+  _triggerThreadId: 
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cccdf89686d6a6a4fa17eabd6f03ddbd, type: 3}
+  m_Name: VivianChatDatabase
+  m_EditorClassIdentifier: WWChat.Runtime::WWChat.ChatDatabase
+  _contacts:
+  - {fileID: -4807705848240610715}
+  - {fileID: 7218575932332022286}
+  - {fileID: -7231746478285349059}
+  - {fileID: 44816355958828273}
+  _stamps:
+  - {fileID: 2203145005894236496}
+  - {fileID: 6170690427691754137}
+  - {fileID: -8214210299460209343}
+  - {fileID: 1186512667818467489}
+  - {fileID: 6104349320303572776}
+  - {fileID: -8024264363913854044}
+  _channels:
+  - {fileID: 2675750781790133425}
+  - {fileID: -2666618931497536495}
+  - {fileID: 7470103189448309974}
+  _threads:
+  - {fileID: -2784760569654041890}
+  - {fileID: -4436279809398591744}
+  - {fileID: 2927194977417052821}
+  _reactions:
+  - {fileID: 2357373417088032350}
+  - {fileID: 6050997039159960959}
+  - {fileID: -2284719331784021891}
+  - {fileID: -3612687445466241936}
+  - {fileID: 1378109846031304719}
+  - {fileID: -2124204581120425553}
+--- !u!114 &44816355958828273
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bde2ea9d9669ef74cbcac013e886c787, type: 3}
+  m_Name: "Contact_\u94C3"
+  m_EditorClassIdentifier: WWChat.Runtime::WWChat.ChatContact
+  _id: 5706067372374f0f916dfff137221ecd
+  _displayName: "\u94C3"
+  _bio: 
+  _isPlayer: 0
+  _accentColor: {r: 0.53360003, g: 0.757712, b: 0.92, a: 1}
+  _defaultAvatar: {fileID: 21300000, guid: c5c049b24af800a45b82dcd24ddfadff, type: 3}
+  _avatarVariants: []
+--- !u!114 &1186512667818467489
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ea0a33edfcdf1d34797140c8bf049c6f, type: 3}
+  m_Name: "Stamp_\u5624\u5624"
+  m_EditorClassIdentifier: WWChat.Runtime::WWChat.ChatStamp
+  _id: 2f6cbe52cd1a4718b9aff98b7bba6437
+  _label: "\u5624\u5624"
+  _categoryTag: "\u6492\u5A07"
+  _sprite: {fileID: 21300000, guid: e9efed9afa4009d4e9b5349966a94a69, type: 3}
+  _unlockedByDefault: 1
+--- !u!114 &1378109846031304719
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8961d7ec0e6c8004b8933337e01dda68, type: 3}
+  m_Name: "Reaction_\u7FA4\u804A\u51D1\u70ED\u95F9"
+  m_EditorClassIdentifier: WWChat.Runtime::WWChat.ChatReaction
+  _id: 17b157311fa140a591404b7ee8a87a17
+  _title: "\u7FA4\u804A\u51D1\u70ED\u95F9"
+  _channel: {fileID: -2666618931497536495}
+  _matchMode: 2
+  _stamp: {fileID: 0}
+  _categoryTag: 
+  _priority: 100
+  _weight: 1
+  _avoidImmediateRepeat: 1
+  _conditions: []
+  _replies:
+  - _id: 35d61934221a43e6ab833866b4e8e38b
+    _kind: 0
+    _sender: {fileID: 44816355958828273}
+    _avatarVariantKey: 
+    _text: "\u54C8\u54C8\u54C8\u54C8\u6211\u4E5F\u8DDF\u7740\u5237\u4E00\u4E2A\uFF01"
+    _stamp: {fileID: 0}
+    _image: {fileID: 0}
+    _delaySeconds: 0.65
+    _showTypingIndicator: 1
+    _recallAfterSeconds: 0
+    _recallNotice: "\u5BF9\u65B9\u64A4\u56DE\u4E86\u4E00\u6761\u6D88\u606F"
+    _soundEffect: {fileID: 0}
+    _effects: []
+  - _id: ce22ab4efa8e4a6296557129d3962940
+    _kind: 1
+    _sender: {fileID: 44816355958828273}
+    _avatarVariantKey: 
+    _text: 
+    _stamp: {fileID: -8214210299460209343}
+    _image: {fileID: 0}
+    _delaySeconds: 0.55
+    _showTypingIndicator: 1
+    _recallAfterSeconds: 0
+    _recallNotice: "\u5BF9\u65B9\u64A4\u56DE\u4E86\u4E00\u6761\u6D88\u606F"
+    _soundEffect: {fileID: 0}
+    _effects: []
+  _effects: []
+  _triggerThreadId: 
+--- !u!114 &2203145005894236496
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ea0a33edfcdf1d34797140c8bf049c6f, type: 3}
+  m_Name: "Stamp_\u597D"
+  m_EditorClassIdentifier: WWChat.Runtime::WWChat.ChatStamp
+  _id: 3fadedef96954663864c3c7f821fb905
+  _label: "\u597D"
+  _categoryTag: "\u80AF\u5B9A"
+  _sprite: {fileID: 21300000, guid: 0aa93a8f32c959543a4126cac9e28fc0, type: 3}
+  _unlockedByDefault: 1
+--- !u!114 &2357373417088032350
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8961d7ec0e6c8004b8933337e01dda68, type: 3}
+  m_Name: "Reaction_\u8868\u767D\u53CD\u5E94"
+  m_EditorClassIdentifier: WWChat.Runtime::WWChat.ChatReaction
+  _id: b675785c6d92468d9c558a938f3c6e74
+  _title: "\u8868\u767D\u53CD\u5E94"
+  _channel: {fileID: 2675750781790133425}
+  _matchMode: 1
+  _stamp: {fileID: 0}
+  _categoryTag: "\u8868\u767D"
+  _priority: 100
+  _weight: 1
+  _avoidImmediateRepeat: 1
+  _conditions: []
+  _replies:
+  - _id: 6a38cd9e0cd14d72a4bd80800a2b8410
+    _kind: 0
+    _sender: {fileID: 7218575932332022286}
+    _avatarVariantKey: 
+    _text: "\u7A81\u7136\u8FD9\u4E48\u76F4\u7403\u2026\u2026\u6211\u4F1A\u5BB3\u7F9E\u7684\u5566\u3002"
+    _stamp: {fileID: 0}
+    _image: {fileID: 0}
+    _delaySeconds: 0.65
+    _showTypingIndicator: 1
+    _recallAfterSeconds: 0
+    _recallNotice: "\u5BF9\u65B9\u64A4\u56DE\u4E86\u4E00\u6761\u6D88\u606F"
+    _soundEffect: {fileID: 0}
+    _effects: []
+  - _id: c3f09c8edd3343aca7840fad2c8f47a2
+    _kind: 1
+    _sender: {fileID: 7218575932332022286}
+    _avatarVariantKey: 
+    _text: 
+    _stamp: {fileID: 6170690427691754137}
+    _image: {fileID: 0}
+    _delaySeconds: 0.55
+    _showTypingIndicator: 1
+    _recallAfterSeconds: 0
+    _recallNotice: "\u5BF9\u65B9\u64A4\u56DE\u4E86\u4E00\u6761\u6D88\u606F"
+    _soundEffect: {fileID: 0}
+    _effects: []
+  _effects: []
+  _triggerThreadId: 
+--- !u!114 &2675750781790133425
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 59b30932853487648a0085defa074805, type: 3}
+  m_Name: "Channel_\u8587\u8587\u5B89"
+  m_EditorClassIdentifier: WWChat.Runtime::WWChat.ChatChannel
+  _id: bb17088b14bf48e4b6c28441dacc7ca8
+  _kind: 0
+  _title: "\u8587\u8587\u5B89"
+  _groupIcon: {fileID: 0}
+  _primaryContact: {fileID: 7218575932332022286}
+  _members:
+  - {fileID: 7218575932332022286}
+  - {fileID: -4807705848240610715}
+  _allowFreeStamp: 1
+--- !u!114 &2927194977417052821
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a0b7ebad926cbbd4180ff91ffaf4bf86, type: 3}
+  m_Name: "Thread_\u6CD5\u5384\u540C\xB7\u7A81\u53D1\u6D88\u606F"
+  m_EditorClassIdentifier: WWChat.Runtime::WWChat.ChatThread
+  _id: c18bd97c4b3d4401bba2107654f5c9bd
+  _title: "\u6CD5\u5384\u540C\xB7\u7A81\u53D1\u6D88\u606F"
+  _groupTag: "\u5267\u60C5"
+  _channel: {fileID: 7470103189448309974}
+  _priority: 100
+  _playLimit: 1
+  _autoDeliverWhenEligible: 0
+  _conditions: []
+  _blocks:
+  - _id: root
+    _title: "\u4E3B\u7EBF"
+    _messages:
+    - _id: f64a047e4c38427d8231acae32252e1c
+      _kind: 0
+      _sender: {fileID: -7231746478285349059}
+      _avatarVariantKey: 
+      _text: "\u5144\u5F1F\uFF0C\u521A\u5237\u5230\u4E00\u4E2A\u8D85\u79BB\u8C31\u7684\u59D4\u6258\uFF0C\u6709\u7A7A\u770B\u770B\uFF1F"
+      _stamp: {fileID: 0}
+      _image: {fileID: 0}
+      _delaySeconds: 0.4
+      _showTypingIndicator: 1
+      _recallAfterSeconds: 0
+      _recallNotice: "\u5BF9\u65B9\u64A4\u56DE\u4E86\u4E00\u6761\u6D88\u606F"
+      _soundEffect: {fileID: 0}
+      _effects: []
+    _endingKind: 3
+    _nextBlockId: 
+    _nextThreadId: 
+    _choices:
+    - _id: 7308f4c62fda484a81ab3354d9a3125b
+      _buttonLabel: "\u53D1\u6765\u770B\u770B"
+      _sendText: 
+      _sendStamp: {fileID: 0}
+      _targetBlockId: blk_482083f0
+      _conditions: []
+      _effects: []
+    - _id: e6f2fc225359456aaf48fea50331ae1c
+      _buttonLabel: "\u5148\u9E3D\u4E86\uFF0C\u4E0B\u6B21\u4E00\u5B9A"
+      _sendText: 
+      _sendStamp: {fileID: 0}
+      _targetBlockId: blk_dd3ca30b
+      _conditions: []
+      _effects: []
+    _stampRoutes: []
+    _allowedStamps: []
+    _timeoutSeconds: 0
+    _timeoutBlockId: 
+  - _id: blk_482083f0
+    _title: "\u56DE\u590D\uFF1A\u53D1\u6765\u770B\u770B"
+    _messages:
+    - _id: a6f6cd87422345739310032304a9766b
+      _kind: 0
+      _sender: {fileID: -7231746478285349059}
+      _avatarVariantKey: 
+      _text: "\u7A33\uFF01\u8BE6\u60C5\u653E\u7FA4\u91CC\u4E86\uFF01"
+      _stamp: {fileID: 0}
+      _image: {fileID: 0}
+      _delaySeconds: 0.5
+      _showTypingIndicator: 1
+      _recallAfterSeconds: 0
+      _recallNotice: "\u5BF9\u65B9\u64A4\u56DE\u4E86\u4E00\u6761\u6D88\u606F"
+      _soundEffect: {fileID: 0}
+      _effects: []
+    _endingKind: 0
+    _nextBlockId: 
+    _nextThreadId: 
+    _choices: []
+    _stampRoutes: []
+    _allowedStamps: []
+    _timeoutSeconds: 0
+    _timeoutBlockId: 
+  - _id: blk_dd3ca30b
+    _title: "\u56DE\u590D\uFF1A\u5148\u9E3D\u4E86\uFF0C\u4E0B\u6B21\u4E00\u5B9A"
+    _messages:
+    - _id: e526b6a8eef946edbc450ef39aa8954a
+      _kind: 0
+      _sender: {fileID: -7231746478285349059}
+      _avatarVariantKey: 
+      _text: "\u884C\u5427\uFF0C\u4F60\u6BCF\u6B21\u90FD\u8FD9\u4E48\u8BF4\u2026\u2026"
+      _stamp: {fileID: 0}
+      _image: {fileID: 0}
+      _delaySeconds: 0.5
+      _showTypingIndicator: 1
+      _recallAfterSeconds: 0
+      _recallNotice: "\u5BF9\u65B9\u64A4\u56DE\u4E86\u4E00\u6761\u6D88\u606F"
+      _soundEffect: {fileID: 0}
+      _effects: []
+    - _id: c81e8eee40da4c58be8559d33dde42f0
+      _kind: 1
+      _sender: {fileID: -7231746478285349059}
+      _avatarVariantKey: 
+      _text: 
+      _stamp: {fileID: -8024264363913854044}
+      _image: {fileID: 0}
+      _delaySeconds: 0.5
+      _showTypingIndicator: 1
+      _recallAfterSeconds: 0
+      _recallNotice: "\u5BF9\u65B9\u64A4\u56DE\u4E86\u4E00\u6761\u6D88\u606F"
+      _soundEffect: {fileID: 0}
+      _effects: []
+    _endingKind: 0
+    _nextBlockId: 
+    _nextThreadId: 
+    _choices: []
+    _stampRoutes: []
+    _allowedStamps: []
+    _timeoutSeconds: 0
+    _timeoutBlockId: 
+--- !u!114 &6050997039159960959
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8961d7ec0e6c8004b8933337e01dda68, type: 3}
+  m_Name: "Reaction_\u6577\u884D\u53CD\u5E94"
+  m_EditorClassIdentifier: WWChat.Runtime::WWChat.ChatReaction
+  _id: 85b64db737f243d1833b16a5d0c0fa47
+  _title: "\u6577\u884D\u53CD\u5E94"
+  _channel: {fileID: 2675750781790133425}
+  _matchMode: 1
+  _stamp: {fileID: 0}
+  _categoryTag: "\u6577\u884D"
+  _priority: 100
+  _weight: 1
+  _avoidImmediateRepeat: 1
+  _conditions: []
+  _replies:
+  - _id: be00514ac93045839a5c92efbd219b9e
+    _kind: 0
+    _sender: {fileID: 7218575932332022286}
+    _avatarVariantKey: 
+    _text: "\u5582\u2014\u2014\u6577\u884D\u592A\u660E\u663E\u4E86\u5427\uFF01"
+    _stamp: {fileID: 0}
+    _image: {fileID: 0}
+    _delaySeconds: 0.65
+    _showTypingIndicator: 1
+    _recallAfterSeconds: 0
+    _recallNotice: "\u5BF9\u65B9\u64A4\u56DE\u4E86\u4E00\u6761\u6D88\u606F"
+    _soundEffect: {fileID: 0}
+    _effects: []
+  - _id: 37e7823793294e0f927b6d0c6d9d1c89
+    _kind: 1
+    _sender: {fileID: 7218575932332022286}
+    _avatarVariantKey: 
+    _text: 
+    _stamp: {fileID: 1186512667818467489}
+    _image: {fileID: 0}
+    _delaySeconds: 0.55
+    _showTypingIndicator: 1
+    _recallAfterSeconds: 0
+    _recallNotice: "\u5BF9\u65B9\u64A4\u56DE\u4E86\u4E00\u6761\u6D88\u606F"
+    _soundEffect: {fileID: 0}
+    _effects: []
+  _effects: []
+  _triggerThreadId: 
+--- !u!114 &6104349320303572776
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ea0a33edfcdf1d34797140c8bf049c6f, type: 3}
+  m_Name: "Stamp_\u62B1\u6B49"
+  m_EditorClassIdentifier: WWChat.Runtime::WWChat.ChatStamp
+  _id: f5ef70c854f64f6f8f0dff8dcce512be
+  _label: "\u62B1\u6B49"
+  _categoryTag: "\u9053\u6B49"
+  _sprite: {fileID: 21300000, guid: de7f701adf441b6499842dac14a93068, type: 3}
+  _unlockedByDefault: 1
+--- !u!114 &6170690427691754137
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ea0a33edfcdf1d34797140c8bf049c6f, type: 3}
+  m_Name: "Stamp_\u6C38\u8FDC\u7231\u4F60"
+  m_EditorClassIdentifier: WWChat.Runtime::WWChat.ChatStamp
+  _id: a0d3a7535f9a4a18b0b19642a6e226b4
+  _label: "\u6C38\u8FDC\u7231\u4F60"
+  _categoryTag: "\u8868\u767D"
+  _sprite: {fileID: 21300000, guid: c9c8f7ca8aff0a64e9019efb8d8cf37f, type: 3}
+  _unlockedByDefault: 1
+--- !u!114 &7218575932332022286
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bde2ea9d9669ef74cbcac013e886c787, type: 3}
+  m_Name: "Contact_\u8587\u8587\u5B89"
+  m_EditorClassIdentifier: WWChat.Runtime::WWChat.ChatContact
+  _id: 7837658a49cb4db1b6a75c1ccdd3b1c1
+  _displayName: "\u8587\u8587\u5B89"
+  _bio: 
+  _isPlayer: 0
+  _accentColor: {r: 0.86590403, g: 0.92, b: 0.53360003, a: 1}
+  _defaultAvatar: {fileID: 21300000, guid: 6d9e68bf4ee65a74eb70aab41da977c0, type: 3}
+  _avatarVariants: []
+--- !u!114 &7470103189448309974
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 59b30932853487648a0085defa074805, type: 3}
+  m_Name: "Channel_\u6CD5\u5384\u540C"
+  m_EditorClassIdentifier: WWChat.Runtime::WWChat.ChatChannel
+  _id: de331e56d6ba46a78ae50de39be2026a
+  _kind: 0
+  _title: "\u6CD5\u5384\u540C"
+  _groupIcon: {fileID: 0}
+  _primaryContact: {fileID: -7231746478285349059}
+  _members:
+  - {fileID: -7231746478285349059}
+  - {fileID: -4807705848240610715}
+  _allowFreeStamp: 1

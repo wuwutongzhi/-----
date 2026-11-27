@@ -35,6 +35,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c90869f7b01b9a548a32007321b0fc87
+    m_Address: Game/UI/Chat
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: d551b93076fbde147b10cfb6d3260580
     m_Address: Game/UI/Browser
     m_ReadOnly: 0

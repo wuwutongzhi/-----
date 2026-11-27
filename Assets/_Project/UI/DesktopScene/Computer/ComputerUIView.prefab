@@ -78,6 +78,13 @@ MonoBehaviour:
   _path: {fileID: 611475944273445657}
   _fileName: {fileID: 7029220702151543166}
   _fileText: {fileID: 7830968420480113007}
+  _imageCatalog:
+  - Key: vivian_swimsuit
+    Sprite: {fileID: 21300000, guid: 1fc17f20241db88498590008beef9445, type: 3}
+  - Key: vivian_combat
+    Sprite: {fileID: 21300000, guid: f3d8e320a536c1941bc61dd56ac3ebc6, type: 3}
+  - Key: vivian_logo
+    Sprite: {fileID: 21300000, guid: 2e4a74ac8861909419ad999dab5a7b73, type: 3}
 --- !u!1 &574208943574609916
 GameObject:
   m_ObjectHideFlags: 0

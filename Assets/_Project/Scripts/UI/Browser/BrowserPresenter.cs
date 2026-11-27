@@ -1,17 +1,16 @@
 using System;
-using System.Collections.Generic;
+using Cysharp.Threading.Tasks;
 using UnityEngine.Events;
+using VContainer;
 using WWFrame.Managers.UIManager;
 
 namespace DesktopGame
 {
     [UIPrefab("Game/UI/Browser")]
-    public sealed class BrowserPresenter : DesktopWindowPresenter<BrowserView>, IConfigurable<List<string>>
+    public sealed class BrowserPresenter : DesktopWindowPresenter<BrowserView>
     {
-        private List<string> _history;
+        [Inject] private BrowserHistoryStore _historyStore;
         private UnityAction[] _historyActions;
-
-        public void Configure(List<string> history) => _history = history;
 
         protected override void OnBeforeShow()
         {
@@ -27,16 +26,34 @@ namespace DesktopGame
                 _historyActions[i] = () => Replay(index);
                 View.HistoryButtons[i].onClick.AddListener(_historyActions[i]);
             }
+
+            if (_historyStore != null)
+                _historyStore.Changed += OnHistoryChanged;
         }
 
         protected override void OnAfterHide()
         {
+            if (_historyStore != null)
+                _historyStore.Changed -= OnHistoryChanged;
+
             base.OnAfterHide();
+            if (View == null)
+                return;
+
             View.SwitchPage.onClick.RemoveListener(TogglePage);
             View.Search.onClick.RemoveListener(Search);
             View.Input.onSubmit.RemoveListener(Submit);
-            for (int i = 0; i < _historyActions.Length; i++)
-                View.HistoryButtons[i].onClick.RemoveListener(_historyActions[i]);
+            if (_historyActions != null)
+            {
+                for (int i = 0; i < _historyActions.Length; i++)
+                    View.HistoryButtons[i].onClick.RemoveListener(_historyActions[i]);
+            }
+        }
+
+        private void OnHistoryChanged()
+        {
+            if (View != null && View.ShowingHistory && _historyStore != null)
+                View.ShowHistory(_historyStore.Entries);
         }
 
         private void TogglePage()
@@ -44,12 +61,15 @@ namespace DesktopGame
             if (View.ShowingHistory)
                 View.ShowSearch();
             else
-                View.ShowHistory(_history);
+                View.ShowHistory(_historyStore != null ? _historyStore.Entries : Array.Empty<string>());
         }
 
         private void Replay(int index)
         {
-            View.Input.SetTextWithoutNotify(_history[index]);
+            if (_historyStore == null || index < 0 || index >= _historyStore.Entries.Count)
+                return;
+
+            View.Input.SetTextWithoutNotify(_historyStore.Entries[index]);
             View.ShowSearch();
             Search();
         }
@@ -62,10 +82,8 @@ namespace DesktopGame
             if (query.Length == 0)
                 return;
 
-            _history.RemoveAll(item => string.Equals(item, query, StringComparison.OrdinalIgnoreCase));
-            _history.Insert(0, query);
-            if (_history.Count > View.HistoryButtons.Count)
-                _history.RemoveAt(_history.Count - 1);
+            if (_historyStore != null)
+                _historyStore.RecordQueryAsync(query, View.HistoryButtons.Count).Forget();
 
             if (query.Contains("桌宠", StringComparison.OrdinalIgnoreCase))
                 View.ShowResult("桌宠", "桌宠尚未开放。");

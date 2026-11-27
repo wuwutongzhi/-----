@@ -1,0 +1,1122 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.UIElements;
+using UnityEngine;
+using UnityEngine.UIElements;
+using Object = UnityEngine.Object;
+
+namespace WWChat.Editor
+{
+    public sealed partial class ChatEditorWindow
+    {
+        private static readonly List<ChatConditionKind> ConditionKinds = new()
+        {
+            ChatConditionKind.StatAtLeast,
+            ChatConditionKind.StatAtMost,
+            ChatConditionKind.FlagEquals,
+            ChatConditionKind.FlagNotSet,
+            ChatConditionKind.ThreadCompleted,
+            ChatConditionKind.ThreadNotCompleted
+        };
+
+        private static readonly List<ChatEffectKind> EffectKinds = new()
+        {
+            ChatEffectKind.AddStat,
+            ChatEffectKind.SetStat,
+            ChatEffectKind.SetFlag,
+            ChatEffectKind.UnlockStamp,
+            ChatEffectKind.EmitSignal
+        };
+
+        // Live In-Editor Preview state
+        private bool _isLivePreviewing;
+        private ChatService _previewService;
+        private InMemoryChatContext _previewContext;
+        private readonly List<string> _previewSignalLog = new();
+        private double _lastPreviewTime;
+
+        private void DrawDetails()
+        {
+            _detailsScroll.Clear();
+            if (!_database)
+                return;
+
+            switch (_detailTarget)
+            {
+                case DetailTarget.Channel when _channel:
+                    DrawChannelDetails(_channel);
+                    break;
+                case DetailTarget.Contact when _contact:
+                    DrawContactDetails(_contact);
+                    break;
+                case DetailTarget.Stamp when _stamp:
+                    DrawStampDetails(_stamp);
+                    break;
+                case DetailTarget.Thread when _thread:
+                    DrawThreadDetails(_thread);
+                    break;
+                case DetailTarget.Reaction when _reaction:
+                    DrawReactionDetails(_reaction);
+                    break;
+                case DetailTarget.Message:
+                    DrawSelectedMessageDetails();
+                    break;
+                case DetailTarget.Choice when _thread:
+                    DrawSelectedChoiceDetails(_thread);
+                    break;
+                case DetailTarget.StampRoute when _thread:
+                    DrawSelectedStampRouteDetails(_thread);
+                    break;
+                default:
+                    _detailsScroll.Add(Hint("点击左侧频道、联系人、贴纸、剧情，或点击画布中的任意气泡与选项，在这里调整详细属性和效果器。"));
+                    break;
+            }
+        }
+
+        private void DrawChannelDetails(ChatChannel ch)
+        {
+            _detailsScroll.Add(DetailTitle("频道属性"));
+            _detailsScroll.Add(ReadOnlyId(ch.Id));
+
+            var kindField = new PopupField<ChatChannelKind>("频道类型",
+                new List<ChatChannelKind> { ChatChannelKind.Direct, ChatChannelKind.Group },
+                ch.Kind,
+                k => k == ChatChannelKind.Group ? "群聊 (Group)" : "私聊 (Direct)",
+                k => k == ChatChannelKind.Group ? "群聊 (Group)" : "私聊 (Direct)");
+            kindField.RegisterValueChangedCallback(evt =>
+            {
+                Edit(ch, "_kind", p => p.intValue = (int)evt.newValue);
+                Refresh();
+            });
+            _detailsScroll.Add(kindField);
+
+            _detailsScroll.Add(TextEditor("频道名称", ch.DisplayTitle, v =>
+            {
+                Edit(ch, "_title", p => p.stringValue = v);
+                ChatAssetActions.SyncSubAssetName(ch, "Channel", v);
+                DrawLeftAssets();
+            }));
+
+            if (ch.Kind == ChatChannelKind.Direct)
+            {
+                _detailsScroll.Add(ContactPicker("对方联系人", "请选择", ch.PrimaryContact, c =>
+                {
+                    Edit(ch, "_primaryContact", p => p.objectReferenceValue = c);
+                    Refresh();
+                }));
+            }
+            else
+            {
+                var iconField = new ObjectField("群头像") { objectType = typeof(Sprite), allowSceneObjects = false };
+                iconField.SetValueWithoutNotify(ch.GroupIcon);
+                iconField.RegisterValueChangedCallback(evt =>
+                {
+                    Edit(ch, "_groupIcon", p => p.objectReferenceValue = evt.newValue);
+                    DrawDetails();
+                });
+                _detailsScroll.Add(iconField);
+
+                _detailsScroll.Add(DetailTitle("群成员勾选"));
+                foreach (var contact in _database.Contacts)
+                {
+                    if (!contact) continue;
+                    var captured = contact;
+                    bool isMember = ch.Members.Contains(captured);
+                    var toggle = new Toggle(captured.DisplayName + (captured.IsPlayer ? " (我)" : ""));
+                    toggle.SetValueWithoutNotify(isMember);
+                    toggle.RegisterValueChangedCallback(evt =>
+                    {
+                        using var so = new SerializedObject(ch);
+                        var arr = so.FindProperty("_members");
+                        if (evt.newValue)
+                        {
+                            int idx = arr.arraySize;
+                            arr.InsertArrayElementAtIndex(idx);
+                            arr.GetArrayElementAtIndex(idx).objectReferenceValue = captured;
+                        }
+                        else
+                        {
+                            for (int i = arr.arraySize - 1; i >= 0; i--)
+                            {
+                                if (arr.GetArrayElementAtIndex(i).objectReferenceValue == captured)
+                                {
+                                    arr.GetArrayElementAtIndex(i).objectReferenceValue = null;
+                                    arr.DeleteArrayElementAtIndex(i);
+                                }
+                            }
+                        }
+                        Undo.SetCurrentGroupName("修改群成员");
+                        so.ApplyModifiedProperties();
+                        QueueSave(ch);
+                    });
+                    _detailsScroll.Add(toggle);
+                }
+            }
+
+            var freeStamp = new Toggle("空闲时允许主动发表情包")
+            {
+                tooltip = "开启后，在无剧情等待时，玩家可随时发贴纸触发该频道的自由表情反应池"
+            };
+            freeStamp.SetValueWithoutNotify(ch.AllowFreeStamp);
+            freeStamp.RegisterValueChangedCallback(evt => Edit(ch, "_allowFreeStamp", p => p.boolValue = evt.newValue));
+            _detailsScroll.Add(freeStamp);
+
+            var rm = SmallButton("删除此频道", () =>
+            {
+                if (EditorUtility.DisplayDialog("删除频道", $"确定删除频道「{ch.DisplayTitle}」？", "删除", "取消"))
+                {
+                    ChatAssetActions.RemoveChannel(_database, ch);
+                    _channel = _database.Channels.FirstOrDefault(x => x);
+                    Refresh();
+                }
+            });
+            rm.style.marginTop = 10;
+            _detailsScroll.Add(rm);
+        }
+
+        private void DrawContactDetails(ChatContact contact)
+        {
+            _detailsScroll.Add(DetailTitle("联系人资料"));
+            _detailsScroll.Add(ReadOnlyId(contact.Id));
+
+            _detailsScroll.Add(TextEditor("显示名称", contact.DisplayName, v =>
+            {
+                Edit(contact, "_displayName", p => p.stringValue = v);
+                ChatAssetActions.SyncSubAssetName(contact, "Contact", v);
+                DrawLeftAssets();
+            }));
+
+            _detailsScroll.Add(TextEditor("个性签名", contact.Bio, v => Edit(contact, "_bio", p => p.stringValue = v)));
+
+            var isPlayer = new Toggle("这是玩家本人 (右侧气泡)");
+            isPlayer.SetValueWithoutNotify(contact.IsPlayer);
+            isPlayer.RegisterValueChangedCallback(evt =>
+            {
+                Edit(contact, "_isPlayer", p => p.boolValue = evt.newValue);
+                Refresh();
+            });
+            _detailsScroll.Add(isPlayer);
+
+            var color = new ColorField("标识色") { value = contact.AccentColor };
+            color.RegisterValueChangedCallback(evt =>
+            {
+                Edit(contact, "_accentColor", p => p.colorValue = evt.newValue);
+                DrawLeftAssets();
+            });
+            _detailsScroll.Add(color);
+
+            var avatarField = new ObjectField("联系人头像") { objectType = typeof(Sprite), allowSceneObjects = false };
+            avatarField.SetValueWithoutNotify(contact.DefaultAvatar);
+            avatarField.RegisterValueChangedCallback(evt =>
+            {
+                Edit(contact, "_defaultAvatar", p => p.objectReferenceValue = evt.newValue);
+                DrawDetails();
+            });
+            _detailsScroll.Add(avatarField);
+
+            if (contact.DefaultAvatar)
+            {
+                var img = new Image { sprite = contact.DefaultAvatar, scaleMode = ScaleMode.ScaleToFit };
+                img.AddToClassList("chat-detail-preview");
+                _detailsScroll.Add(img);
+            }
+
+            var rm = SmallButton("移除联系人", () =>
+            {
+                if (EditorUtility.DisplayDialog("移除联系人", $"确定移除「{contact.DisplayName}」？", "移除", "取消"))
+                {
+                    ChatAssetActions.RemoveContact(_database, contact);
+                    _contact = null;
+                    _detailTarget = DetailTarget.None;
+                    Refresh();
+                }
+            });
+            rm.style.marginTop = 10;
+            _detailsScroll.Add(rm);
+        }
+
+        private void DrawStampDetails(ChatStamp stamp)
+        {
+            _detailsScroll.Add(DetailTitle("表情贴纸属性"));
+            _detailsScroll.Add(ReadOnlyId(stamp.Id));
+
+            _detailsScroll.Add(TextEditor("贴纸名称", stamp.Label, v =>
+            {
+                Edit(stamp, "_label", p => p.stringValue = v);
+                ChatAssetActions.SyncSubAssetName(stamp, "Stamp", v);
+                DrawLeftAssets();
+            }));
+
+            var catField = TextEditor("情绪分类 Tag", stamp.CategoryTag, v =>
+            {
+                Edit(stamp, "_categoryTag", p => p.stringValue = v);
+                DrawLeftAssets();
+            });
+            _detailsScroll.Add(catField);
+
+            var chipBar = new VisualElement();
+            chipBar.AddToClassList("chat-block-tabs");
+            foreach (string tag in SuggestedStampCategories)
+            {
+                chipBar.Add(SmallButton(tag, () =>
+                {
+                    Edit(stamp, "_categoryTag", p => p.stringValue = tag);
+                    catField.SetValueWithoutNotify(tag);
+                    DrawLeftAssets();
+                }));
+            }
+            _detailsScroll.Add(chipBar);
+
+            var spField = new ObjectField("贴纸图片") { objectType = typeof(Sprite), allowSceneObjects = false };
+            spField.SetValueWithoutNotify(stamp.Sprite);
+            spField.RegisterValueChangedCallback(evt =>
+            {
+                Edit(stamp, "_sprite", p => p.objectReferenceValue = evt.newValue);
+                Refresh();
+            });
+            _detailsScroll.Add(spField);
+
+            if (stamp.Sprite)
+            {
+                var img = new Image { sprite = stamp.Sprite, scaleMode = ScaleMode.ScaleToFit };
+                img.AddToClassList("chat-detail-preview");
+                _detailsScroll.Add(img);
+            }
+
+            var unlocked = new Toggle("初始默认解锁");
+            unlocked.SetValueWithoutNotify(stamp.UnlockedByDefault);
+            unlocked.RegisterValueChangedCallback(evt =>
+            {
+                Edit(stamp, "_unlockedByDefault", p => p.boolValue = evt.newValue);
+                DrawLeftAssets();
+            });
+            _detailsScroll.Add(unlocked);
+
+            var rm = SmallButton("移除贴纸", () =>
+            {
+                if (EditorUtility.DisplayDialog("移除贴纸", $"确定移除贴纸「{stamp.Label}」？", "移除", "取消"))
+                {
+                    ChatAssetActions.RemoveStamp(_database, stamp);
+                    _stamp = null;
+                    _detailTarget = DetailTarget.None;
+                    Refresh();
+                }
+            });
+            rm.style.marginTop = 10;
+            _detailsScroll.Add(rm);
+        }
+
+        private void DrawThreadDetails(ChatThread thread)
+        {
+            _detailsScroll.Add(DetailTitle("主动剧情属性"));
+            _detailsScroll.Add(ReadOnlyId(thread.Id));
+
+            _detailsScroll.Add(TextEditor("剧情标题", thread.Title, v =>
+            {
+                Edit(thread, "_title", p => p.stringValue = v);
+                ChatAssetActions.SyncSubAssetName(thread, "Thread", v);
+                DrawDirectory();
+                DrawCanvas();
+            }));
+
+            _detailsScroll.Add(TextEditor("分组标签", thread.GroupTag, v => Edit(thread, "_groupTag", p => p.stringValue = v)));
+
+            var autoToggle = new Toggle("满足条件时自动推送")
+            {
+                tooltip = "勾选后调用 ChatService.CheckAutoDeliverThreads() 时会自动推送并产生红点上浮"
+            };
+            autoToggle.SetValueWithoutNotify(thread.AutoDeliverWhenEligible);
+            autoToggle.RegisterValueChangedCallback(evt =>
+            {
+                Edit(thread, "_autoDeliverWhenEligible", p => p.boolValue = evt.newValue);
+                DrawDirectory();
+            });
+            _detailsScroll.Add(autoToggle);
+
+            _detailsScroll.Add(IntEditor("优先级", thread.Priority, v =>
+            {
+                Edit(thread, "_priority", p => p.intValue = v);
+                DrawDirectory();
+            }));
+
+            _detailsScroll.Add(IntEditor("可播次数 (0=不限)", thread.PlayLimit, v =>
+                Edit(thread, "_playLimit", p => p.intValue = Mathf.Max(0, v))));
+
+            DrawConditionsSection(thread, "_conditions", thread.Conditions);
+        }
+
+        private void DrawReactionDetails(ChatReaction reaction)
+        {
+            _detailsScroll.Add(DetailTitle("自由表情反应规则"));
+            _detailsScroll.Add(ReadOnlyId(reaction.Id));
+
+            _detailsScroll.Add(TextEditor("规则名称", reaction.Title, v =>
+            {
+                Edit(reaction, "_title", p => p.stringValue = v);
+                ChatAssetActions.SyncSubAssetName(reaction, "Reaction", v);
+                DrawDirectory();
+                DrawCanvas();
+            }));
+
+            var modePicker = new PopupField<ChatStampMatchMode>("匹配模式", StampMatchModes, reaction.MatchMode, StampModeLabel, StampModeLabel);
+            modePicker.RegisterValueChangedCallback(evt =>
+            {
+                Edit(reaction, "_matchMode", p => p.intValue = (int)evt.newValue);
+                Refresh();
+            });
+            _detailsScroll.Add(modePicker);
+
+            if (reaction.MatchMode == ChatStampMatchMode.SpecificStamp)
+            {
+                _detailsScroll.Add(StampPicker("匹配贴纸", reaction.Stamp, s =>
+                {
+                    Edit(reaction, "_stamp", p => p.objectReferenceValue = s);
+                    Refresh();
+                }));
+            }
+            else if (reaction.MatchMode == ChatStampMatchMode.CategoryTag)
+            {
+                _detailsScroll.Add(TextEditor("匹配分类 Tag", reaction.CategoryTag, v =>
+                {
+                    Edit(reaction, "_categoryTag", p => p.stringValue = v);
+                    DrawDirectory();
+                    DrawCanvas();
+                }));
+            }
+
+            _detailsScroll.Add(IntEditor("优先级", reaction.Priority, v => Edit(reaction, "_priority", p => p.intValue = v)));
+            _detailsScroll.Add(IntEditor("随机权重", reaction.Weight, v => Edit(reaction, "_weight", p => p.intValue = Mathf.Max(1, v))));
+
+            var avoid = new Toggle("避开连续重复");
+            avoid.SetValueWithoutNotify(reaction.AvoidImmediateRepeat);
+            avoid.RegisterValueChangedCallback(evt => Edit(reaction, "_avoidImmediateRepeat", p => p.boolValue = evt.newValue));
+            _detailsScroll.Add(avoid);
+
+            _detailsScroll.Add(ThreadTargetPicker("回复后串联剧情 (可选)", reaction.TriggerThreadId, v =>
+                Edit(reaction, "_triggerThreadId", p => p.stringValue = v)));
+
+            DrawConditionsSection(reaction, "_conditions", reaction.Conditions);
+            DrawEffectsSection(reaction, "_effects", reaction.Effects);
+        }
+
+        private void DrawSelectedMessageDetails()
+        {
+            Object ownerAsset = _reaction != null ? (Object)_reaction : _thread;
+            string propPath = null;
+            ChatMessageNode msg = null;
+
+            if (_reaction != null)
+            {
+                for (int i = 0; i < _reaction.Replies.Count; i++)
+                {
+                    if (_reaction.Replies[i]?.Id == _messageId)
+                    {
+                        msg = _reaction.Replies[i];
+                        propPath = $"_replies.Array.data[{i}]";
+                        break;
+                    }
+                }
+            }
+            else if (_thread != null)
+            {
+                int bIdx = FindBlockIndex(_thread, _blockId);
+                if (bIdx >= 0)
+                {
+                    var blk = _thread.Blocks[bIdx];
+                    for (int i = 0; i < blk.Messages.Count; i++)
+                    {
+                        if (blk.Messages[i]?.Id == _messageId)
+                        {
+                            msg = blk.Messages[i];
+                            propPath = $"_blocks.Array.data[{bIdx}]._messages.Array.data[{i}]";
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (msg == null || ownerAsset == null)
+            {
+                _detailsScroll.Add(Hint("未选中消息气泡。"));
+                return;
+            }
+
+            _detailsScroll.Add(DetailTitle("气泡消息属性"));
+
+            var kindField = new PopupField<ChatMessageKind>("消息类型", MessageKinds, msg.Kind, MsgKindLabel, MsgKindLabel);
+            kindField.RegisterValueChangedCallback(evt =>
+            {
+                Edit(ownerAsset, $"{propPath}._kind", p => p.intValue = (int)evt.newValue);
+                Refresh();
+            });
+            _detailsScroll.Add(kindField);
+
+            if (msg.Kind != ChatMessageKind.SystemNotice)
+            {
+                _detailsScroll.Add(ContactPicker("发送者", "默认联系人", msg.Sender, c =>
+                {
+                    Edit(ownerAsset, $"{propPath}._sender", p => p.objectReferenceValue = c);
+                    Refresh();
+                }));
+            }
+
+            _detailsScroll.Add(DetailTitle("节奏与拟真效果"));
+            var delay = new FloatField("发送前延迟 (秒)");
+            delay.SetValueWithoutNotify(msg.DelaySeconds);
+            delay.RegisterValueChangedCallback(evt =>
+            {
+                Edit(ownerAsset, $"{propPath}._delaySeconds", p => p.floatValue = Mathf.Max(0f, evt.newValue));
+                DrawCanvas();
+            });
+            _detailsScroll.Add(delay);
+
+            if (msg.Kind != ChatMessageKind.SystemNotice && (msg.Sender == null || !msg.Sender.IsPlayer))
+            {
+                var typing = new Toggle("延迟期间显示「正在输入…」");
+                typing.SetValueWithoutNotify(msg.ShowTypingIndicator);
+                typing.RegisterValueChangedCallback(evt =>
+                {
+                    Edit(ownerAsset, $"{propPath}._showTypingIndicator", p => p.boolValue = evt.newValue);
+                    DrawCanvas();
+                });
+                _detailsScroll.Add(typing);
+            }
+
+            var recall = new FloatField("发送后撤回秒数 (0=不撤回)");
+            recall.SetValueWithoutNotify(msg.RecallAfterSeconds);
+            recall.RegisterValueChangedCallback(evt =>
+            {
+                Edit(ownerAsset, $"{propPath}._recallAfterSeconds", p => p.floatValue = Mathf.Max(0f, evt.newValue));
+                Refresh();
+            });
+            _detailsScroll.Add(recall);
+
+            if (msg.RecallAfterSeconds > 0f)
+            {
+                _detailsScroll.Add(TextEditor("撤回提示文案", msg.RecallNotice, v =>
+                    Edit(ownerAsset, $"{propPath}._recallNotice", p => p.stringValue = v)));
+            }
+
+            var sfx = new ObjectField("专属提示音 (可选)") { objectType = typeof(AudioClip), allowSceneObjects = false };
+            sfx.SetValueWithoutNotify(msg.SoundEffect);
+            sfx.RegisterValueChangedCallback(evt => Edit(ownerAsset, $"{propPath}._soundEffect", p => p.objectReferenceValue = evt.newValue));
+            _detailsScroll.Add(sfx);
+
+            DrawEffectsSection(ownerAsset, $"{propPath}._effects", msg.Effects);
+        }
+
+        private void DrawSelectedChoiceDetails(ChatThread thread)
+        {
+            int bIdx = FindBlockIndex(thread, _blockId);
+            if (bIdx < 0) return;
+            var block = thread.Blocks[bIdx];
+            if (_selectedChoiceIndex < 0 || _selectedChoiceIndex >= block.Choices.Count) return;
+
+            var opt = block.Choices[_selectedChoiceIndex];
+            string path = $"_blocks.Array.data[{bIdx}]._choices.Array.data[{_selectedChoiceIndex}]";
+
+            _detailsScroll.Add(DetailTitle($"文字回复选项 #{_selectedChoiceIndex + 1}"));
+            _detailsScroll.Add(TextEditor("按钮文字", opt.ButtonLabel, v =>
+            {
+                Edit(thread, $"{path}._buttonLabel", p => p.stringValue = v);
+                DrawCanvas();
+            }));
+
+            var sendText = TextEditor("实际发出文案 (留空同按钮)", opt.EffectiveSendText == opt.ButtonLabel ? "" : opt.EffectiveSendText, v =>
+                Edit(thread, $"{path}._sendText", p => p.stringValue = v));
+            _detailsScroll.Add(sendText);
+
+            _detailsScroll.Add(StampPicker("附带贴纸 (可选)", opt.SendStamp, s =>
+                Edit(thread, $"{path}._sendStamp", p => p.objectReferenceValue = s)));
+
+            _detailsScroll.Add(BlockTargetPicker(thread, "跳转分支块", opt.TargetBlockId, v =>
+            {
+                Edit(thread, $"{path}._targetBlockId", p => p.stringValue = v);
+                DrawCanvas();
+            }));
+
+            DrawConditionsSection(thread, $"{path}._conditions", opt.Conditions);
+            DrawEffectsSection(thread, $"{path}._effects", opt.Effects);
+        }
+
+        private void DrawSelectedStampRouteDetails(ChatThread thread)
+        {
+            int bIdx = FindBlockIndex(thread, _blockId);
+            if (bIdx < 0) return;
+            var block = thread.Blocks[bIdx];
+            if (_selectedRouteIndex < 0 || _selectedRouteIndex >= block.StampRoutes.Count) return;
+
+            var route = block.StampRoutes[_selectedRouteIndex];
+            string path = $"_blocks.Array.data[{bIdx}]._stampRoutes.Array.data[{_selectedRouteIndex}]";
+
+            _detailsScroll.Add(DetailTitle($"表情回复路由 #{_selectedRouteIndex + 1}"));
+            _detailsScroll.Add(TextEditor("分支备注名", route.Label, v =>
+            {
+                Edit(thread, $"{path}._label", p => p.stringValue = v);
+                DrawCanvas();
+            }));
+
+            var modePicker = new PopupField<ChatStampMatchMode>("匹配方式", StampMatchModes, route.MatchMode, StampModeLabel, StampModeLabel);
+            modePicker.RegisterValueChangedCallback(evt =>
+            {
+                Edit(thread, $"{path}._matchMode", p => p.intValue = (int)evt.newValue);
+                Refresh();
+            });
+            _detailsScroll.Add(modePicker);
+
+            if (route.MatchMode == ChatStampMatchMode.SpecificStamp)
+            {
+                _detailsScroll.Add(StampPicker("指定贴纸", route.Stamp, s =>
+                {
+                    Edit(thread, $"{path}._stamp", p => p.objectReferenceValue = s);
+                    DrawCanvas();
+                }));
+            }
+            else if (route.MatchMode == ChatStampMatchMode.CategoryTag)
+            {
+                _detailsScroll.Add(TextEditor("情绪分类 Tag", route.CategoryTag, v =>
+                {
+                    Edit(thread, $"{path}._categoryTag", p => p.stringValue = v);
+                    DrawCanvas();
+                }));
+            }
+
+            _detailsScroll.Add(BlockTargetPicker(thread, "跳转分支块", route.TargetBlockId, v =>
+            {
+                Edit(thread, $"{path}._targetBlockId", p => p.stringValue = v);
+                DrawCanvas();
+            }));
+
+            DrawEffectsSection(thread, $"{path}._effects", route.Effects);
+        }
+
+        private void DrawConditionsSection(Object asset, string arrayPath, IReadOnlyList<ChatCondition> list)
+        {
+            _detailsScroll.Add(DetailTitle($"触发条件 ({list?.Count ?? 0})"));
+            if (list != null)
+            {
+                for (int i = 0; i < list.Count; i++)
+                {
+                    int idx = i;
+                    var c = list[i];
+                    string p = $"{arrayPath}.Array.data[{idx}]";
+                    var card = new VisualElement();
+                    card.AddToClassList("chat-sub-card");
+
+                    var top = new VisualElement();
+                    top.AddToClassList("chat-horizontal");
+                    var kindPicker = new PopupField<ChatConditionKind>(null, ConditionKinds, c.Kind, CondLabel, CondLabel);
+                    kindPicker.AddToClassList("chat-grow");
+                    kindPicker.RegisterValueChangedCallback(evt =>
+                    {
+                        Edit(asset, $"{p}._kind", prop => prop.intValue = (int)evt.newValue);
+                        DrawDetails();
+                    });
+                    top.Add(kindPicker);
+                    top.Add(MiniIconBtn("×", "删除条件", () =>
+                    {
+                        using var so = new SerializedObject(asset);
+                        so.FindProperty(arrayPath).DeleteArrayElementAtIndex(idx);
+                        so.ApplyModifiedProperties();
+                        QueueSave(asset);
+                        DrawDetails();
+                    }));
+                    card.Add(top);
+
+                    switch (c.Kind)
+                    {
+                        case ChatConditionKind.StatAtLeast:
+                        case ChatConditionKind.StatAtMost:
+                            card.Add(TextEditor("数值键 (如 like)", c.Key, v => Edit(asset, $"{p}._key", prop => prop.stringValue = v)));
+                            card.Add(IntEditor("阈值", c.IntValue, v => Edit(asset, $"{p}._intValue", prop => prop.intValue = v)));
+                            break;
+                        case ChatConditionKind.FlagEquals:
+                            card.Add(TextEditor("Flag 键", c.Key, v => Edit(asset, $"{p}._key", prop => prop.stringValue = v)));
+                            card.Add(TextEditor("期望值", c.StringValue, v => Edit(asset, $"{p}._stringValue", prop => prop.stringValue = v)));
+                            break;
+                        case ChatConditionKind.FlagNotSet:
+                            card.Add(TextEditor("Flag 键", c.Key, v => Edit(asset, $"{p}._key", prop => prop.stringValue = v)));
+                            break;
+                        case ChatConditionKind.ThreadCompleted:
+                        case ChatConditionKind.ThreadNotCompleted:
+                            card.Add(ThreadTargetPicker("目标剧情", c.Key, v => Edit(asset, $"{p}._key", prop => prop.stringValue = v)));
+                            break;
+                    }
+                    _detailsScroll.Add(card);
+                }
+            }
+
+            _detailsScroll.Add(SmallButton("+ 添加条件", () =>
+            {
+                using var so = new SerializedObject(asset);
+                var arr = so.FindProperty(arrayPath);
+                int idx = arr.arraySize;
+                arr.InsertArrayElementAtIndex(idx);
+                var elem = arr.GetArrayElementAtIndex(idx);
+                elem.FindPropertyRelative("_kind").intValue = (int)ChatConditionKind.StatAtLeast;
+                elem.FindPropertyRelative("_key").stringValue = "like";
+                elem.FindPropertyRelative("_intValue").intValue = 0;
+                so.ApplyModifiedProperties();
+                QueueSave(asset);
+                DrawDetails();
+            }));
+        }
+
+        private void DrawEffectsSection(Object asset, string arrayPath, IReadOnlyList<ChatEffect> list)
+        {
+            _detailsScroll.Add(DetailTitle($"附带效果器 ({list?.Count ?? 0})"));
+            if (list != null)
+            {
+                for (int i = 0; i < list.Count; i++)
+                {
+                    int idx = i;
+                    var e = list[i];
+                    string p = $"{arrayPath}.Array.data[{idx}]";
+                    var card = new VisualElement();
+                    card.AddToClassList("chat-sub-card");
+
+                    var top = new VisualElement();
+                    top.AddToClassList("chat-horizontal");
+                    var kindPicker = new PopupField<ChatEffectKind>(null, EffectKinds, e.Kind, EffectLabel, EffectLabel);
+                    kindPicker.AddToClassList("chat-grow");
+                    kindPicker.RegisterValueChangedCallback(evt =>
+                    {
+                        Edit(asset, $"{p}._kind", prop => prop.intValue = (int)evt.newValue);
+                        DrawDetails();
+                    });
+                    top.Add(kindPicker);
+                    top.Add(MiniIconBtn("×", "删除效果", () =>
+                    {
+                        using var so = new SerializedObject(asset);
+                        so.FindProperty(arrayPath).DeleteArrayElementAtIndex(idx);
+                        so.ApplyModifiedProperties();
+                        QueueSave(asset);
+                        Refresh();
+                    }));
+                    card.Add(top);
+
+                    switch (e.Kind)
+                    {
+                        case ChatEffectKind.AddStat:
+                        case ChatEffectKind.SetStat:
+                            card.Add(TextEditor("数值键 (如 like)", e.Key, v => Edit(asset, $"{p}._key", prop => prop.stringValue = v)));
+                            card.Add(IntEditor(e.Kind == ChatEffectKind.AddStat ? "增减量" : "设为值", e.IntValue, v => Edit(asset, $"{p}._intValue", prop => prop.intValue = v)));
+                            break;
+                        case ChatEffectKind.SetFlag:
+                            card.Add(TextEditor("Flag 键", e.Key, v => Edit(asset, $"{p}._key", prop => prop.stringValue = v)));
+                            card.Add(TextEditor("写入值", e.StringValue, v => Edit(asset, $"{p}._stringValue", prop => prop.stringValue = v)));
+                            break;
+                        case ChatEffectKind.UnlockStamp:
+                            card.Add(StampPicker("解锁贴纸", e.Stamp, s => Edit(asset, $"{p}._stamp", prop => prop.objectReferenceValue = s)));
+                            break;
+                        case ChatEffectKind.EmitSignal:
+                            card.Add(TextEditor("信号键 (Signal)", e.Key, v => Edit(asset, $"{p}._key", prop => prop.stringValue = v)));
+                            card.Add(TextEditor("附带参数", e.StringValue, v => Edit(asset, $"{p}._stringValue", prop => prop.stringValue = v)));
+                            break;
+                    }
+                    _detailsScroll.Add(card);
+                }
+            }
+
+            _detailsScroll.Add(SmallButton("+ 添加效果", () =>
+            {
+                using var so = new SerializedObject(asset);
+                var arr = so.FindProperty(arrayPath);
+                int idx = arr.arraySize;
+                arr.InsertArrayElementAtIndex(idx);
+                var elem = arr.GetArrayElementAtIndex(idx);
+                elem.FindPropertyRelative("_kind").intValue = (int)ChatEffectKind.AddStat;
+                elem.FindPropertyRelative("_key").stringValue = "like";
+                elem.FindPropertyRelative("_intValue").intValue = 5;
+                so.ApplyModifiedProperties();
+                QueueSave(asset);
+                Refresh();
+            }));
+        }
+
+        // ==================== VALIDATION DRAWER ====================
+
+        private void RunValidation()
+        {
+            _validationBanner.Clear();
+            if (!_database) return;
+
+            var issues = ChatDatabaseValidator.Validate(_database);
+            _validationBanner.style.display = DisplayStyle.Flex;
+
+            var header = new VisualElement();
+            header.AddToClassList("chat-horizontal");
+            var lbl = new Label(issues.Count == 0 ? "✅ 校验通过，未发现问题。" : $"⚠ 发现 {issues.Count} 项待检查内容：");
+            lbl.AddToClassList("chat-grow");
+            header.Add(lbl);
+            header.Add(SmallButton("收起", () => _validationBanner.style.display = DisplayStyle.None));
+            _validationBanner.Add(header);
+
+            foreach (var issue in issues)
+            {
+                var row = new VisualElement();
+                row.AddToClassList("chat-horizontal");
+                row.style.marginTop = 2;
+                var box = new HelpBox(issue.Message, issue.Severity == MessageType.Error ? HelpBoxMessageType.Error : HelpBoxMessageType.Warning);
+                box.AddToClassList("chat-grow");
+                row.Add(box);
+                if (issue.Channel || issue.Thread || issue.Reaction)
+                {
+                    row.Add(SmallButton("定位", () =>
+                    {
+                        if (issue.Channel) _channel = issue.Channel;
+                        if (issue.Thread) { _thread = issue.Thread; _reaction = null; _blockId = issue.BlockId ?? "root"; _detailTarget = DetailTarget.Thread; }
+                        else if (issue.Reaction) { _reaction = issue.Reaction; _thread = null; _detailTarget = DetailTarget.Reaction; }
+                        else if (issue.Channel) { _detailTarget = DetailTarget.Channel; }
+                        Refresh();
+                    }));
+                }
+                _validationBanner.Add(row);
+            }
+        }
+
+        // ==================== LIVE IN-EDITOR PLAY PREVIEW ====================
+
+        private void ToggleLivePreview()
+        {
+            if (_isLivePreviewing)
+                StopLivePreview();
+            else
+                StartLivePreview();
+        }
+
+        private void StartLivePreview()
+        {
+            if (!_database) return;
+            SaveEdits();
+
+            _previewSignalLog.Clear();
+            _previewContext = new InMemoryChatContext();
+            _previewContext.SignalEmitted += (k, p, ch) => _previewSignalLog.Add($"[{DateTime.Now:HH:mm:ss}] {ch?.DisplayTitle} ⚡ {k}({p})");
+            _previewService = new ChatService(_database, _previewContext);
+            _previewService.ChannelsChanged += DrawLivePreview;
+            _previewService.ChannelUpdated += _ => DrawLivePreview();
+            _previewService.CheckAutoDeliverThreads();
+
+            _isLivePreviewing = true;
+            _lastPreviewTime = EditorApplication.timeSinceStartup;
+            EditorApplication.update += TickLivePreview;
+
+            _editContainer.style.display = DisplayStyle.None;
+            _previewContainer.style.display = DisplayStyle.Flex;
+            _previewToggleBtn.text = "■ 退出试播";
+            DrawLivePreview();
+        }
+
+        private void StopLivePreview()
+        {
+            if (!_isLivePreviewing) return;
+            _isLivePreviewing = false;
+            EditorApplication.update -= TickLivePreview;
+            _previewService = null;
+            _previewContext = null;
+
+            if (_editContainer != null) _editContainer.style.display = DisplayStyle.Flex;
+            if (_previewContainer != null) _previewContainer.style.display = DisplayStyle.None;
+            if (_previewToggleBtn != null) _previewToggleBtn.text = "▶ 实时试播";
+            Refresh();
+        }
+
+        private void TickLivePreview()
+        {
+            if (!_isLivePreviewing || _previewService == null) return;
+            double now = EditorApplication.timeSinceStartup;
+            float dt = Mathf.Clamp((float)(now - _lastPreviewTime), 0f, 0.25f);
+            _lastPreviewTime = now;
+            _previewService.Tick(dt);
+        }
+
+        private void DrawLivePreview()
+        {
+            if (_previewContainer == null || _previewService == null) return;
+            _previewContainer.Clear();
+
+            // Top control strip (trigger any thread on any channel to watch red dots & auto-float live!)
+            var bar = new VisualElement();
+            bar.AddToClassList("chat-preview-bar");
+            bar.Add(new Label($"总未读红点: {_previewService.TotalUnreadCount}  |  点击下方按钮模拟后台推送："));
+
+            foreach (var t in _database.Threads)
+            {
+                if (!t || !t.Channel) continue;
+                var captured = t;
+                bar.Add(SmallButton($"推送「{captured.Title}」", () => _previewService.TryStartThread(captured, force: true)));
+            }
+            bar.Add(SmallButton("收起当前聊天(测试红点)", () => _previewService.CloseOpenChannel()));
+            bar.Add(SmallButton("重置试播", () => { StopLivePreview(); StartLivePreview(); }));
+            _previewContainer.Add(bar);
+
+            // Split: Left Channel List (with red dots & auto-float) + Right Live Chat Room
+            var split = new VisualElement();
+            split.AddToClassList("chat-preview-body");
+            _previewContainer.Add(split);
+
+            var left = new ScrollView();
+            left.AddToClassList("chat-preview-sidebar");
+            foreach (var st in _previewService.GetOrderedChannels())
+            {
+                var ch = st.Channel;
+                var row = new Button(() => _previewService.OpenChannel(ch.Id));
+                row.AddToClassList("chat-preview-ch-row");
+                row.EnableInClassList("chat-selected", _previewService.OpenChannelId == ch.Id);
+
+                var top = new VisualElement();
+                top.AddToClassList("chat-horizontal");
+                string prefix = ch.Kind == ChatChannelKind.Group ? "[群] " : "";
+                var nameL = new Label(prefix + ch.DisplayTitle);
+                nameL.AddToClassList("chat-grow");
+                nameL.style.unityFontStyleAndWeight = FontStyle.Bold;
+                top.Add(nameL);
+                if (!string.IsNullOrEmpty(st.LastTimestampText))
+                    top.Add(new Label(st.LastTimestampText) { style = { fontSize = 10, opacity = 0.7f } });
+                row.Add(top);
+
+                var bot = new VisualElement();
+                bot.AddToClassList("chat-horizontal");
+                string prev = st.LastMessage?.PreviewSummary ?? "暂无消息";
+                var prevL = new Label(prev);
+                prevL.AddToClassList("chat-grow");
+                prevL.style.fontSize = 11;
+                prevL.style.opacity = 0.8f;
+                prevL.style.overflow = Overflow.Hidden;
+                prevL.style.textOverflow = TextOverflow.Ellipsis;
+                bot.Add(prevL);
+                if (st.UnreadCount > 0)
+                    bot.Add(MiniPill(st.UnreadCount.ToString(), "chat-pill-red"));
+                row.Add(bot);
+                left.Add(row);
+            }
+            split.Add(left);
+
+            var right = new VisualElement();
+            right.AddToClassList("chat-preview-room");
+            split.Add(right);
+
+            var open = _previewService.OpenChannelState;
+            if (open == null)
+            {
+                right.Add(Hint("点击左侧任意联系人或群聊进入聊天；也可以点上方「推送…」观察未读红点和自动上浮效果！"));
+                return;
+            }
+
+            var roomHeader = new VisualElement();
+            roomHeader.AddToClassList("chat-header");
+            roomHeader.Add(new Label(open.Channel.DisplayTitle + (open.Channel.Kind == ChatChannelKind.Group ? $" ({open.Channel.Members.Count}人)" : ""))
+            { style = { unityFontStyleAndWeight = FontStyle.Bold } });
+            if (open.Channel.Kind == ChatChannelKind.Direct && open.TypingContact != null)
+                roomHeader.Add(new Label("对方正在输入…") { style = { opacity = 0.8f } });
+            right.Add(roomHeader);
+
+            var feed = new ScrollView();
+            feed.AddToClassList("chat-grow");
+            feed.AddToClassList("chat-stream-bg");
+            foreach (var msg in open.Messages)
+            {
+                if (msg.IsRecalled || msg.Kind == ChatMessageKind.SystemNotice)
+                {
+                    var sys = new Label(msg.IsRecalled ? msg.RecallNotice : msg.Text);
+                    sys.AddToClassList("chat-preview-sys");
+                    feed.Add(sys);
+                    continue;
+                }
+
+                var mRow = new VisualElement();
+                mRow.AddToClassList(msg.IsFromPlayer ? "chat-bubble-row-right" : "chat-bubble-row-left");
+                var b = new VisualElement();
+                b.AddToClassList("chat-editor-bubble");
+                b.AddToClassList(msg.IsFromPlayer ? "chat-editor-bubble-self" : "chat-editor-bubble-other");
+
+                if (!msg.IsFromPlayer && open.Channel.Kind == ChatChannelKind.Group && msg.Sender)
+                    b.Add(new Label(msg.Sender.DisplayName) { style = { fontSize = 10, color = msg.Sender.AccentColor, unityFontStyleAndWeight = FontStyle.Bold } });
+
+                if (msg.Kind == ChatMessageKind.Stamp)
+                {
+                    if (msg.Stamp && msg.Stamp.Sprite)
+                        b.Add(new Image { sprite = msg.Stamp.Sprite, scaleMode = ScaleMode.ScaleToFit, style = { width = 64, height = 64 } });
+                    else
+                        b.Add(new Label($"[表情: {msg.Stamp?.Label ?? "?"}]"));
+                }
+                else if (msg.Kind == ChatMessageKind.Image && msg.Image)
+                {
+                    b.Add(new Image { sprite = msg.Image, scaleMode = ScaleMode.ScaleToFit, style = { maxWidth = 180, maxHeight = 120 } });
+                }
+                else
+                {
+                    b.Add(new Label(msg.Text) { style = { whiteSpace = WhiteSpace.Normal } });
+                }
+
+                string meta = (msg.IsFromPlayer && msg.IsRead ? "已读 · " : "") + msg.TimestampText;
+                b.Add(new Label(meta) { style = { fontSize = 9, opacity = 0.65f, alignSelf = Align.FlexEnd } });
+                mRow.Add(b);
+                feed.Add(mRow);
+            }
+            right.Add(feed);
+            feed.schedule.Execute(() => feed.scrollOffset = new Vector2(0, float.MaxValue));
+
+            // 3-choice buttons
+            if (open.WaitMode == ChatWaitMode.WaitingForChoice)
+            {
+                var cBar = new VisualElement();
+                cBar.AddToClassList("chat-preview-choices");
+                foreach (var opt in open.ActiveChoices)
+                {
+                    string optId = opt.Id;
+                    cBar.Add(new Button(() => _previewService.SubmitChoice(open.Channel.Id, optId)) { text = opt.ButtonLabel });
+                }
+                right.Add(cBar);
+            }
+
+            // Stamp tray
+            bool canStamp = open.WaitMode == ChatWaitMode.WaitingForStamp ||
+                            (!open.HasActiveThread && !open.IsBusySending && open.Channel.AllowFreeStamp);
+            if (canStamp)
+            {
+                var sBar = new VisualElement();
+                sBar.AddToClassList("chat-stamp-grid");
+                sBar.style.marginTop = 4;
+                var stamps = open.WaitMode == ChatWaitMode.WaitingForStamp && open.AllowedStamps.Count > 0
+                    ? open.AllowedStamps
+                    : _previewService.GetUnlockedStamps();
+                foreach (var st in stamps)
+                {
+                    var captured = st;
+                    var sBtn = new Button(() => _previewService.SubmitStamp(open.Channel.Id, captured))
+                    {
+                        text = captured.Label,
+                        tooltip = $"分类: {captured.CategoryTag}"
+                    };
+                    sBtn.AddToClassList("chat-small-btn");
+                    sBar.Add(sBtn);
+                }
+                right.Add(sBar);
+            }
+
+            if (_previewSignalLog.Count > 0)
+                right.Add(new Label("最近信号: " + _previewSignalLog[_previewSignalLog.Count - 1]) { style = { fontSize = 11, opacity = 0.75f, marginTop = 4 } });
+        }
+
+        // ==================== PICKER HELPERS ====================
+
+        private PopupField<ChatContact> ContactPicker(string label, string empty, ChatContact current, Action<ChatContact> changed)
+        {
+            var list = new List<ChatContact> { null };
+            list.AddRange(_database.Contacts.Where(c => c).Distinct());
+            int idx = current ? Mathf.Max(0, list.IndexOf(current)) : 0;
+            string Fmt(ChatContact c) => c ? (c.DisplayName + (c.IsPlayer ? " (我)" : "")) : empty;
+            var picker = new PopupField<ChatContact>(label, list, idx, Fmt, Fmt);
+            picker.RegisterValueChangedCallback(evt => changed(evt.newValue));
+            return picker;
+        }
+
+        private PopupField<ChatStamp> StampPicker(string label, ChatStamp current, Action<ChatStamp> changed)
+        {
+            var list = new List<ChatStamp> { null };
+            list.AddRange(_database.Stamps.Where(s => s).Distinct());
+            int idx = current ? Mathf.Max(0, list.IndexOf(current)) : 0;
+            string Fmt(ChatStamp s) => s ? $"{s.Label} [{s.CategoryTag}]" : "无";
+            var picker = new PopupField<ChatStamp>(label, list, idx, Fmt, Fmt);
+            picker.RegisterValueChangedCallback(evt => changed(evt.newValue));
+            return picker;
+        }
+
+        private PopupField<string> BlockTargetPicker(ChatThread thread, string label, string currentId, Action<string> changed)
+        {
+            var ids = new List<string> { string.Empty };
+            ids.AddRange(thread.Blocks.Where(b => b != null).Select(b => b.Id));
+            string sel = currentId ?? string.Empty;
+            if (!ids.Contains(sel)) ids.Add(sel);
+            string Fmt(string id)
+            {
+                if (string.IsNullOrEmpty(id)) return "结束剧情";
+                var b = thread.FindBlock(id);
+                return b != null ? $"{b.Title} ({b.Id})" : "无效 · " + id;
+            }
+            var picker = new PopupField<string>(label, ids, sel, Fmt, Fmt);
+            picker.RegisterValueChangedCallback(evt => changed(evt.newValue));
+            return picker;
+        }
+
+        private PopupField<string> ThreadTargetPicker(string label, string currentId, Action<string> changed)
+        {
+            var ids = new List<string> { string.Empty };
+            ids.AddRange(_database.Threads.Where(t => t != null).Select(t => t.Id));
+            string sel = currentId ?? string.Empty;
+            if (!ids.Contains(sel)) ids.Add(sel);
+            string Fmt(string id)
+            {
+                if (string.IsNullOrEmpty(id)) return "无";
+                var t = _database.FindThreadById(id);
+                return t != null ? $"{t.Channel?.DisplayTitle} / {t.Title}" : "无效 · " + id;
+            }
+            var picker = new PopupField<string>(label, ids, sel, Fmt, Fmt);
+            picker.RegisterValueChangedCallback(evt => changed(evt.newValue));
+            return picker;
+        }
+
+        private static TextField ReadOnlyId(string id)
+        {
+            var f = new TextField("稳定 ID") { isReadOnly = true, tooltip = id };
+            f.SetValueWithoutNotify(id ?? string.Empty);
+            return f;
+        }
+
+        private static TextField TextEditor(string label, string value, Action<string> changed)
+        {
+            var f = new TextField(label);
+            f.SetValueWithoutNotify(value ?? string.Empty);
+            f.RegisterValueChangedCallback(evt => changed(evt.newValue));
+            return f;
+        }
+
+        private static IntegerField IntEditor(string label, int value, Action<int> changed)
+        {
+            var f = new IntegerField(label);
+            f.SetValueWithoutNotify(value);
+            f.RegisterValueChangedCallback(evt => changed(evt.newValue));
+            return f;
+        }
+
+        private static string MsgKindLabel(ChatMessageKind k) => k switch
+        {
+            ChatMessageKind.Stamp => "表情贴纸",
+            ChatMessageKind.Image => "图片 / 照片",
+            ChatMessageKind.SystemNotice => "系统灰字",
+            _ => "文字气泡"
+        };
+
+        private static string StampModeLabel(ChatStampMatchMode m) => m switch
+        {
+            ChatStampMatchMode.SpecificStamp => "指定具体贴纸",
+            ChatStampMatchMode.CategoryTag => "按情绪分类 Tag",
+            _ => "任意贴纸兜底"
+        };
+
+        private static string CondLabel(ChatConditionKind k) => k switch
+        {
+            ChatConditionKind.StatAtLeast => "数值 ≥",
+            ChatConditionKind.StatAtMost => "数值 ≤",
+            ChatConditionKind.FlagEquals => "Flag 等于",
+            ChatConditionKind.FlagNotSet => "Flag 未设置",
+            ChatConditionKind.ThreadCompleted => "剧情已完成",
+            ChatConditionKind.ThreadNotCompleted => "剧情未完成",
+            _ => k.ToString()
+        };
+
+        private static string EffectLabel(ChatEffectKind k) => k switch
+        {
+            ChatEffectKind.AddStat => "增减数值 (+/-)",
+            ChatEffectKind.SetStat => "设置数值 (=)",
+            ChatEffectKind.SetFlag => "写入 Flag",
+            ChatEffectKind.UnlockStamp => "解锁表情贴纸",
+            ChatEffectKind.EmitSignal => "发送外部信号",
+            _ => k.ToString()
+        };
+    }
+}
