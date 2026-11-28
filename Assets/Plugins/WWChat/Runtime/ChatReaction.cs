@@ -12,7 +12,7 @@ namespace WWChat
         [SerializeField, HideInInspector] private string _id = string.Empty;
         [SerializeField] private string _title = string.Empty;
         [SerializeField] private ChatChannel _channel;
-        [SerializeField] private ChatStampMatchMode _matchMode = ChatStampMatchMode.CategoryTag;
+        [SerializeField] private ChatStampMatchMode _matchMode = ChatStampMatchMode.SpecificStamp;
         [SerializeField] private ChatStamp _stamp;
         [SerializeField] private string _categoryTag = string.Empty;
         [SerializeField] private int _priority = 100;

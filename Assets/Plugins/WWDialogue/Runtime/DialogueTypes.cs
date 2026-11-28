@@ -127,6 +127,8 @@ namespace WWDialogue
         public bool IsBlocking { get; }
         public bool AutoAdvance { get; }
         public float AutoDuration { get; }
+        public string DisplaySpeakerName { get; }
+        public string DisplayText { get; }
 
         public bool HasMoreLines => LineIndex + 1 < LineCount;
 
@@ -143,7 +145,9 @@ namespace WWDialogue
             Transform worldAnchor,
             bool isBlocking,
             bool autoAdvance,
-            float autoDuration)
+            float autoDuration,
+            string displaySpeakerName = null,
+            string displayText = null)
         {
             Service = service;
             Conversation = conversation;
@@ -158,6 +162,8 @@ namespace WWDialogue
             IsBlocking = isBlocking;
             AutoAdvance = autoAdvance;
             AutoDuration = autoDuration;
+            DisplaySpeakerName = displaySpeakerName ?? (line?.Speaker != null ? (string.IsNullOrWhiteSpace(line.Speaker.DisplayName) ? line.Speaker.name : line.Speaker.DisplayName) : string.Empty);
+            DisplayText = displayText ?? (line?.Text ?? string.Empty);
         }
     }
 }

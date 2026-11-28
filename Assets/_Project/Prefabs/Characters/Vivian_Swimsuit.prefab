@@ -86,7 +86,7 @@ PrefabInstance:
       objectReference: {fileID: 2100000, guid: 082b0e2185ff5f2489a86f608fc6ec3b, type: 2}
     - target: {fileID: -2386344458859228434, guid: 301d8c1612963b0b621bf9b7644ecda6, type: 3}
       propertyPath: m_IsActive
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: -840648153056151476, guid: 301d8c1612963b0b621bf9b7644ecda6, type: 3}
       propertyPath: m_UpdateWhenOffscreen

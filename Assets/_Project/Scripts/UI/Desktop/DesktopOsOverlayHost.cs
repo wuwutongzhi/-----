@@ -6,6 +6,8 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
+using WWAudio;
+using WWCraft;
 using WWFrame.Managers.UIManager;
 
 namespace DesktopGame
@@ -46,15 +48,33 @@ namespace DesktopGame
         private static readonly Color NavyBg = new(0.102f, 0.188f, 0.294f, 1f);
 
         private readonly ComputerFileSystemStore _fileSystem;
+        private readonly CraftDatabase _craftDatabase;
+        private readonly CraftService _craftService;
+        private readonly DesktopThemeConfig _theme;
+        private readonly IAudioService _audio;
+        private readonly DesktopMediaCatalog _mediaCatalog;
         private readonly List<RaycastResult> _raycastBuffer = new();
         private readonly List<GameObject> _menuButtons = new();
 
         private Canvas _rootCanvas;
         private RectTransform _overlayRoot;
+        private DesktopNotificationStack _notificationStack;
         private TMP_FontAsset _font;
         private Sprite _folderSprite;
         private Sprite _fileSprite;
         private Func<Vector2, (int col, int row, int maxCols, int maxRows)> _desktopGridMapper;
+        private Func<string, Sprite> _fallbackImageResolver;
+        private readonly List<Func<string, Sprite>> _extraImageResolvers = new();
+        private readonly Dictionary<string, Sprite> _runtimeSprites = new(StringComparer.OrdinalIgnoreCase);
+        private Action<string> _toastNotifier;
+        private Action<string> _openTextFileHandler;
+        private Action<string> _openImageFileHandler;
+        private Action<string> _openVideoFileHandler;
+        private Action<string> _openFolderHandler;
+        private Func<Vector2, bool> _petHitTester;
+        private Func<bool> _isPetSummonedProvider;
+        private Action<string> _onArchiveFedToPet;
+        private Action<string, DraggedItemKind> _onNonArchiveRejectedByPet;
 
         // Context menu
         private GameObject _contextBackdrop;
@@ -69,28 +89,63 @@ namespace DesktopGame
         private TMP_InputField _renameInput;
         private Action<string> _renameConfirmCallback;
 
+        // Reusable OS Folder Picker dialog (for Gallery, Video Player, Browser Downloads, etc.)
+        private GameObject _folderPickerBackdrop;
+        private TMP_Text _folderPickerTitle;
+        private TMP_Text _folderPickerPathText;
+        private RectTransform _folderPickerListContent;
+        private readonly List<GameObject> _folderPickerRows = new();
+        private readonly Dictionary<string, Image> _folderPickerRowBgs = new(StringComparer.Ordinal);
+        private string _folderPickerSelectedId;
+        private Action<string> _folderPickerConfirmCallback;
+
         // Drag ghost
         private GameObject _dragGhost;
         private RectTransform _dragGhostRect;
+        private Image _dragGhostBg;
         private Image _dragGhostIcon;
         private TMP_Text _dragGhostLabel;
+        private GameObject _dragGhostHintPill;
+        private Image _dragGhostHintBg;
+        private TMP_Text _dragGhostHintText;
         private string _draggingItemId;
         private DraggedItemKind _draggingKind;
+        private ComputerFileKind _draggingFileKind;
         private FolderDropTarget _hoveredDropTarget;
 
         public Sprite FolderSprite => _folderSprite;
         public Sprite FileSprite => _fileSprite;
         public TMP_FontAsset Font => _font;
+        public CraftDatabase CraftDatabase => _craftDatabase;
+        public CraftService CraftService => _craftService;
+        public DesktopThemeConfig Theme => _theme;
+        public IAudioService Audio => _audio;
+        public DesktopMediaCatalog MediaCatalog => _mediaCatalog;
+        public bool IsPetSummoned => _isPetSummonedProvider != null && _isPetSummonedProvider();
 
-        public DesktopOsOverlayHost(ComputerFileSystemStore fileSystem)
+        public DesktopOsOverlayHost(
+            ComputerFileSystemStore fileSystem,
+            CraftDatabase craftDatabase = null,
+            CraftService craftService = null,
+            DesktopThemeConfig theme = null,
+            IAudioService audio = null,
+            DesktopMediaCatalog mediaCatalog = null)
         {
             _fileSystem = fileSystem;
+            _craftDatabase = craftDatabase;
+            _craftService = craftService ?? (craftDatabase != null ? new CraftService(craftDatabase) : null);
+            _theme = theme;
+            _audio = audio;
+            _mediaCatalog = mediaCatalog;
         }
 
         public void SetVisualDefaults(TMP_FontAsset font, Sprite folderSprite, Transform canvasHint, Sprite fileSprite = null)
         {
             if (font != null)
+            {
                 _font = font;
+                _notificationStack?.SetFont(font);
+            }
             if (folderSprite != null)
                 _folderSprite = folderSprite;
             if (fileSprite != null)
@@ -104,6 +159,336 @@ namespace DesktopGame
             _desktopGridMapper = mapper;
         }
 
+        public void RegisterImageResolver(Func<string, Sprite> resolver)
+        {
+            if (resolver != null)
+                _fallbackImageResolver = resolver;
+        }
+
+        public void AddImageResolver(Func<string, Sprite> resolver)
+        {
+            if (resolver != null && !_extraImageResolvers.Contains(resolver))
+                _extraImageResolvers.Add(resolver);
+        }
+
+        public void RemoveImageResolver(Func<string, Sprite> resolver)
+        {
+            if (resolver != null)
+                _extraImageResolvers.Remove(resolver);
+        }
+
+        public void RegisterRuntimeSprite(string imageKey, Sprite sprite)
+        {
+            if (!string.IsNullOrWhiteSpace(imageKey) && sprite != null)
+                _runtimeSprites[imageKey] = sprite;
+        }
+
+        public void RegisterFolderOpener(Action<string> openFolder)
+        {
+            _openFolderHandler = openFolder;
+        }
+
+        public bool OpenFolder(string folderId)
+        {
+            if (_openFolderHandler == null)
+                return false;
+            HideContextMenu();
+            _openFolderHandler(string.IsNullOrEmpty(folderId) ? ComputerFileSystemStore.RootId : folderId);
+            return true;
+        }
+
+        public void RegisterToastNotifier(Action<string> toastNotifier)
+        {
+            _toastNotifier = toastNotifier;
+        }
+
+        public void RegisterFileWindowOpeners(Action<string> openTextFile, Action<string> openImageFile, Action<string> openVideoFile = null)
+        {
+            _openTextFileHandler = openTextFile;
+            _openImageFileHandler = openImageFile;
+            _openVideoFileHandler = openVideoFile;
+        }
+
+        public void RegisterPetFeedHandlers(
+            Func<bool> isPetSummonedProvider,
+            Func<Vector2, bool> petHitTester,
+            Action<string> onArchiveFedToPet,
+            Action<string, DraggedItemKind> onNonArchiveRejectedByPet)
+        {
+            _isPetSummonedProvider = isPetSummonedProvider;
+            _petHitTester = petHitTester;
+            _onArchiveFedToPet = onArchiveFedToPet;
+            _onNonArchiveRejectedByPet = onNonArchiveRejectedByPet;
+        }
+
+        public void NotifyToast(string message)
+        {
+            if (string.IsNullOrEmpty(message))
+                return;
+
+            Notify("桌面通知", message, DesktopNotificationKind.Info);
+        }
+
+        public void Notify(
+            string title,
+            string message,
+            DesktopNotificationKind kind = DesktopNotificationKind.Info,
+            Action onClicked = null,
+            string actionHint = null,
+            float duration = 3.2f,
+            bool playSound = true)
+        {
+            if (string.IsNullOrEmpty(message))
+                return;
+
+            if (EnsureOverlayBuilt() && _notificationStack != null)
+            {
+                _overlayRoot.SetAsLastSibling();
+                _notificationStack.Show(title, message, kind, onClicked, actionHint, duration, playSound);
+                return;
+            }
+
+            _toastNotifier?.Invoke(message);
+        }
+
+        public Sprite ResolveImageSprite(string imageKey)
+        {
+            if (string.IsNullOrEmpty(imageKey))
+                return null;
+            if (_runtimeSprites.TryGetValue(imageKey, out var cached) && cached != null)
+                return cached;
+            if (_mediaCatalog != null)
+            {
+                Sprite catSprite = _mediaCatalog.ResolveImage(imageKey);
+                if (catSprite != null)
+                    return catSprite;
+            }
+            Sprite s = DesktopCraftHelper.ResolveImageSprite(_craftDatabase, imageKey);
+            if (s != null)
+                return s;
+            for (int i = 0; i < _extraImageResolvers.Count; i++)
+            {
+                Sprite resolved = _extraImageResolvers[i]?.Invoke(imageKey);
+                if (resolved != null)
+                    return resolved;
+            }
+            return _fallbackImageResolver?.Invoke(imageKey);
+        }
+
+        public bool TryResolveVideo(string videoKey, out MediaVideoEntry entry)
+        {
+            if (_mediaCatalog != null && _mediaCatalog.TryGetVideo(videoKey, out entry))
+                return true;
+            entry = default;
+            return false;
+        }
+
+        public DesktopFileVisualStyle ResolveFileVisualStyle(ComputerFileEntry file)
+        {
+            return DesktopCraftHelper.ResolveVisualStyle(_craftDatabase, file);
+        }
+
+        /// <summary>
+        /// Saves text content and runs NormalizedExact (or configured) compilation against CraftDatabase materials.
+        /// Grants a stable MaterialId & glowing visual style on match, or reverts to plain .txt if broken.
+        /// </summary>
+        public async UniTask<bool> SaveAndCompileTextFileAsync(string fileId, string newText)
+        {
+            if (_fileSystem == null || string.IsNullOrEmpty(fileId))
+                return false;
+
+            bool hadFile = _fileSystem.TryGetFile(fileId, out var prevFile);
+            string prevRuleId = hadFile ? prevFile.CompiledRuleId : string.Empty;
+
+            if (_craftDatabase != null && hadFile && prevFile.Kind == ComputerFileKind.Text)
+            {
+                if (DesktopCraftHelper.TryCompileText(_craftDatabase, newText, out var matchedMat, out var matchedPayload))
+                {
+                    bool saved = await _fileSystem.UpdateFileTextAsync(
+                        fileId,
+                        newText,
+                        applyCompilationResult: true,
+                        compiledMaterialId: matchedMat.Id,
+                        compiledRuleId: matchedMat.Id);
+
+                    if (saved)
+                    {
+                        string display = string.IsNullOrWhiteSpace(matchedMat.DisplayName) ? matchedMat.Id : matchedMat.DisplayName;
+                        string toast = string.IsNullOrWhiteSpace(matchedPayload.CompileSuccessToast)
+                            ? $"✦ 代码校验通过！已转化为特殊脚本「{display}」"
+                            : matchedPayload.CompileSuccessToast.Replace("{name}", display);
+                        Notify("脚本校验通过", toast, DesktopNotificationKind.Success);
+                    }
+                    return saved;
+                }
+
+                bool reverted = await _fileSystem.UpdateFileTextAsync(
+                    fileId,
+                    newText,
+                    applyCompilationResult: true,
+                    compiledMaterialId: string.Empty,
+                    compiledRuleId: string.Empty);
+
+                if (reverted && !string.IsNullOrEmpty(prevRuleId))
+                    NotifyToast($"已保存「{prevFile.Name}」，代码已变更，恢复为普通 .txt");
+                return reverted;
+            }
+
+            return await _fileSystem.UpdateFileTextAsync(fileId, newText);
+        }
+
+        public bool TryOpenMinimalFile(ComputerFileEntry file)
+        {
+            if (file.Kind == ComputerFileKind.Text && _openTextFileHandler != null)
+            {
+                HideContextMenu();
+                _openTextFileHandler(file.Id);
+                return true;
+            }
+
+            if (file.Kind == ComputerFileKind.Image && _openImageFileHandler != null)
+            {
+                HideContextMenu();
+                _openImageFileHandler(file.Id);
+                return true;
+            }
+
+            if (file.Kind == ComputerFileKind.Video && _openVideoFileHandler != null)
+            {
+                HideContextMenu();
+                _openVideoFileHandler(file.Id);
+                return true;
+            }
+
+            if (file.Kind == ComputerFileKind.Archive)
+            {
+                HideContextMenu();
+                string detail = string.IsNullOrWhiteSpace(file.PackSummary) ? "已打包的压缩包" : file.PackSummary;
+                NotifyToast($"压缩包「{file.Name}」（{detail}）— 拖到桌宠薇薇安身上即可投喂");
+                return true;
+            }
+
+            if (file.Kind == ComputerFileKind.Model || file.Kind == ComputerFileKind.Action)
+            {
+                HideContextMenu();
+                string kindName = ComputerFileExtensions.GetKindDisplayName(file.Kind);
+                string matInfo = string.IsNullOrEmpty(file.MaterialId) ? string.Empty : $" [{file.MaterialId}]";
+                NotifyToast($"{kindName}「{file.Name}」{matInfo} — 可放入文件夹参与打包");
+                return true;
+            }
+
+            return false;
+        }
+
+        public void FeedArchiveById(string fileId)
+        {
+            if (string.IsNullOrEmpty(fileId))
+                return;
+            _onArchiveFedToPet?.Invoke(fileId);
+        }
+
+        public void PackFolder(ComputerFolderEntry folder, Vector2? desktopHintScreenPos = null)
+        {
+            PackFolderAsync(folder, desktopHintScreenPos).Forget();
+        }
+
+        private async UniTaskVoid PackFolderAsync(ComputerFolderEntry folder, Vector2? desktopHintScreenPos)
+        {
+            if (_fileSystem == null || string.IsNullOrEmpty(folder.Id))
+                return;
+
+            var childFiles = _fileSystem.GetChildFiles(folder.Id);
+            if (_craftService == null || _craftDatabase == null)
+            {
+                Notify("打包失败", $"无法打包「{folder.Name}」：未配置 WWCraft 合成库 (CraftDatabase)。", DesktopNotificationKind.Error);
+                return;
+            }
+
+            if (childFiles == null || childFiles.Count == 0)
+            {
+                Notify("打包失败", $"无法打包「{folder.Name}」：文件夹为空，请放入所需素材。", DesktopNotificationKind.Error);
+                return;
+            }
+
+            var entries = new List<CraftEntry>(childFiles.Count);
+            for (int i = 0; i < childFiles.Count; i++)
+                entries.Add(DesktopCraftHelper.BuildCraftEntry(_craftDatabase, childFiles[i]));
+
+            var exec = _craftService.TryCraftManual(entries);
+            if (!exec.Success || exec.Recipe == null)
+            {
+                Notify("打包失败", $"无法打包「{folder.Name}」：{exec.FailureReason}", DesktopNotificationKind.Error);
+                return;
+            }
+
+            var payload = exec.Recipe.GetPayload<DesktopPackRecipePayload>();
+            string targetParentId = string.IsNullOrEmpty(folder.ParentId) || folder.Id == ComputerFileSystemStore.DesktopId
+                ? ComputerFileSystemStore.DesktopId
+                : folder.ParentId;
+
+            string desiredBaseName = payload != null && !string.IsNullOrWhiteSpace(payload.OutputBaseName)
+                ? payload.OutputBaseName.Trim()
+                : folder.Name;
+
+            string recipeId = exec.Recipe.Id ?? string.Empty;
+            string recipeLabel = !string.IsNullOrWhiteSpace(exec.Recipe.DisplayName)
+                ? exec.Recipe.DisplayName
+                : "打包压缩包";
+
+            var matchedNames = new List<string>();
+            if (exec.Match?.MatchedSlices != null)
+            {
+                for (int i = 0; i < exec.Match.MatchedSlices.Count; i++)
+                {
+                    if (exec.Match.MatchedSlices[i].EntryPayload is ComputerFileEntry f)
+                        matchedNames.Add(f.Name);
+                    else
+                        matchedNames.Add(exec.Match.MatchedSlices[i].EntryId);
+                }
+            }
+            string summary = matchedNames.Count > 0
+                ? "包含：" + string.Join(" + ", matchedNames)
+                : recipeLabel;
+
+            int desiredCol = folder.DesktopColumn >= 0 ? folder.DesktopColumn + 1 : 1;
+            int desiredRow = folder.DesktopRow >= 0 ? folder.DesktopRow : 0;
+            int maxCols = 12;
+            int maxRows = 7;
+            if (targetParentId == ComputerFileSystemStore.DesktopId && desktopHintScreenPos.HasValue && _desktopGridMapper != null)
+            {
+                (desiredCol, desiredRow, maxCols, maxRows) = _desktopGridMapper(desktopHintScreenPos.Value);
+            }
+
+            string consumeFolderId = payload != null && payload.ConsumeSourceFolder && !folder.IsBuiltIn
+                ? folder.Id
+                : null;
+
+            var created = await _fileSystem.CreateArchiveAsync(
+                targetParentId,
+                desiredBaseName,
+                recipeId,
+                summary,
+                recipeLabel,
+                desiredCol,
+                desiredRow,
+                maxCols,
+                maxRows,
+                consumeFolderId);
+
+            if (created != null && string.IsNullOrEmpty(consumeFolderId) && exec.Match?.MatchedSlices != null)
+            {
+                for (int i = 0; i < exec.Match.MatchedSlices.Count; i++)
+                {
+                    var slice = exec.Match.MatchedSlices[i];
+                    if (slice.Consume && !string.IsNullOrEmpty(slice.InstanceKey))
+                        await _fileSystem.DeleteFileAsync(slice.InstanceKey);
+                }
+            }
+
+            if (created != null)
+                Notify("打包完成", $"已打包为「{created.FullName}」，可拖给桌宠薇薇安！", DesktopNotificationKind.Success);
+        }
+
         public void Dispose()
         {
             ClearHoveredTarget();
@@ -113,6 +498,13 @@ namespace DesktopGame
             _overlayRoot = null;
             _rootCanvas = null;
             _desktopGridMapper = null;
+            _petHitTester = null;
+            _isPetSummonedProvider = null;
+            _onArchiveFedToPet = null;
+            _onNonArchiveRejectedByPet = null;
+            _openTextFileHandler = null;
+            _openImageFileHandler = null;
+            _toastNotifier = null;
         }
 
         public void ShowContextMenu(Vector2 screenPosition, params OsContextMenuOption[] options)
@@ -126,32 +518,55 @@ namespace DesktopGame
             HideRenameDialog();
             ClearMenuButtons();
 
+            const float itemHeight = 36f;
+            const float itemSpacing = 2f;
+            const float vlgPad = 5f;
+            const float borderSize = 1.5f;
+            const float labelPadX = 14f;
+            const float minPanelW = 188f;
+            const float maxPanelW = 320f;
+
+            float maxLabelWidth = 0f;
             for (int i = 0; i < options.Length; i++)
             {
                 var opt = options[i];
-                var btn = CreateMenuButton(opt.Label, opt.IsDanger);
+                var btn = CreateMenuButton(opt.Label, opt.IsDanger, itemHeight, labelPadX, out var labelTmp);
+                if (labelTmp != null)
+                {
+                    Vector2 pref = labelTmp.GetPreferredValues(opt.Label ?? string.Empty);
+                    if (pref.x > maxLabelWidth)
+                        maxLabelWidth = pref.x;
+                }
+
                 var captured = opt.Callback;
                 btn.onClick.AddListener(() =>
                 {
+                    _audio?.Play(DesktopAudioKeys.UiClick);
                     HideContextMenu();
                     captured?.Invoke();
                 });
                 _menuButtons.Add(btn.gameObject);
             }
 
+            _audio?.Play(DesktopAudioKeys.UiMouseClick);
+
+            float extraHorizontal = (borderSize + vlgPad + labelPadX) * 2f + 12f;
+            float panelW = Mathf.Clamp(Mathf.Ceil(maxLabelWidth + extraHorizontal), minPanelW, maxPanelW);
+            float panelH = borderSize * 2f + vlgPad * 2f + options.Length * itemHeight + Mathf.Max(0, options.Length - 1) * itemSpacing;
+
             _overlayRoot.SetAsLastSibling();
             _contextBackdrop.SetActive(true);
             _contextPanel.gameObject.SetActive(true);
+            _contextPanel.sizeDelta = new Vector2(panelW, panelH);
 
             LayoutRebuilder.ForceRebuildLayoutImmediate(_contextContent);
-            float panelW = 196f;
-            float panelH = options.Length * 38f + 12f;
-            _contextPanel.sizeDelta = new Vector2(panelW, panelH);
 
             var localPos = ScreenToOverlayLocal(screenPosition);
             Rect bounds = _overlayRoot.rect;
-            float clampedX = Mathf.Clamp(localPos.x, bounds.xMin + 8f, bounds.xMax - panelW - 8f);
-            float clampedY = Mathf.Clamp(localPos.y, bounds.yMin + panelH + 8f, bounds.yMax - 8f);
+            float targetX = localPos.x + panelW > bounds.xMax - 8f ? localPos.x - panelW : localPos.x;
+            float targetY = localPos.y - panelH < bounds.yMin + 8f ? localPos.y + panelH : localPos.y;
+            float clampedX = Mathf.Clamp(targetX, bounds.xMin + 8f, bounds.xMax - panelW - 8f);
+            float clampedY = Mathf.Clamp(targetY, bounds.yMin + panelH + 8f, bounds.yMax - 8f);
             _contextPanel.anchoredPosition = new Vector2(clampedX, clampedY);
         }
 
@@ -224,19 +639,66 @@ namespace DesktopGame
                 _renameBackdrop.SetActive(false);
         }
 
+        /// <summary>
+        /// Opens a reusable OS-style local folder picker modal listing all folders in ComputerFileSystemStore.
+        /// Shared by Photo Gallery, Video Player, Browser Downloads, and any future desktop app.
+        /// </summary>
+        public void ShowFolderPicker(
+            string title,
+            string initialFolderId,
+            Action<string> onFolderSelected,
+            string confirmButtonLabel = "选择此文件夹")
+        {
+            if (_fileSystem == null || !EnsureOverlayBuilt())
+                return;
+
+            HideContextMenu();
+            HideRenameDialog();
+
+            _folderPickerConfirmCallback = onFolderSelected;
+            if (_folderPickerTitle != null)
+                _folderPickerTitle.text = string.IsNullOrWhiteSpace(title) ? "选择文件夹" : title;
+
+            var confirmLabel = _folderPickerBackdrop != null
+                ? _folderPickerBackdrop.transform.Find("FolderPickerBorder/FolderPickerCard/ConfirmBtn/Label")?.GetComponent<TMP_Text>()
+                : null;
+            if (confirmLabel != null)
+                confirmLabel.text = string.IsNullOrWhiteSpace(confirmButtonLabel) ? "选择此文件夹" : confirmButtonLabel;
+
+            _folderPickerSelectedId = !string.IsNullOrEmpty(initialFolderId) && _fileSystem.FolderExists(initialFolderId)
+                ? initialFolderId
+                : ComputerFileSystemStore.DownloadsId;
+
+            PopulateFolderPickerRows();
+            SelectFolderPickerItem(_folderPickerSelectedId);
+
+            _audio?.Play(DesktopAudioKeys.UiClick);
+            _overlayRoot.SetAsLastSibling();
+            _folderPickerBackdrop.SetActive(true);
+        }
+
+        public void HideFolderPicker()
+        {
+            _folderPickerConfirmCallback = null;
+            ClearFolderPickerRows();
+            if (_folderPickerBackdrop != null)
+                _folderPickerBackdrop.SetActive(false);
+        }
+
         public void BeginFolderDrag(string folderId, string displayName, Sprite iconSprite, PointerEventData eventData)
-            => BeginItemDrag(DraggedItemKind.Folder, folderId, displayName, iconSprite, eventData);
+            => BeginItemDrag(DraggedItemKind.Folder, ComputerFileKind.Text, folderId, displayName, iconSprite, eventData);
 
-        public void BeginFileDrag(string fileId, string displayName, Sprite iconSprite, PointerEventData eventData)
-            => BeginItemDrag(DraggedItemKind.File, fileId, displayName, iconSprite, eventData);
+        public void BeginFileDrag(string fileId, string displayName, Sprite iconSprite, PointerEventData eventData, ComputerFileKind fileKind = ComputerFileKind.Text)
+            => BeginItemDrag(DraggedItemKind.File, fileKind, fileId, displayName, iconSprite, eventData);
 
-        private void BeginItemDrag(DraggedItemKind kind, string itemId, string displayName, Sprite iconSprite, PointerEventData eventData)
+        private void BeginItemDrag(DraggedItemKind kind, ComputerFileKind fileKind, string itemId, string displayName, Sprite iconSprite, PointerEventData eventData)
         {
             if (string.IsNullOrEmpty(itemId) || !EnsureOverlayBuilt())
                 return;
 
             HideContextMenu();
             _draggingKind = kind;
+            _draggingFileKind = fileKind;
             _draggingItemId = itemId;
 
             if (_dragGhostIcon != null)
@@ -245,10 +707,16 @@ namespace DesktopGame
                     ? iconSprite
                     : (kind == DraggedItemKind.Folder ? _folderSprite : _fileSprite);
                 _dragGhostIcon.sprite = resolved;
-                _dragGhostIcon.color = resolved != null ? new Color(1f, 1f, 1f, 0.88f) : new Color(0.65f, 0.82f, 0.95f, 0.88f);
+                Color tint = resolved != null
+                    ? (kind == DraggedItemKind.File && fileKind == ComputerFileKind.Archive
+                        ? new Color(1.0f, 0.92f, 0.70f, 0.92f)
+                        : new Color(1f, 1f, 1f, 0.88f))
+                    : new Color(0.65f, 0.82f, 0.95f, 0.88f);
+                _dragGhostIcon.color = tint;
             }
             if (_dragGhostLabel != null)
                 _dragGhostLabel.text = displayName ?? string.Empty;
+            SetDragGhostPetHover(overPet: false);
 
             _overlayRoot.SetAsLastSibling();
             _dragGhost.SetActive(true);
@@ -261,15 +729,22 @@ namespace DesktopGame
                 return;
 
             _dragGhostRect.anchoredPosition = ScreenToOverlayLocal(eventData.position);
-            UpdateHoveredDropTarget(eventData);
+            bool overPet = IsPointerOverDesktopPet(eventData);
+            SetDragGhostPetHover(overPet);
+            if (overPet)
+                ClearHoveredTarget();
+            else
+                UpdateHoveredDropTarget(eventData);
         }
 
         public void EndFolderDrag(PointerEventData eventData)
         {
             string itemId = _draggingItemId;
             DraggedItemKind kind = _draggingKind;
+            ComputerFileKind fileKind = _draggingFileKind;
             _draggingItemId = null;
 
+            SetDragGhostPetHover(overPet: false);
             if (_dragGhost != null)
                 _dragGhost.SetActive(false);
 
@@ -278,7 +753,77 @@ namespace DesktopGame
             if (string.IsNullOrEmpty(itemId) || eventData == null || _fileSystem == null)
                 return;
 
+            if (IsPointerOverDesktopPet(eventData))
+            {
+                if (kind == DraggedItemKind.File && fileKind == ComputerFileKind.Archive)
+                    _onArchiveFedToPet?.Invoke(itemId);
+                else
+                    _onNonArchiveRejectedByPet?.Invoke(itemId, kind);
+                return;
+            }
+
             ResolveDropAndMove(kind, itemId, eventData);
+        }
+
+        private bool IsPointerOverDesktopPet(PointerEventData eventData)
+        {
+            if (eventData == null || !IsPetSummoned || _petHitTester == null)
+                return false;
+
+            if (!_petHitTester(eventData.position))
+                return false;
+
+            if (EventSystem.current != null)
+            {
+                _raycastBuffer.Clear();
+                EventSystem.current.RaycastAll(eventData, _raycastBuffer);
+                for (int i = 0; i < _raycastBuffer.Count; i++)
+                {
+                    var go = _raycastBuffer[i].gameObject;
+                    if (go == null) continue;
+                    if (go.GetComponent<PetRaycastImage>() != null)
+                        return true;
+                    var drop = go.GetComponentInParent<FolderDropTarget>();
+                    if (drop != null && drop.Kind == FolderDropKind.WindowBackground)
+                        return false;
+                }
+            }
+
+            return true;
+        }
+
+        private void SetDragGhostPetHover(bool overPet)
+        {
+            if (_dragGhostBg != null)
+            {
+                if (!overPet)
+                    _dragGhostBg.color = new Color(0.88f, 0.94f, 0.99f, 0.72f);
+                else if (_draggingKind == DraggedItemKind.File && _draggingFileKind == ComputerFileKind.Archive)
+                    _dragGhostBg.color = new Color(0.98f, 0.92f, 0.72f, 0.88f);
+                else
+                    _dragGhostBg.color = new Color(0.98f, 0.84f, 0.84f, 0.84f);
+            }
+
+            if (_dragGhostHintPill != null)
+                _dragGhostHintPill.SetActive(overPet);
+
+            if (overPet && _dragGhostHintBg != null && _dragGhostHintText != null)
+            {
+                bool isArchive = _draggingKind == DraggedItemKind.File && _draggingFileKind == ComputerFileKind.Archive;
+                _dragGhostHintBg.color = isArchive
+                    ? new Color(0.14f, 0.56f, 0.34f, 0.95f)
+                    : new Color(0.75f, 0.22f, 0.22f, 0.95f);
+                _dragGhostHintText.text = isArchive ? "松手喂给薇薇安" : "仅支持压缩包 (.zip)";
+
+                if (isArchive)
+                    DesktopCursorService.Current?.SetCursor(this, DesktopCursorKind.PetFeed, DesktopCursorService.PriorityActiveDrag + 10);
+                else
+                    DesktopCursorService.Current?.ClearCursor(this);
+            }
+            else
+            {
+                DesktopCursorService.Current?.ClearCursor(this);
+            }
         }
 
         private void UpdateHoveredDropTarget(PointerEventData eventData)
@@ -434,12 +979,23 @@ namespace DesktopGame
             {
                 HideContextMenu();
                 HideRenameDialog();
+                HideFolderPicker();
             };
 
             BuildContextMenuUi();
             BuildRenameDialogUi();
+            BuildFolderPickerUi();
             BuildDragGhostUi();
+            BuildNotificationStackUi();
             return true;
+        }
+
+        private void BuildNotificationStackUi()
+        {
+            var stackGo = new GameObject("OsNotificationStack", typeof(RectTransform), typeof(DesktopNotificationStack));
+            stackGo.transform.SetParent(_overlayRoot, false);
+            _notificationStack = stackGo.GetComponent<DesktopNotificationStack>();
+            _notificationStack.Initialize(_theme, _audio, _font);
         }
 
         private void BuildContextMenuUi()
@@ -466,7 +1022,36 @@ namespace DesktopGame
             _contextPanel.anchorMin = new Vector2(0.5f, 0.5f);
             _contextPanel.anchorMax = new Vector2(0.5f, 0.5f);
             _contextPanel.pivot = new Vector2(0f, 1f);
-            panelGo.GetComponent<Image>().color = BorderColor;
+
+            var panelImg = panelGo.GetComponent<Image>();
+            Color borderCol = _theme != null ? _theme.BorderColor : BorderColor;
+            Color panelBg = _theme != null ? _theme.SurfacePanel : Color.white;
+            if (_theme != null)
+            {
+                _theme.ApplyRoundedFill(panelImg, panelBg, _theme.PanelCornerMultiplier);
+                _theme.AttachSoftShadow(panelGo.transform, spread: 14f, offset: new Vector2(0f, -3f), rounded: true, alphaScale: 0.9f);
+            }
+            else
+            {
+                panelImg.color = borderCol;
+                var shadow = panelGo.AddComponent<Shadow>();
+                shadow.effectColor = new Color(0.05f, 0.11f, 0.18f, 0.22f);
+                shadow.effectDistance = new Vector2(3f, -4f);
+            }
+
+            if (_theme != null)
+            {
+                var outlineGo = new GameObject("Outline", typeof(RectTransform), typeof(Image));
+                outlineGo.transform.SetParent(panelGo.transform, false);
+                var oRect = outlineGo.GetComponent<RectTransform>();
+                oRect.anchorMin = Vector2.zero;
+                oRect.anchorMax = Vector2.one;
+                oRect.offsetMin = Vector2.zero;
+                oRect.offsetMax = Vector2.zero;
+                var oImg = outlineGo.GetComponent<Image>();
+                oImg.raycastTarget = false;
+                _theme.ApplyRoundedOutline(oImg, borderCol, _theme.PanelCornerMultiplier);
+            }
 
             var innerGo = new GameObject("Inner", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup));
             innerGo.transform.SetParent(panelGo.transform, false);
@@ -475,13 +1060,16 @@ namespace DesktopGame
             _contextContent.anchorMax = Vector2.one;
             _contextContent.offsetMin = new Vector2(1.5f, 1.5f);
             _contextContent.offsetMax = new Vector2(-1.5f, -1.5f);
-            innerGo.GetComponent<Image>().color = Color.white;
+            var innerImg = innerGo.GetComponent<Image>();
+            innerImg.color = _theme != null ? new Color(1f, 1f, 1f, 0f) : Color.white;
+            innerImg.raycastTarget = false;
 
             var vlg = innerGo.GetComponent<VerticalLayoutGroup>();
-            vlg.padding = new RectOffset(4, 4, 4, 4);
+            vlg.padding = new RectOffset(5, 5, 5, 5);
             vlg.spacing = 2f;
+            vlg.childAlignment = TextAnchor.UpperLeft;
             vlg.childControlWidth = true;
-            vlg.childControlHeight = false;
+            vlg.childControlHeight = true;
             vlg.childForceExpandWidth = true;
             vlg.childForceExpandHeight = false;
 
@@ -489,26 +1077,40 @@ namespace DesktopGame
             panelGo.SetActive(false);
         }
 
-        private Button CreateMenuButton(string label, bool isDanger)
+        private Button CreateMenuButton(string label, bool isDanger, float itemHeight, float labelPadX, out TextMeshProUGUI labelTmp)
         {
             var go = new GameObject("MenuItem_" + label, typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
             go.transform.SetParent(_contextContent, false);
 
+            var rect = go.GetComponent<RectTransform>();
+            rect.sizeDelta = new Vector2(0f, itemHeight);
+
             var le = go.GetComponent<LayoutElement>();
-            le.minHeight = 36f;
-            le.preferredHeight = 36f;
+            le.minHeight = itemHeight;
+            le.preferredHeight = itemHeight;
+            le.flexibleHeight = 0f;
 
             var img = go.GetComponent<Image>();
-            img.color = Color.white;
+            if (_theme != null)
+                _theme.ApplyRoundedFill(img, Color.white, _theme.ButtonCornerMultiplier);
+            else
+                img.color = Color.white;
+
+            Color hoverCol = isDanger
+                ? (_theme != null ? _theme.DangerHover : DangerHover)
+                : (_theme != null ? _theme.SurfaceHover : MenuHover);
+            Color pressedCol = isDanger
+                ? (_theme != null ? _theme.DangerHover : DangerHover)
+                : (_theme != null ? _theme.SurfacePressed : MenuPressed);
 
             var btn = go.GetComponent<Button>();
             btn.targetGraphic = img;
             btn.colors = new ColorBlock
             {
-                normalColor = Color.white,
-                highlightedColor = isDanger ? DangerHover : MenuHover,
-                pressedColor = isDanger ? DangerHover : MenuPressed,
-                selectedColor = isDanger ? DangerHover : MenuHover,
+                normalColor = new Color(1f, 1f, 1f, 0f),
+                highlightedColor = hoverCol,
+                pressedColor = pressedCol,
+                selectedColor = hoverCol,
                 disabledColor = new Color(0.92f, 0.94f, 0.96f, 0.8f),
                 colorMultiplier = 1f,
                 fadeDuration = 0.06f
@@ -519,13 +1121,14 @@ namespace DesktopGame
             var txtRect = txtGo.GetComponent<RectTransform>();
             txtRect.anchorMin = Vector2.zero;
             txtRect.anchorMax = Vector2.one;
-            txtRect.offsetMin = new Vector2(14f, 0f);
-            txtRect.offsetMax = new Vector2(-14f, 0f);
+            txtRect.offsetMin = new Vector2(labelPadX, 0f);
+            txtRect.offsetMax = new Vector2(-labelPadX, 0f);
 
-            var tmp = txtGo.GetComponent<TextMeshProUGUI>();
-            ApplyFont(tmp, 19f, isDanger ? DangerText : TextPrimary, TextAlignmentOptions.MidlineLeft);
-            tmp.text = label;
-            tmp.raycastTarget = false;
+            labelTmp = txtGo.GetComponent<TextMeshProUGUI>();
+            ApplyFont(labelTmp, 18f, isDanger ? DangerText : TextPrimary, TextAlignmentOptions.MidlineLeft);
+            labelTmp.overflowMode = TextOverflowModes.Ellipsis;
+            labelTmp.text = label;
+            labelTmp.raycastTarget = false;
 
             return btn;
         }
@@ -563,7 +1166,16 @@ namespace DesktopGame
             _renameCardBorder.pivot = new Vector2(0.5f, 0.5f);
             _renameCardBorder.anchoredPosition = Vector2.zero;
             _renameCardBorder.sizeDelta = new Vector2(468f, 190f);
-            cardBorder.GetComponent<Image>().color = BorderColor;
+            var cbImg = cardBorder.GetComponent<Image>();
+            if (_theme != null)
+            {
+                _theme.ApplyRoundedFill(cbImg, _theme.BorderColor, _theme.PanelCornerMultiplier);
+                _theme.AttachSoftShadow(cardBorder.transform, spread: 18f, offset: new Vector2(0f, -5f), rounded: true, alphaScale: 1f);
+            }
+            else
+            {
+                cbImg.color = BorderColor;
+            }
 
             var card = new GameObject("RenameDialog", typeof(RectTransform), typeof(Image));
             card.transform.SetParent(cardBorder.transform, false);
@@ -572,7 +1184,11 @@ namespace DesktopGame
             cardRect.anchorMax = Vector2.one;
             cardRect.offsetMin = new Vector2(1.5f, 1.5f);
             cardRect.offsetMax = new Vector2(-1.5f, -1.5f);
-            card.GetComponent<Image>().color = Color.white;
+            var cardImg = card.GetComponent<Image>();
+            if (_theme != null)
+                _theme.ApplyRoundedFill(cardImg, _theme.SurfacePanel, _theme.PanelCornerMultiplier);
+            else
+                cardImg.color = Color.white;
 
             var header = new GameObject("Header", typeof(RectTransform), typeof(Image));
             header.transform.SetParent(card.transform, false);
@@ -697,7 +1313,10 @@ namespace DesktopGame
             var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
             go.transform.SetParent(parent, false);
             var img = go.GetComponent<Image>();
-            img.color = Color.white;
+            if (_theme != null)
+                _theme.ApplyRoundedFill(img, Color.white, _theme.ButtonCornerMultiplier);
+            else
+                img.color = Color.white;
             var btn = go.GetComponent<Button>();
             btn.targetGraphic = img;
             btn.colors = new ColorBlock
@@ -727,10 +1346,302 @@ namespace DesktopGame
 
         private void SubmitRename()
         {
+            _audio?.Play(DesktopAudioKeys.UiClick);
             var cb = _renameConfirmCallback;
             string value = _renameInput != null ? _renameInput.text : string.Empty;
             HideRenameDialog();
             cb?.Invoke(value);
+        }
+
+        private void BuildFolderPickerUi()
+        {
+            _folderPickerBackdrop = new GameObject("FolderPickerBackdrop", typeof(RectTransform), typeof(Image), typeof(Button));
+            _folderPickerBackdrop.transform.SetParent(_overlayRoot, false);
+            var bdRect = _folderPickerBackdrop.GetComponent<RectTransform>();
+            bdRect.anchorMin = Vector2.zero;
+            bdRect.anchorMax = Vector2.one;
+            bdRect.offsetMin = Vector2.zero;
+            bdRect.offsetMax = Vector2.zero;
+            _folderPickerBackdrop.GetComponent<Image>().color = new Color(0.04f, 0.08f, 0.14f, 0.48f);
+
+            var bdBtn = _folderPickerBackdrop.GetComponent<Button>();
+            bdBtn.transition = Selectable.Transition.None;
+            bdBtn.onClick.AddListener(HideFolderPicker);
+
+            var borderGo = new GameObject("FolderPickerBorder", typeof(RectTransform), typeof(Image));
+            borderGo.transform.SetParent(_folderPickerBackdrop.transform, false);
+            var borderRect = borderGo.GetComponent<RectTransform>();
+            borderRect.anchorMin = new Vector2(0.5f, 0.5f);
+            borderRect.anchorMax = new Vector2(0.5f, 0.5f);
+            borderRect.pivot = new Vector2(0.5f, 0.5f);
+            borderRect.sizeDelta = new Vector2(460f, 420f);
+            var borderImg = borderGo.GetComponent<Image>();
+            if (_theme != null)
+            {
+                _theme.ApplyRoundedFill(borderImg, new Color(0.24f, 0.30f, 0.40f, 0.95f), _theme.PanelCornerMultiplier);
+                _theme.AttachSoftShadow(borderGo.transform, spread: 20f, offset: new Vector2(0f, -6f), rounded: true, alphaScale: 1f);
+            }
+            else
+            {
+                borderImg.color = new Color(0.24f, 0.30f, 0.40f, 0.95f);
+            }
+
+            var cardGo = new GameObject("FolderPickerCard", typeof(RectTransform), typeof(Image));
+            cardGo.transform.SetParent(borderGo.transform, false);
+            var cardRect = cardGo.GetComponent<RectTransform>();
+            cardRect.anchorMin = Vector2.zero;
+            cardRect.anchorMax = Vector2.one;
+            cardRect.offsetMin = new Vector2(1.5f, 1.5f);
+            cardRect.offsetMax = new Vector2(-1.5f, -1.5f);
+            var cardImg = cardGo.GetComponent<Image>();
+            Color darkSurface = new(0.098f, 0.122f, 0.165f, 0.99f);
+            if (_theme != null)
+                _theme.ApplyRoundedFill(cardImg, darkSurface, _theme.PanelCornerMultiplier);
+            else
+                cardImg.color = darkSurface;
+
+            // Header
+            var headerGo = new GameObject("Header", typeof(RectTransform), typeof(Image));
+            headerGo.transform.SetParent(cardGo.transform, false);
+            var hRect = headerGo.GetComponent<RectTransform>();
+            hRect.anchorMin = new Vector2(0f, 1f);
+            hRect.anchorMax = new Vector2(1f, 1f);
+            hRect.pivot = new Vector2(0.5f, 1f);
+            hRect.sizeDelta = new Vector2(0f, 48f);
+            headerGo.GetComponent<Image>().color = new Color(0.125f, 0.155f, 0.210f, 1f);
+
+            var titleGo = new GameObject("Title", typeof(RectTransform), typeof(TextMeshProUGUI));
+            titleGo.transform.SetParent(headerGo.transform, false);
+            var tRect = titleGo.GetComponent<RectTransform>();
+            tRect.anchorMin = Vector2.zero;
+            tRect.anchorMax = Vector2.one;
+            tRect.offsetMin = new Vector2(18f, 0f);
+            tRect.offsetMax = new Vector2(-18f, 0f);
+            _folderPickerTitle = titleGo.GetComponent<TextMeshProUGUI>();
+            ApplyFont(_folderPickerTitle, 18f, new Color(0.94f, 0.96f, 0.99f, 1f), TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
+            _folderPickerTitle.overflowMode = TextOverflowModes.Truncate;
+            _folderPickerTitle.text = "选择文件夹";
+
+            // Current Path readout bar
+            var pathBar = new GameObject("PathBar", typeof(RectTransform), typeof(Image));
+            pathBar.transform.SetParent(cardGo.transform, false);
+            var pRect = pathBar.GetComponent<RectTransform>();
+            pRect.anchorMin = new Vector2(0f, 1f);
+            pRect.anchorMax = new Vector2(1f, 1f);
+            pRect.pivot = new Vector2(0.5f, 1f);
+            pRect.anchoredPosition = new Vector2(0f, -56f);
+            pRect.sizeDelta = new Vector2(-28f, 34f);
+            var pImg = pathBar.GetComponent<Image>();
+            if (_theme != null)
+                _theme.ApplyRoundedFill(pImg, new Color(0.068f, 0.088f, 0.122f, 1f), _theme.ButtonCornerMultiplier);
+            else
+                pImg.color = new Color(0.068f, 0.088f, 0.122f, 1f);
+
+            var pathTxtGo = new GameObject("PathText", typeof(RectTransform), typeof(TextMeshProUGUI));
+            pathTxtGo.transform.SetParent(pathBar.transform, false);
+            var ptRect = pathTxtGo.GetComponent<RectTransform>();
+            ptRect.anchorMin = Vector2.zero;
+            ptRect.anchorMax = Vector2.one;
+            ptRect.offsetMin = new Vector2(12f, 0f);
+            ptRect.offsetMax = new Vector2(-12f, 0f);
+            _folderPickerPathText = pathTxtGo.GetComponent<TextMeshProUGUI>();
+            ApplyFont(_folderPickerPathText, 14f, new Color(0.70f, 0.78f, 0.88f, 1f), TextAlignmentOptions.MidlineLeft);
+            _folderPickerPathText.overflowMode = TextOverflowModes.Truncate;
+            _folderPickerPathText.raycastTarget = false;
+
+            // Scrollable Folder Tree List
+            var scrollGo = new GameObject("FolderScroll", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect));
+            scrollGo.transform.SetParent(cardGo.transform, false);
+            var scRect = scrollGo.GetComponent<RectTransform>();
+            scRect.anchorMin = Vector2.zero;
+            scRect.anchorMax = Vector2.one;
+            scRect.offsetMin = new Vector2(14f, 64f);
+            scRect.offsetMax = new Vector2(-14f, -100f);
+            var scBg = scrollGo.GetComponent<Image>();
+            if (_theme != null)
+                _theme.ApplyRoundedFill(scBg, new Color(0.072f, 0.092f, 0.126f, 1f), _theme.ButtonCornerMultiplier);
+            else
+                scBg.color = new Color(0.072f, 0.092f, 0.126f, 1f);
+
+            var contentGo = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+            contentGo.transform.SetParent(scrollGo.transform, false);
+            _folderPickerListContent = contentGo.GetComponent<RectTransform>();
+            _folderPickerListContent.anchorMin = new Vector2(0f, 1f);
+            _folderPickerListContent.anchorMax = new Vector2(1f, 1f);
+            _folderPickerListContent.pivot = new Vector2(0.5f, 1f);
+            _folderPickerListContent.anchoredPosition = Vector2.zero;
+            _folderPickerListContent.sizeDelta = Vector2.zero;
+
+            var vlg = contentGo.GetComponent<VerticalLayoutGroup>();
+            vlg.padding = new RectOffset(8, 8, 8, 8);
+            vlg.spacing = 4f;
+            vlg.childAlignment = TextAnchor.UpperLeft;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+
+            var csf = contentGo.GetComponent<ContentSizeFitter>();
+            csf.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+            csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            var scroll = scrollGo.GetComponent<ScrollRect>();
+            scroll.content = _folderPickerListContent;
+            scroll.viewport = scRect;
+            scroll.horizontal = false;
+            scroll.vertical = true;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            scroll.scrollSensitivity = 32f;
+
+            // Footer buttons
+            var cancelBtn = CreateDialogButton(
+                cardGo.transform,
+                "CancelBtn",
+                "取消",
+                new Color(0.84f, 0.89f, 0.95f, 1f),
+                new Color(0.16f, 0.20f, 0.27f, 1f),
+                new Color(0.22f, 0.27f, 0.36f, 1f));
+            var cancelRect = cancelBtn.GetComponent<RectTransform>();
+            cancelRect.anchorMin = new Vector2(1f, 0f);
+            cancelRect.anchorMax = new Vector2(1f, 0f);
+            cancelRect.pivot = new Vector2(1f, 0f);
+            cancelRect.anchoredPosition = new Vector2(-156f, 14f);
+            cancelRect.sizeDelta = new Vector2(92f, 36f);
+            cancelBtn.onClick.AddListener(HideFolderPicker);
+
+            var confirmBtn = CreateDialogButton(
+                cardGo.transform,
+                "ConfirmBtn",
+                "选择此文件夹",
+                Color.white,
+                new Color(0.20f, 0.49f, 0.82f, 1f),
+                new Color(0.26f, 0.56f, 0.89f, 1f));
+            var confirmRect = confirmBtn.GetComponent<RectTransform>();
+            confirmRect.anchorMin = new Vector2(1f, 0f);
+            confirmRect.anchorMax = new Vector2(1f, 0f);
+            confirmRect.pivot = new Vector2(1f, 0f);
+            confirmRect.anchoredPosition = new Vector2(-16f, 14f);
+            confirmRect.sizeDelta = new Vector2(130f, 36f);
+            confirmBtn.onClick.AddListener(SubmitFolderPicker);
+
+            _folderPickerBackdrop.SetActive(false);
+        }
+
+        private void PopulateFolderPickerRows()
+        {
+            ClearFolderPickerRows();
+            if (_fileSystem == null || _folderPickerListContent == null)
+                return;
+
+            var folders = _fileSystem.GetAllFoldersHierarchical();
+            for (int i = 0; i < folders.Count; i++)
+            {
+                var (folder, depth) = folders[i];
+                var rowGo = new GameObject("FolderRow_" + folder.Id, typeof(RectTransform), typeof(Image), typeof(LayoutElement), typeof(FolderIconPointerHandler));
+                rowGo.transform.SetParent(_folderPickerListContent, false);
+
+                var le = rowGo.GetComponent<LayoutElement>();
+                le.minHeight = 36f;
+                le.preferredHeight = 36f;
+
+                var bg = rowGo.GetComponent<Image>();
+                if (_theme != null)
+                    _theme.ApplyRoundedFill(bg, new Color(1f, 1f, 1f, 0f), _theme.ButtonCornerMultiplier);
+                else
+                    bg.color = new Color(1f, 1f, 1f, 0f);
+
+                _folderPickerRowBgs[folder.Id] = bg;
+
+                float indent = 12f + depth * 22f;
+
+                if (_folderSprite != null)
+                {
+                    var iconGo = new GameObject("Icon", typeof(RectTransform), typeof(Image));
+                    iconGo.transform.SetParent(rowGo.transform, false);
+                    var iRect = iconGo.GetComponent<RectTransform>();
+                    iRect.anchorMin = new Vector2(0f, 0.5f);
+                    iRect.anchorMax = new Vector2(0f, 0.5f);
+                    iRect.pivot = new Vector2(0f, 0.5f);
+                    iRect.anchoredPosition = new Vector2(indent, 0f);
+                    iRect.sizeDelta = new Vector2(20f, 20f);
+                    var iImg = iconGo.GetComponent<Image>();
+                    iImg.sprite = _folderSprite;
+                    iImg.preserveAspect = true;
+                    iImg.raycastTarget = false;
+                }
+
+                var labelGo = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
+                labelGo.transform.SetParent(rowGo.transform, false);
+                var lRect = labelGo.GetComponent<RectTransform>();
+                lRect.anchorMin = Vector2.zero;
+                lRect.anchorMax = Vector2.one;
+                lRect.offsetMin = new Vector2(indent + 28f, 0f);
+                lRect.offsetMax = new Vector2(-12f, 0f);
+                var lTmp = labelGo.GetComponent<TextMeshProUGUI>();
+                ApplyFont(lTmp, 15.5f, new Color(0.92f, 0.95f, 0.99f, 1f), TextAlignmentOptions.MidlineLeft);
+                lTmp.overflowMode = TextOverflowModes.Truncate;
+                lTmp.text = folder.Name;
+                lTmp.raycastTarget = false;
+
+                var pointer = rowGo.GetComponent<FolderIconPointerHandler>();
+                pointer.CanDrag = false;
+                string capturedId = folder.Id;
+                pointer.LeftClicked += () =>
+                {
+                    _audio?.Play(DesktopAudioKeys.UiClick);
+                    SelectFolderPickerItem(capturedId);
+                };
+                pointer.DoubleClicked += () =>
+                {
+                    SelectFolderPickerItem(capturedId);
+                    SubmitFolderPicker();
+                };
+
+                _folderPickerRows.Add(rowGo);
+            }
+
+            LayoutRebuilder.ForceRebuildLayoutImmediate(_folderPickerListContent);
+        }
+
+        private void SelectFolderPickerItem(string folderId)
+        {
+            _folderPickerSelectedId = folderId;
+            Color normalCol = new(1f, 1f, 1f, 0f);
+            Color selectedCol = new(0.20f, 0.48f, 0.80f, 0.42f);
+
+            foreach (var kv in _folderPickerRowBgs)
+            {
+                if (kv.Value != null)
+                    kv.Value.color = string.Equals(kv.Key, folderId, StringComparison.Ordinal) ? selectedCol : normalCol;
+            }
+
+            if (_folderPickerPathText != null && _fileSystem != null)
+                _folderPickerPathText.text = "路径：" + _fileSystem.GetDisplayPath(folderId);
+        }
+
+        private void SubmitFolderPicker()
+        {
+            _audio?.Play(DesktopAudioKeys.UiClick);
+            var cb = _folderPickerConfirmCallback;
+            string selected = _folderPickerSelectedId;
+            HideFolderPicker();
+            if (!string.IsNullOrEmpty(selected))
+                cb?.Invoke(selected);
+        }
+
+        private void ClearFolderPickerRows()
+        {
+            _folderPickerRowBgs.Clear();
+            for (int i = 0; i < _folderPickerRows.Count; i++)
+            {
+                if (_folderPickerRows[i] != null)
+                {
+                    _folderPickerRows[i].SetActive(false);
+                    _folderPickerRows[i].transform.SetParent(null, false);
+                    UnityEngine.Object.Destroy(_folderPickerRows[i]);
+                }
+            }
+            _folderPickerRows.Clear();
         }
 
         private void BuildDragGhostUi()
@@ -744,12 +1655,21 @@ namespace DesktopGame
             _dragGhostRect.sizeDelta = new Vector2(118f, 102f);
 
             var cg = _dragGhost.GetComponent<CanvasGroup>();
-            cg.alpha = 0.85f;
+            cg.alpha = 0.90f;
             cg.blocksRaycasts = false;
             cg.interactable = false;
 
             var bg = _dragGhost.GetComponent<Image>();
-            bg.color = new Color(0.88f, 0.94f, 0.99f, 0.72f);
+            _dragGhostBg = bg;
+            if (_theme != null)
+            {
+                _theme.ApplyRoundedFill(bg, new Color(0.88f, 0.94f, 0.99f, 0.78f), _theme.ButtonCornerMultiplier);
+                _theme.AttachSoftShadow(_dragGhost.transform, spread: 12f, offset: new Vector2(0f, -3f), rounded: true, alphaScale: 0.7f);
+            }
+            else
+            {
+                bg.color = new Color(0.88f, 0.94f, 0.99f, 0.72f);
+            }
             bg.raycastTarget = false;
 
             var iconGo = new GameObject("Icon", typeof(RectTransform), typeof(Image));
@@ -776,6 +1696,33 @@ namespace DesktopGame
             ApplyFont(_dragGhostLabel, 19f, TextPrimary, TextAlignmentOptions.Center);
             _dragGhostLabel.overflowMode = TextOverflowModes.Ellipsis;
             _dragGhostLabel.raycastTarget = false;
+
+            _dragGhostHintPill = new GameObject("PetFeedHintPill", typeof(RectTransform), typeof(Image));
+            _dragGhostHintPill.transform.SetParent(_dragGhost.transform, false);
+            var pillRect = _dragGhostHintPill.GetComponent<RectTransform>();
+            pillRect.anchorMin = new Vector2(0.5f, 0f);
+            pillRect.anchorMax = new Vector2(0.5f, 0f);
+            pillRect.pivot = new Vector2(0.5f, 1f);
+            pillRect.anchoredPosition = new Vector2(0f, -6f);
+            pillRect.sizeDelta = new Vector2(158f, 28f);
+            _dragGhostHintBg = _dragGhostHintPill.GetComponent<Image>();
+            if (_theme != null)
+                _theme.ApplyRoundedFill(_dragGhostHintBg, new Color(0.14f, 0.56f, 0.34f, 0.95f), _theme.BadgeCornerMultiplier);
+            else
+                _dragGhostHintBg.color = new Color(0.14f, 0.56f, 0.34f, 0.95f);
+            _dragGhostHintBg.raycastTarget = false;
+
+            var pillTxtGo = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI));
+            pillTxtGo.transform.SetParent(_dragGhostHintPill.transform, false);
+            var ptRect = pillTxtGo.GetComponent<RectTransform>();
+            ptRect.anchorMin = Vector2.zero;
+            ptRect.anchorMax = Vector2.one;
+            ptRect.offsetMin = Vector2.zero;
+            ptRect.offsetMax = Vector2.zero;
+            _dragGhostHintText = pillTxtGo.GetComponent<TextMeshProUGUI>();
+            ApplyFont(_dragGhostHintText, 15f, Color.white, TextAlignmentOptions.Center, FontStyles.Bold);
+            _dragGhostHintText.raycastTarget = false;
+            _dragGhostHintPill.SetActive(false);
 
             _dragGhost.SetActive(false);
         }

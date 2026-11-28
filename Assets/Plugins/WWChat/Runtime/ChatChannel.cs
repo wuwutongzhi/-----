@@ -12,6 +12,8 @@ namespace WWChat
         [SerializeField] private ChatContact _primaryContact;
         [SerializeField] private List<ChatContact> _members = new List<ChatContact>();
         [SerializeField] private bool _allowFreeStamp = true;
+        [SerializeField, Tooltip("Uncheck to hide this friend/channel initially so the player can discover and add them via Search.")]
+        private bool _unlockedByDefault = true;
 
         public string Id => _id;
         public ChatChannelKind Kind => _kind;
@@ -19,6 +21,7 @@ namespace WWChat
         public ChatContact PrimaryContact => _primaryContact;
         public IReadOnlyList<ChatContact> Members => _members;
         public bool AllowFreeStamp => _allowFreeStamp;
+        public bool UnlockedByDefault => _unlockedByDefault;
 
         public string DisplayTitle
         {

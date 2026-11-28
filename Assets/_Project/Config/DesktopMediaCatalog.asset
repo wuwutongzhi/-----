@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 46e058e5dd6fcbe47921089cf5ba787f, type: 3}
+  m_Name: DesktopMediaCatalog
+  m_EditorClassIdentifier: Assembly-CSharp::DesktopGame.DesktopMediaCatalog
+  _images:
+  - Key: vivian_swimsuit
+    Sprite: {fileID: 21300000, guid: 1fc17f20241db88498590008beef9445, type: 3}
+    DefaultCaption: "\u8587\u8587\u5B89 \xB7 \u6D77\u5CB8\u8679\u5F71"
+  - Key: vivian_combat
+    Sprite: {fileID: 21300000, guid: f3d8e320a536c1941bc61dd56ac3ebc6, type: 3}
+    DefaultCaption: "\u8587\u8587\u5B89 \xB7 \u6218\u6597\u7EAA\u5FF5\u7167"
+  - Key: vivian_logo
+    Sprite: {fileID: 21300000, guid: 2e4a74ac8861909419ad999dab5a7b73, type: 3}
+    DefaultCaption: "\u8587\u8587\u5B89 \xB7 \u6807\u5FD7\u56FE"
+  - Key: gallery_evening
+    Sprite: {fileID: 21300000, guid: 81387d4d62a06da4ca4b28521b941386, type: 3}
+    DefaultCaption: "\u96E8\u540E\u9713\u8679\u8857\u9053\uFF0C\u90FD\u5E02\u591C\u8272\u5149\u5F71\u3002"
+  - Key: gallery_fuji
+    Sprite: {fileID: 21300000, guid: ca034cb4762a5314d81973f25e2bd513, type: 3}
+    DefaultCaption: "\u6E05\u6668\u8584\u96FE\u4E2D\u7684\u5BCC\u58EB\u5C71\u526A\u5F71\u3002"
+  _videos:
+  - Key: demo_clip
+    Clip: {fileID: 32900000, guid: 4f3c9f051cf13f041b4a9318435861d5, type: 3}
+    Url: 
+    CoverSprite: {fileID: 21300000, guid: 2e4a74ac8861909419ad999dab5a7b73, type: 3}
+    DefaultCaption: "\u684C\u9762\u5A92\u4F53\u5E93\u793A\u4F8B\u89C6\u9891\u7247\u6BB5"
+  - Key: demo_clip_night
+    Clip: {fileID: 32900000, guid: 454c50da596c6454db5183174389d34c, type: 3}
+    Url: 
+    CoverSprite: {fileID: 21300000, guid: 81387d4d62a06da4ca4b28521b941386, type: 3}
+    DefaultCaption: "\u96E8\u540E\u9713\u8679\u8857\u9053\u5EF6\u65F6\u5F55\u50CF"
+  - Key: demo_clip_fuji
+    Clip: {fileID: 32900000, guid: 4f3c9f051cf13f041b4a9318435861d5, type: 3}
+    Url: 
+    CoverSprite: {fileID: 21300000, guid: ca034cb4762a5314d81973f25e2bd513, type: 3}
+    DefaultCaption: "\u96EA\u5C71\u65E5\u51FA\u5EF6\u65F6\u6444\u5F71\u7D20\u6750"

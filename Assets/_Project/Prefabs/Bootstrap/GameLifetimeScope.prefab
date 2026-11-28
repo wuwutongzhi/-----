@@ -48,5 +48,7 @@ MonoBehaviour:
     TypeName: 
   autoRun: 1
   autoInjectGameObjects: []
-  _soundCatalog: {fileID: 11400000, guid: f83f4ee4e1cb2c34b82ba589a65789d0, type: 2}
+  _audioDatabase: {fileID: 11400000, guid: 994329f0c8c26ec4e89cb204a74479e0, type: 2}
+  _desktopTheme: {fileID: 11400000, guid: 5ca454be716ba7f4a87f55a07cf1a9a8, type: 2}
+  _mediaCatalog: {fileID: 11400000, guid: 194566930d199a44ea9d6be0f446fe90, type: 2}
   _transitionOverlayPrefab: {fileID: 4641143279243386422, guid: bcd1ece40b9c3774a9b8d9770866ddda, type: 3}

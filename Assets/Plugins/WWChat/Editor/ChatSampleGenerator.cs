@@ -68,25 +68,10 @@ namespace WWChat.Editor
 
             WriteMsg(tVivian, blkC, vivian, "好呀，那你先发一个贴纸给我看看！", 0.7f);
             SetEnding(tVivian, blkC, ChatBlockEndingKind.WaitForStamp);
-            ChatAssetActions.AddStampRoute(tVivian, blkC, "表白/夸夸", ChatStampMatchMode.CategoryTag, true);
-            ChatAssetActions.AddStampRoute(tVivian, blkC, "敷衍吐槽", ChatStampMatchMode.CategoryTag, true);
+            ChatAssetActions.AddStampRoute(tVivian, blkC, "永远爱你", ChatStampMatchMode.SpecificStamp, true, sLove);
+            ChatAssetActions.AddStampRoute(tVivian, blkC, "关我屁事", ChatStampMatchMode.SpecificStamp, true, sIgnore);
             ChatAssetActions.AddStampRoute(tVivian, blkC, "其他任意贴纸", ChatStampMatchMode.AnyFallback, true);
             var blockC = tVivian.FindBlock(blkC);
-            using (var tSo = new SerializedObject(tVivian))
-            {
-                var blocks = tSo.FindProperty("_blocks");
-                for (int i = 0; i < blocks.arraySize; i++)
-                {
-                    if (blocks.GetArrayElementAtIndex(i).FindPropertyRelative("_id").stringValue == blkC)
-                    {
-                        var routes = blocks.GetArrayElementAtIndex(i).FindPropertyRelative("_stampRoutes");
-                        routes.GetArrayElementAtIndex(0).FindPropertyRelative("_categoryTag").stringValue = "表白";
-                        routes.GetArrayElementAtIndex(1).FindPropertyRelative("_categoryTag").stringValue = "敷衍";
-                        break;
-                    }
-                }
-                tSo.ApplyModifiedPropertiesWithoutUndo();
-            }
             WriteMsg(tVivian, blockC.StampRoutes[0].TargetBlockId, vivian, "诶诶诶？！突然发这种贴纸犯规啦！", 0.6f);
             WriteMsg(tVivian, blockC.StampRoutes[1].TargetBlockId, vivian, "居然发「关我屁事」……记仇了哼！", 0.6f);
             WriteMsg(tVivian, blockC.StampRoutes[2].TargetBlockId, vivian, "哈哈，收到啦！", 0.6f);
@@ -108,17 +93,17 @@ namespace WWChat.Editor
             WriteMsg(tGroup, gRoot.Choices[2].TargetBlockId, friendA, "好残忍的提案……", 0.6f);
             WriteStampMsg(tGroup, gRoot.Choices[2].TargetBlockId, friendB, sCry, 0.5f);
 
-            // Free Stamp Reactions for Vivian (Minamisan-style)
-            var rLove = ChatAssetActions.CreateReaction(db, chVivian, "收到表白贴纸");
-            SetReactionMatch(rLove, ChatStampMatchMode.CategoryTag, "表白", null);
+            // Free Stamp Reactions for Vivian (direct specific stamp control + fallback)
+            var rLove = ChatAssetActions.CreateReaction(db, chVivian, "收到「永远爱你」", sLove);
+            SetReactionMatch(rLove, ChatStampMatchMode.SpecificStamp, "", sLove);
             WriteReactionReply(rLove, vivian, "突然这么直球……我会害羞的啦。", 0.7f);
             WriteReactionStamp(rLove, vivian, sLove, 0.5f);
 
-            var rDismiss = ChatAssetActions.CreateReaction(db, chVivian, "收到敷衍贴纸");
-            SetReactionMatch(rDismiss, ChatStampMatchMode.CategoryTag, "敷衍", null);
+            var rDismiss = ChatAssetActions.CreateReaction(db, chVivian, "收到「关我屁事」", sIgnore);
+            SetReactionMatch(rDismiss, ChatStampMatchMode.SpecificStamp, "", sIgnore);
             WriteReactionReply(rDismiss, vivian, "喂——敷衍太明显了吧！", 0.6f);
 
-            var rAny = ChatAssetActions.CreateReaction(db, chVivian, "通用贴纸回应");
+            var rAny = ChatAssetActions.CreateReaction(db, chVivian, "其他表情兜底");
             SetReactionMatch(rAny, ChatStampMatchMode.AnyFallback, "", null);
             WriteReactionReply(rAny, vivian, "嗯嗯，收到了哦！", 0.6f);
             WriteReactionStamp(rAny, vivian, sGreat, 0.5f);

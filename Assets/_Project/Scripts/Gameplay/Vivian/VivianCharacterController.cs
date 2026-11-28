@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Animancer;
 using UnityEngine;
 using WWShader.ZZZ;
@@ -50,7 +51,7 @@ namespace DesktopGame
         [SerializeField] private float _autoSpinSpeed = 38f;
 
         private Transform _head;
-        private GameObject _umbrellaObject;
+        private readonly List<GameObject> _umbrellaObjects = new();
         private WWZZZCharacterRig _zzzRig;
         private bool _initialized;
 
@@ -130,21 +131,27 @@ namespace DesktopGame
                     _activeFacialId = _library.DefaultFacialId;
             }
 
+            _umbrellaObjects.Clear();
             foreach (var t in GetComponentsInChildren<Transform>(true))
             {
                 if (t.name == "Bip001 Head")
                     _head = t;
-                else if (t.name.EndsWith("_Weapon_01", System.StringComparison.OrdinalIgnoreCase))
-                    _umbrellaObject = t.gameObject;
+                else if (t.name.EndsWith("_Weapon_01", System.StringComparison.OrdinalIgnoreCase) ||
+                         t.name.EndsWith("_Weapon_02", System.StringComparison.OrdinalIgnoreCase))
+                    _umbrellaObjects.Add(t.gameObject);
             }
 
-            // Ensure newly enabled sub-meshes (such as Vivian_Weapon_01 / Vivian_IrisoftheShore_Weapon_01 umbrella) share the root camera culling layer.
+            // Ensure newly enabled sub-meshes (umbrella canopy _Weapon_01 and ribs/shaft _Weapon_02) share the root camera culling layer.
             SetLayerRecursively(transform, gameObject.layer);
 
-            if (_umbrellaObject != null)
+            if (_umbrellaObjects.Count > 0)
             {
                 _umbrellaVisible = true;
-                _umbrellaObject.SetActive(true);
+                for (int i = 0; i < _umbrellaObjects.Count; i++)
+                {
+                    if (_umbrellaObjects[i] != null)
+                        _umbrellaObjects[i].SetActive(true);
+                }
             }
         }
 
@@ -183,8 +190,11 @@ namespace DesktopGame
         {
             if (!_initialized) InitializeRig();
             _umbrellaVisible = visible;
-            if (_umbrellaObject != null)
-                _umbrellaObject.SetActive(visible);
+            for (int i = 0; i < _umbrellaObjects.Count; i++)
+            {
+                if (_umbrellaObjects[i] != null)
+                    _umbrellaObjects[i].SetActive(visible);
+            }
         }
 
         public bool ToggleUmbrella()

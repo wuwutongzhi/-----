@@ -27,8 +27,21 @@ namespace WWFrame.Managers.UIManager
         {
             foreach (var graphic in GetComponentsInChildren<Graphic>(true))
             {
-                var relay = graphic.GetComponent<UIWindowFocusRelay>();
-                if (relay == null) relay = graphic.gameObject.AddComponent<UIWindowFocusRelay>();
+                if (!graphic.raycastTarget)
+                    continue;
+
+                // Never attach an IPointerDownHandler relay onto a TMP_SelectionCaret or onto
+                // a child Graphic inside a Selectable (such as TMP_InputField / Scrollbar / Button),
+                // otherwise ExecuteEvents.ExecuteHierarchy<IPointerDownHandler> stops at the child
+                // and swallows pointer-down / drag-selection before the parent Selectable receives it.
+                if (graphic.GetType().Name == "TMP_SelectionCaret")
+                    continue;
+
+                var parentSelectable = graphic.GetComponentInParent<Selectable>(true);
+                GameObject targetGo = parentSelectable != null ? parentSelectable.gameObject : graphic.gameObject;
+
+                var relay = targetGo.GetComponent<UIWindowFocusRelay>();
+                if (relay == null) relay = targetGo.AddComponent<UIWindowFocusRelay>();
                 relay.Initialize(window);
             }
         }

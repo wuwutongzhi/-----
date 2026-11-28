@@ -29,6 +29,31 @@ namespace WWDialogue
     }
 
     /// <summary>
+    /// Optional pluggable text localizer for WWDialogue. When omitted, authored text is returned directly.
+    /// </summary>
+    public interface IDialogueTextLocalizer
+    {
+        string Resolve(string key, string fallbackText);
+    }
+
+    /// <summary>
+    /// Deterministic localization key builder based on WWDialogue's stable GUIDs.
+    /// </summary>
+    public static class DialogueLocalizationKeys
+    {
+        public static string CharacterName(DialogueCharacter character) =>
+            character != null && !string.IsNullOrEmpty(character.Id) ? $"dlg.char.{character.Id}.name" : string.Empty;
+
+        public static string LineText(DialogueConversation conversation, DialogueLine line, int lineIndex)
+        {
+            if (conversation == null || line == null || string.IsNullOrEmpty(conversation.Id))
+                return string.Empty;
+            string lineKey = !string.IsNullOrEmpty(line.Id) ? line.Id : lineIndex.ToString();
+            return $"dlg.line.{conversation.Id}.{lineKey}";
+        }
+    }
+
+    /// <summary>
     /// Automatic scene-wide registry so dynamic, swapped, or cross-scene actors and world anchors never need manual array wiring.
     /// </summary>
     public static class DialogueActorRegistry

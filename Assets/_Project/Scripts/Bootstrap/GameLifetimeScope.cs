@@ -2,12 +2,14 @@ using DesktopGame;
 using UnityEngine;
 using VContainer;
 using VContainer.Unity;
+using WWAudio;
 using WWFrame.Services.ResourceService;
-using WWFrame.Services.SoundService;
 
 public sealed class GameLifetimeScope : LifetimeScope
 {
-    [SerializeField] private SoundCatalog _soundCatalog;
+    [SerializeField] private AudioDatabase _audioDatabase;
+    [SerializeField] private DesktopThemeConfig _desktopTheme;
+    [SerializeField] private DesktopMediaCatalog _mediaCatalog;
     [SerializeField] private SceneTransitionOverlay _transitionOverlayPrefab;
 
     protected override void Configure(IContainerBuilder builder)
@@ -17,10 +19,12 @@ public sealed class GameLifetimeScope : LifetimeScope
         builder.Register<GameSaveManager>(Lifetime.Singleton);
         builder.Register<BrowserHistoryStore>(Lifetime.Singleton);
         builder.Register<ComputerFileSystemStore>(Lifetime.Singleton);
+        builder.Register<ChatSaveStore>(Lifetime.Singleton);
         builder.RegisterBuildCallback(container =>
         {
             container.Resolve<BrowserHistoryStore>();
             container.Resolve<ComputerFileSystemStore>();
+            container.Resolve<ChatSaveStore>();
         });
 
         if (_transitionOverlayPrefab != null)
@@ -30,10 +34,13 @@ public sealed class GameLifetimeScope : LifetimeScope
             builder.RegisterInstance<ISceneTransitionService>(overlay);
         }
 
-        if (_soundCatalog != null)
-        {
-            builder.RegisterInstance(_soundCatalog);
-            builder.Register<SoundService>(Lifetime.Singleton);
-        }
+        if (_audioDatabase != null)
+            builder.RegisterInstance(_audioDatabase);
+        builder.Register<IAudioService>(_ => new AudioService(_audioDatabase), Lifetime.Singleton);
+
+        if (_desktopTheme != null)
+            builder.RegisterInstance(_desktopTheme);
+        if (_mediaCatalog != null)
+            builder.RegisterInstance(_mediaCatalog);
     }
 }

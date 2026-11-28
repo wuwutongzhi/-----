@@ -21,7 +21,7 @@ namespace WWChat
         public ChatContact Sender { get; }
         public bool IsFromPlayer { get; }
         public string AvatarVariantKey { get; }
-        public string Text { get; }
+        public string Text { get; internal set; }
         public ChatStamp Stamp { get; }
         public Sprite Image { get; }
         public string TimestampText { get; }
@@ -29,6 +29,8 @@ namespace WWChat
         public bool IsRead { get; internal set; }
         public bool IsRecalled { get; internal set; }
         public string RecallNotice { get; internal set; }
+        public string LocalizationKey { get; internal set; }
+        internal ChatMessageSource Source { get; set; }
 
         public string PreviewSummary
         {
@@ -106,6 +108,7 @@ namespace WWChat
         public ChatWaitMode WaitMode { get; internal set; }
         public IReadOnlyList<ChatChoiceOption> ActiveChoices => MutableActiveChoices;
         public IReadOnlyList<ChatStamp> AllowedStamps => MutableAllowedStamps;
+        public bool RestrictsReplyStamps => WaitMode == ChatWaitMode.WaitingForStamp && ActiveBlock?.AllowedStamps.Count > 0;
         public bool IsBusySending => HasCurrentDelivery || DeliveryQueue.Count > 0;
         public bool HasActiveThread => ActiveThread != null;
 
@@ -122,8 +125,7 @@ namespace WWChat
     internal struct ChatQueuedDelivery
     {
         public ChatMessageNode Node;
-        public bool IsBlockFinal;
-        public Action OnAfterDelivered;
+        public ChatMessageSource Source;
     }
 
     internal struct ChatPendingRead
@@ -144,8 +146,12 @@ namespace WWChat
     public sealed class ChatSaveData
     {
         public List<ChatChannelSaveData> Channels = new List<ChatChannelSaveData>();
+        public List<string> UnlockedChannelIds = new List<string>();
         public List<string> UnlockedStampIds = new List<string>();
         public List<ChatThreadProgressRecord> ThreadProgress = new List<ChatThreadProgressRecord>();
+        public List<string> AutoDeliveredThreadIds = new List<string>();
+        public Dictionary<string, int> Stats;
+        public Dictionary<string, string> Flags;
     }
 
     [Serializable]
@@ -156,6 +162,18 @@ namespace WWChat
         public long LastActivityTick;
         public string LastTimestampText;
         public List<ChatMessageSaveData> Messages = new List<ChatMessageSaveData>();
+        public string ActiveThreadId;
+        public string ActiveBlockId;
+        public ChatWaitMode WaitMode;
+        public float WaitTimeoutRemaining;
+        public List<string> ActiveChoiceIds = new List<string>();
+        public string LastReactionId;
+        public string PendingChainThreadId;
+        public ChatDeliverySaveData CurrentDelivery;
+        public float DeliveryTimer;
+        public List<ChatDeliverySaveData> DeliveryQueue = new List<ChatDeliverySaveData>();
+        public List<ChatMessageTimerSaveData> PendingReads = new List<ChatMessageTimerSaveData>();
+        public List<ChatMessageTimerSaveData> PendingRecalls = new List<ChatMessageTimerSaveData>();
     }
 
     [Serializable]
@@ -173,6 +191,30 @@ namespace WWChat
         public bool IsRead;
         public bool IsRecalled;
         public string RecallNotice;
+        public ChatMessageSource Source;
+    }
+
+    [Serializable]
+    public struct ChatMessageSource
+    {
+        public string ThreadId;
+        public string BlockId;
+        public string ReactionId;
+        public string NodeId;
+        public int NodeIndex;
+    }
+
+    [Serializable]
+    public sealed class ChatDeliverySaveData
+    {
+        public ChatMessageSource Source;
+    }
+
+    [Serializable]
+    public sealed class ChatMessageTimerSaveData
+    {
+        public string MessageId;
+        public float RemainingSeconds;
     }
 
     [Serializable]
@@ -188,6 +230,24 @@ namespace WWChat
         private readonly Dictionary<string, string> _flags = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         public event Action<string, string, ChatChannel> SignalEmitted;
+
+        internal void Capture(ChatSaveData save)
+        {
+            save.Stats = new Dictionary<string, int>(_stats, StringComparer.OrdinalIgnoreCase);
+            save.Flags = new Dictionary<string, string>(_flags, StringComparer.OrdinalIgnoreCase);
+        }
+
+        internal void Restore(ChatSaveData save)
+        {
+            _stats.Clear();
+            _flags.Clear();
+            if (save?.Stats != null)
+                foreach (var entry in save.Stats)
+                    _stats[entry.Key] = entry.Value;
+            if (save?.Flags != null)
+                foreach (var entry in save.Flags)
+                    _flags[entry.Key] = entry.Value;
+        }
 
         public int GetStat(string key) =>
             !string.IsNullOrWhiteSpace(key) && _stats.TryGetValue(key.Trim(), out int val) ? val : 0;

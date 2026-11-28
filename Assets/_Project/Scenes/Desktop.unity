@@ -2767,6 +2767,11 @@ MonoBehaviour:
   _vivianDialogueDatabase: {fileID: 11400000, guid: 1202ee944bcb9f54f869602c124411b9, type: 2}
   _vivianCharacter: {fileID: 4021249178017535365, guid: 1202ee944bcb9f54f869602c124411b9, type: 2}
   _vivianChatDatabase: {fileID: 11400000, guid: e4d40f0403984924f95c534685192a53, type: 2}
+  _craftDatabase: {fileID: 11400000, guid: a98dc891e1a064042aa3f8d840f67d6f, type: 2}
+  _cursorCatalog: {fileID: 11400000, guid: 584a04664a70d604e8c739e9049c9472, type: 2}
+  _fallbackAudioDatabase: {fileID: 11400000, guid: 994329f0c8c26ec4e89cb204a74479e0, type: 2}
+  _fallbackDesktopTheme: {fileID: 11400000, guid: 5ca454be716ba7f4a87f55a07cf1a9a8, type: 2}
+  _fallbackMediaCatalog: {fileID: 11400000, guid: 194566930d199a44ea9d6be0f446fe90, type: 2}
 --- !u!1 &1197809324
 GameObject:
   m_ObjectHideFlags: 0

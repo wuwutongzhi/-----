@@ -236,6 +236,47 @@ namespace DesktopGame
                 StartDialogue();
         }
 
+        public void ReceiveArchiveGift(string speechLine, string bodyClipId, string facialClipId)
+        {
+            if (_petStage == null || _petStage.Character == null || !_petStage.IsSummoned)
+                return;
+
+            if (_dialogueService != null && _dialogueService.IsPlaying)
+                _dialogueService.Cancel();
+
+            _petStage.Character.FaceFront();
+            if (!string.IsNullOrWhiteSpace(bodyClipId))
+                _petStage.Character.PlayBodyById(bodyClipId);
+            if (!string.IsNullOrWhiteSpace(facialClipId))
+                _petStage.Character.PlayFacialById(facialClipId);
+
+            if (View != null && !string.IsNullOrWhiteSpace(speechLine))
+            {
+                View.HideRadialMenu();
+                View.ShowDialogue("薇薇安", speechLine, hasMoreLines: false);
+                View.PositionDialogueBubble(_petStage.GetSpeechAnchorScreenPoint());
+            }
+        }
+
+        public void ReactToRejectedFile(string speechLine)
+        {
+            if (_petStage == null || _petStage.Character == null || !_petStage.IsSummoned)
+                return;
+
+            if (_dialogueService != null && _dialogueService.IsPlaying)
+                return;
+
+            _petStage.Character.FaceFront();
+            _petStage.Character.PlayFacialById(VivianCharacterController.FacialThinkId);
+
+            if (View != null && !string.IsNullOrWhiteSpace(speechLine))
+            {
+                View.HideRadialMenu();
+                View.ShowDialogue("薇薇安", speechLine, hasMoreLines: false);
+                View.PositionDialogueBubble(_petStage.GetSpeechAnchorScreenPoint());
+            }
+        }
+
         private void SyncCharacterStatesToView()
         {
             if (View == null) return;

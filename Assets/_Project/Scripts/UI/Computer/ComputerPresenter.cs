@@ -20,8 +20,13 @@ namespace DesktopGame
         protected override void OnBeforeShow()
         {
             base.OnBeforeShow();
+            View.SetTheme(WindowTheme);
             View.EnsureDynamicUi();
-            _osOverlay?.SetVisualDefaults(View.Font, View.FolderSprite, View.transform, View.FileSprite);
+            if (_osOverlay != null)
+            {
+                _osOverlay.SetVisualDefaults(View.Font, View.FolderSprite, View.transform, View.FileSprite);
+                _osOverlay.RegisterImageResolver(View.ResolveImageSprite);
+            }
 
             _currentFolderId = ComputerFileSystemStore.RootId;
             _activeFileId = null;
@@ -70,6 +75,9 @@ namespace DesktopGame
                 return;
 
             _osOverlay?.HideContextMenu();
+            if (_osOverlay != null && _osOverlay.TryOpenMinimalFile(file))
+                return;
+
             _currentFolderId = _fileSystem.FolderExists(file.ParentId) ? file.ParentId : ComputerFileSystemStore.RootId;
             _activeFileId = file.Id;
             RefreshCurrentView();
@@ -106,6 +114,7 @@ namespace DesktopGame
                 return;
 
             _osOverlay?.HideContextMenu();
+            WindowAudio?.Play(DesktopAudioKeys.UiClick);
             _currentFolderId = _fileSystem.FolderExists(folderId) ? folderId : ComputerFileSystemStore.RootId;
             _activeFileId = null;
             RefreshCurrentView();
@@ -113,10 +122,18 @@ namespace DesktopGame
 
         private void OpenFile(string fileId)
         {
-            if (_fileSystem == null || !_fileSystem.TryGetFile(fileId, out _))
+            if (_fileSystem == null || !_fileSystem.TryGetFile(fileId, out var file))
                 return;
 
             _osOverlay?.HideContextMenu();
+            if (_osOverlay != null && _osOverlay.TryOpenMinimalFile(file))
+                return;
+
+            if (file.Kind == ComputerFileKind.Corrupted)
+                WindowAudio?.Play(DesktopAudioKeys.OsError);
+            else
+                WindowAudio?.Play(DesktopAudioKeys.UiClick);
+
             _activeFileId = fileId;
             RefreshCurrentView();
         }
@@ -142,19 +159,22 @@ namespace DesktopGame
             if (_osOverlay == null || _fileSystem == null)
                 return;
 
+            var capturedFolder = folder;
             string folderId = folder.Id;
             string folderName = folder.Name;
             if (folder.IsBuiltIn)
             {
                 _osOverlay.ShowContextMenu(
                     screenPos,
-                    new OsContextMenuOption("打开", () => NavigateToFolder(folderId)));
+                    new OsContextMenuOption("打开", () => NavigateToFolder(folderId)),
+                    new OsContextMenuOption("打包为压缩包 (.zip)", () => _osOverlay.PackFolder(capturedFolder)));
                 return;
             }
 
             _osOverlay.ShowContextMenu(
                 screenPos,
                 new OsContextMenuOption("打开", () => NavigateToFolder(folderId)),
+                new OsContextMenuOption("打包为压缩包 (.zip)", () => _osOverlay.PackFolder(capturedFolder)),
                 new OsContextMenuOption("重命名", () => RequestRenameFolder(folderId, folderName)),
                 new OsContextMenuOption("删除", () => _fileSystem.DeleteFolderAsync(folderId).Forget(), isDanger: true));
         }
@@ -165,20 +185,19 @@ namespace DesktopGame
                 return;
 
             var captured = file;
-            if (captured.IsBuiltIn)
+            var options = new System.Collections.Generic.List<OsContextMenuOption>
             {
-                _osOverlay.ShowContextMenu(
-                    screenPos,
-                    new OsContextMenuOption("打开", () => OpenFile(captured.Id)),
-                    new OsContextMenuOption("重命名 / 改后缀", () => RequestRenameFile(captured)));
-                return;
-            }
+                new("打开", () => OpenFile(captured.Id))
+            };
 
-            _osOverlay.ShowContextMenu(
-                screenPos,
-                new OsContextMenuOption("打开", () => OpenFile(captured.Id)),
-                new OsContextMenuOption("重命名 / 改后缀", () => RequestRenameFile(captured)),
-                new OsContextMenuOption("删除", () => _fileSystem.DeleteFileAsync(captured.Id).Forget(), isDanger: true));
+            if (captured.Kind == ComputerFileKind.Archive && _osOverlay.IsPetSummoned)
+                options.Add(new OsContextMenuOption("喂给桌宠", () => _osOverlay.FeedArchiveById(captured.Id)));
+
+            options.Add(new OsContextMenuOption("重命名 / 改后缀", () => RequestRenameFile(captured)));
+            if (!captured.IsBuiltIn)
+                options.Add(new OsContextMenuOption("删除", () => _fileSystem.DeleteFileAsync(captured.Id).Forget(), isDanger: true));
+
+            _osOverlay.ShowContextMenu(screenPos, options.ToArray());
         }
 
         private void OnFolderDragBegin(ComputerFolderEntry folder, Sprite iconSprite, PointerEventData eventData)
@@ -190,7 +209,7 @@ namespace DesktopGame
 
         private void OnFileDragBegin(ComputerFileEntry file, Sprite iconSprite, PointerEventData eventData)
         {
-            _osOverlay?.BeginFileDrag(file.Id, file.Name, iconSprite, eventData);
+            _osOverlay?.BeginFileDrag(file.Id, file.Name, iconSprite, eventData, file.Kind);
         }
 
         private void OnItemDrag(PointerEventData eventData) => _osOverlay?.UpdateFolderDrag(eventData);
@@ -239,8 +258,15 @@ namespace DesktopGame
                     crumbs,
                     captured,
                     onBreadcrumbClicked: NavigateToFolder,
-                    onSaveTextClicked: text => _fileSystem.UpdateFileTextAsync(captured.Id, text).Forget(),
-                    onRenameRequested: () => RequestRenameFile(captured));
+                    onSaveTextClicked: text =>
+                    {
+                        if (_osOverlay != null)
+                            _osOverlay.SaveAndCompileTextFileAsync(captured.Id, text).Forget();
+                        else
+                            _fileSystem.UpdateFileTextAsync(captured.Id, text).Forget();
+                    },
+                    onRenameRequested: () => RequestRenameFile(captured),
+                    externalImageResolver: _osOverlay != null ? _osOverlay.ResolveImageSprite : null);
                 return;
             }
 
@@ -263,7 +289,8 @@ namespace DesktopGame
                 onFileRightClicked: OnFileRightClicked,
                 onFileDragBegin: OnFileDragBegin,
                 onFileDrag: OnItemDrag,
-                onFileDragEnd: OnItemDragEnd);
+                onFileDragEnd: OnItemDragEnd,
+                resolveFileVisualStyle: file => _osOverlay != null ? _osOverlay.ResolveFileVisualStyle(file) : default);
         }
     }
 }

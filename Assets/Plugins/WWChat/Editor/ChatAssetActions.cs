@@ -307,7 +307,14 @@ namespace WWChat.Editor
             return true;
         }
 
-        public static string InsertBlockMessage(ChatThread thread, string blockId, int index, ChatContact defaultSender, ChatMessageKind kind = ChatMessageKind.Text)
+        public static string InsertBlockMessage(
+            ChatThread thread,
+            string blockId,
+            int index,
+            ChatContact defaultSender,
+            ChatMessageKind kind = ChatMessageKind.Text,
+            string initialText = null,
+            ChatStamp initialStamp = null)
         {
             using var so = new SerializedObject(thread);
             var blocks = so.FindProperty("_blocks");
@@ -315,9 +322,28 @@ namespace WWChat.Editor
             if (bIdx < 0) return null;
 
             var msgs = blocks.GetArrayElementAtIndex(bIdx).FindPropertyRelative("_messages");
-            string msgId = InsertMessageInternal(msgs, index, defaultSender, kind);
+            string msgId = InsertMessageInternal(msgs, index, defaultSender, kind, initialText, initialStamp);
             ApplyChange(so, "添加聊天气泡");
             return msgId;
+        }
+
+        public static string DuplicateBlockMessage(ChatThread thread, string blockId, string msgId)
+        {
+            using var so = new SerializedObject(thread);
+            var blocks = so.FindProperty("_blocks");
+            int bIdx = FindById(blocks, blockId);
+            if (bIdx < 0) return null;
+
+            var msgs = blocks.GetArrayElementAtIndex(bIdx).FindPropertyRelative("_messages");
+            int mIdx = FindById(msgs, msgId);
+            if (mIdx < 0) return null;
+
+            msgs.InsertArrayElementAtIndex(mIdx);
+            var copy = msgs.GetArrayElementAtIndex(mIdx + 1);
+            string newId = NewId();
+            copy.FindPropertyRelative("_id").stringValue = newId;
+            ApplyChange(so, "复制聊天气泡");
+            return newId;
         }
 
         public static bool RemoveBlockMessage(ChatThread thread, string blockId, string msgId)
@@ -391,7 +417,13 @@ namespace WWChat.Editor
             ApplyChange(so, "移除回复选项");
         }
 
-        public static string AddStampRoute(ChatThread thread, string blockId, string label, ChatStampMatchMode mode, bool autoCreateTargetBlock = true)
+        public static string AddStampRoute(
+            ChatThread thread,
+            string blockId,
+            string label,
+            ChatStampMatchMode mode = ChatStampMatchMode.SpecificStamp,
+            bool autoCreateTargetBlock = true,
+            ChatStamp stamp = null)
         {
             string targetBlockId = autoCreateTargetBlock
                 ? AddBlock(thread, $"表情反应：{NormalizeName(label, "分支")}")
@@ -408,8 +440,8 @@ namespace WWChat.Editor
             route.FindPropertyRelative("_id").stringValue = id;
             route.FindPropertyRelative("_label").stringValue = NormalizeName(label, "表情分支");
             route.FindPropertyRelative("_matchMode").intValue = (int)mode;
-            route.FindPropertyRelative("_stamp").objectReferenceValue = null;
-            route.FindPropertyRelative("_categoryTag").stringValue = mode == ChatStampMatchMode.CategoryTag ? "肯定" : "";
+            route.FindPropertyRelative("_stamp").objectReferenceValue = mode == ChatStampMatchMode.SpecificStamp ? stamp : null;
+            route.FindPropertyRelative("_categoryTag").stringValue = "";
             route.FindPropertyRelative("_targetBlockId").stringValue = targetBlockId ?? string.Empty;
             route.FindPropertyRelative("_effects").ClearArray();
             ApplyChange(so, "添加表情回复分支");
@@ -429,17 +461,19 @@ namespace WWChat.Editor
             ApplyChange(so, "移除表情回复分支");
         }
 
-        public static ChatReaction CreateReaction(ChatDatabase database, ChatChannel channel, string title)
+        public static ChatReaction CreateReaction(ChatDatabase database, ChatChannel channel, string title, ChatStamp defaultStamp = null)
         {
             string name = NormalizeName(title, "新表情反应");
+            var pickedStamp = defaultStamp ? defaultStamp : database.Stamps.FirstOrDefault(s => s);
             var reaction = CreateSubAsset<ChatReaction>(database, $"Reaction_{Sanitize(name)}");
             using (var so = new SerializedObject(reaction))
             {
                 so.FindProperty("_id").stringValue = NewId();
                 so.FindProperty("_title").stringValue = name;
                 so.FindProperty("_channel").objectReferenceValue = channel;
-                so.FindProperty("_matchMode").intValue = (int)ChatStampMatchMode.CategoryTag;
-                so.FindProperty("_categoryTag").stringValue = "肯定";
+                so.FindProperty("_matchMode").intValue = (int)(pickedStamp ? ChatStampMatchMode.SpecificStamp : ChatStampMatchMode.AnyFallback);
+                so.FindProperty("_stamp").objectReferenceValue = pickedStamp;
+                so.FindProperty("_categoryTag").stringValue = "";
                 so.FindProperty("_priority").intValue = 100;
                 so.FindProperty("_weight").intValue = 1;
                 so.FindProperty("_avoidImmediateRepeat").boolValue = true;
@@ -479,13 +513,33 @@ namespace WWChat.Editor
             return true;
         }
 
-        public static string InsertReactionReply(ChatReaction reaction, int index, ChatContact defaultSender, ChatMessageKind kind = ChatMessageKind.Text)
+        public static string InsertReactionReply(
+            ChatReaction reaction,
+            int index,
+            ChatContact defaultSender,
+            ChatMessageKind kind = ChatMessageKind.Text,
+            string initialText = null,
+            ChatStamp initialStamp = null)
         {
             using var so = new SerializedObject(reaction);
             var msgs = so.FindProperty("_replies");
-            string id = InsertMessageInternal(msgs, index, defaultSender, kind);
+            string id = InsertMessageInternal(msgs, index, defaultSender, kind, initialText, initialStamp);
             ApplyChange(so, "添加反应气泡");
             return id;
+        }
+
+        public static string DuplicateReactionReply(ChatReaction reaction, string msgId)
+        {
+            using var so = new SerializedObject(reaction);
+            var msgs = so.FindProperty("_replies");
+            int idx = FindById(msgs, msgId);
+            if (idx < 0) return null;
+            msgs.InsertArrayElementAtIndex(idx);
+            var copy = msgs.GetArrayElementAtIndex(idx + 1);
+            string newId = NewId();
+            copy.FindPropertyRelative("_id").stringValue = newId;
+            ApplyChange(so, "复制反应气泡");
+            return newId;
         }
 
         public static bool RemoveReactionReply(ChatReaction reaction, string msgId)
@@ -557,7 +611,13 @@ namespace WWChat.Editor
             return removed;
         }
 
-        private static string InsertMessageInternal(SerializedProperty array, int index, ChatContact sender, ChatMessageKind kind)
+        private static string InsertMessageInternal(
+            SerializedProperty array,
+            int index,
+            ChatContact sender,
+            ChatMessageKind kind,
+            string initialText = null,
+            ChatStamp initialStamp = null)
         {
             index = Mathf.Clamp(index, 0, array.arraySize);
             array.InsertArrayElementAtIndex(index);
@@ -567,11 +627,11 @@ namespace WWChat.Editor
             elem.FindPropertyRelative("_kind").intValue = (int)kind;
             elem.FindPropertyRelative("_sender").objectReferenceValue = kind == ChatMessageKind.SystemNotice ? null : sender;
             elem.FindPropertyRelative("_avatarVariantKey").stringValue = "";
-            elem.FindPropertyRelative("_text").stringValue = kind == ChatMessageKind.SystemNotice ? "—— 新的时间段 ——" : "";
-            elem.FindPropertyRelative("_stamp").objectReferenceValue = null;
+            elem.FindPropertyRelative("_text").stringValue = initialText ?? (kind == ChatMessageKind.SystemNotice ? "—— 新的时间段 ——" : "");
+            elem.FindPropertyRelative("_stamp").objectReferenceValue = kind == ChatMessageKind.Stamp ? initialStamp : null;
             elem.FindPropertyRelative("_image").objectReferenceValue = null;
             elem.FindPropertyRelative("_delaySeconds").floatValue = kind == ChatMessageKind.SystemNotice ? 0.2f : 0.75f;
-            elem.FindPropertyRelative("_showTypingIndicator").boolValue = kind != ChatMessageKind.SystemNotice;
+            elem.FindPropertyRelative("_showTypingIndicator").boolValue = kind != ChatMessageKind.SystemNotice && (sender == null || !sender.IsPlayer);
             elem.FindPropertyRelative("_recallAfterSeconds").floatValue = 0f;
             elem.FindPropertyRelative("_recallNotice").stringValue = "对方撤回了一条消息";
             elem.FindPropertyRelative("_soundEffect").objectReferenceValue = null;

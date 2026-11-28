@@ -32,6 +32,7 @@ namespace WWChat.Editor
 
         // Live In-Editor Preview state
         private bool _isLivePreviewing;
+        private bool _previewRefreshPending;
         private ChatService _previewService;
         private InMemoryChatContext _previewContext;
         private readonly List<string> _previewSignalLog = new();
@@ -70,7 +71,7 @@ namespace WWChat.Editor
                     DrawSelectedStampRouteDetails(_thread);
                     break;
                 default:
-                    _detailsScroll.Add(Hint("点击左侧频道、联系人、贴纸、剧情，或点击画布中的任意气泡与选项，在这里调整详细属性和效果器。"));
+                    _detailsScroll.Add(Hint("点击左侧频道、联系人、表情、剧情，或点击画布中的任意气泡与选项，在这里调整详细属性。"));
                     break;
             }
         }
@@ -150,6 +151,7 @@ namespace WWChat.Editor
                         Undo.SetCurrentGroupName("修改群成员");
                         so.ApplyModifiedProperties();
                         QueueSave(ch);
+                        DrawComposer();
                     });
                     _detailsScroll.Add(toggle);
                 }
@@ -157,11 +159,19 @@ namespace WWChat.Editor
 
             var freeStamp = new Toggle("空闲时允许主动发表情包")
             {
-                tooltip = "开启后，在无剧情等待时，玩家可随时发贴纸触发该频道的自由表情反应池"
+                tooltip = "开启后，在无剧情等待时，玩家可随时发表情触发该频道的表情回复"
             };
             freeStamp.SetValueWithoutNotify(ch.AllowFreeStamp);
             freeStamp.RegisterValueChangedCallback(evt => Edit(ch, "_allowFreeStamp", p => p.boolValue = evt.newValue));
             _detailsScroll.Add(freeStamp);
+
+            var unlockedCh = new Toggle("初始已在好友列表")
+            {
+                tooltip = "取消勾选后，该好友/群聊初始隐藏，玩家可在聊天软件左栏点放大镜搜索添加"
+            };
+            unlockedCh.SetValueWithoutNotify(ch.UnlockedByDefault);
+            unlockedCh.RegisterValueChangedCallback(evt => Edit(ch, "_unlockedByDefault", p => p.boolValue = evt.newValue));
+            _detailsScroll.Add(unlockedCh);
 
             var rm = SmallButton("删除此频道", () =>
             {
@@ -172,6 +182,7 @@ namespace WWChat.Editor
                     Refresh();
                 }
             });
+            rm.AddToClassList("chat-danger-btn");
             rm.style.marginTop = 10;
             _detailsScroll.Add(rm);
         }
@@ -212,7 +223,7 @@ namespace WWChat.Editor
             avatarField.RegisterValueChangedCallback(evt =>
             {
                 Edit(contact, "_defaultAvatar", p => p.objectReferenceValue = evt.newValue);
-                DrawDetails();
+                Refresh();
             });
             _detailsScroll.Add(avatarField);
 
@@ -233,43 +244,24 @@ namespace WWChat.Editor
                     Refresh();
                 }
             });
+            rm.AddToClassList("chat-danger-btn");
             rm.style.marginTop = 10;
             _detailsScroll.Add(rm);
         }
 
         private void DrawStampDetails(ChatStamp stamp)
         {
-            _detailsScroll.Add(DetailTitle("表情贴纸属性"));
+            _detailsScroll.Add(DetailTitle("表情属性"));
             _detailsScroll.Add(ReadOnlyId(stamp.Id));
 
-            _detailsScroll.Add(TextEditor("贴纸名称", stamp.Label, v =>
+            _detailsScroll.Add(TextEditor("表情名称", stamp.Label, v =>
             {
                 Edit(stamp, "_label", p => p.stringValue = v);
                 ChatAssetActions.SyncSubAssetName(stamp, "Stamp", v);
                 DrawLeftAssets();
             }));
 
-            var catField = TextEditor("情绪分类 Tag", stamp.CategoryTag, v =>
-            {
-                Edit(stamp, "_categoryTag", p => p.stringValue = v);
-                DrawLeftAssets();
-            });
-            _detailsScroll.Add(catField);
-
-            var chipBar = new VisualElement();
-            chipBar.AddToClassList("chat-block-tabs");
-            foreach (string tag in SuggestedStampCategories)
-            {
-                chipBar.Add(SmallButton(tag, () =>
-                {
-                    Edit(stamp, "_categoryTag", p => p.stringValue = tag);
-                    catField.SetValueWithoutNotify(tag);
-                    DrawLeftAssets();
-                }));
-            }
-            _detailsScroll.Add(chipBar);
-
-            var spField = new ObjectField("贴纸图片") { objectType = typeof(Sprite), allowSceneObjects = false };
+            var spField = new ObjectField("表情图片") { objectType = typeof(Sprite), allowSceneObjects = false };
             spField.SetValueWithoutNotify(stamp.Sprite);
             spField.RegisterValueChangedCallback(evt =>
             {
@@ -285,7 +277,10 @@ namespace WWChat.Editor
                 _detailsScroll.Add(img);
             }
 
-            var unlocked = new Toggle("初始默认解锁");
+            var unlocked = new Toggle("玩家初始已拥有")
+            {
+                tooltip = "勾选 = 玩家一开始就能在表情栏发这张表情；取消勾选 = 需等别人在聊天里发过后，玩家右键「添加到表情」才能收藏使用"
+            };
             unlocked.SetValueWithoutNotify(stamp.UnlockedByDefault);
             unlocked.RegisterValueChangedCallback(evt =>
             {
@@ -294,9 +289,11 @@ namespace WWChat.Editor
             });
             _detailsScroll.Add(unlocked);
 
-            var rm = SmallButton("移除贴纸", () =>
+            _detailsScroll.Add(Hint("提示：取消勾选「玩家初始已拥有」即可做成别人专属表情，玩家在聊天界面右键点击后可「添加到表情」。"));
+
+            var rm = SmallButton("移除表情", () =>
             {
-                if (EditorUtility.DisplayDialog("移除贴纸", $"确定移除贴纸「{stamp.Label}」？", "移除", "取消"))
+                if (EditorUtility.DisplayDialog("移除表情", $"确定移除表情「{stamp.Label}」？", "移除", "取消"))
                 {
                     ChatAssetActions.RemoveStamp(_database, stamp);
                     _stamp = null;
@@ -304,6 +301,7 @@ namespace WWChat.Editor
                     Refresh();
                 }
             });
+            rm.AddToClassList("chat-danger-btn");
             rm.style.marginTop = 10;
             _detailsScroll.Add(rm);
         }
@@ -317,28 +315,29 @@ namespace WWChat.Editor
             {
                 Edit(thread, "_title", p => p.stringValue = v);
                 ChatAssetActions.SyncSubAssetName(thread, "Thread", v);
-                DrawDirectory();
-                DrawCanvas();
+                DrawLeftAssets();
+                if (_canvasTitleBtn != null)
+                    _canvasTitleBtn.text = $"💬 {(string.IsNullOrWhiteSpace(v) ? thread.name : v)}  (点击编辑剧情属性)";
             }));
 
             _detailsScroll.Add(TextEditor("分组标签", thread.GroupTag, v => Edit(thread, "_groupTag", p => p.stringValue = v)));
 
             var autoToggle = new Toggle("满足条件时自动推送")
             {
-                tooltip = "勾选后调用 ChatService.CheckAutoDeliverThreads() 时会自动推送并产生红点上浮"
+                tooltip = "频道空闲且条件满足时自动推送。试播和默认控制器会定期检查。"
             };
             autoToggle.SetValueWithoutNotify(thread.AutoDeliverWhenEligible);
             autoToggle.RegisterValueChangedCallback(evt =>
             {
                 Edit(thread, "_autoDeliverWhenEligible", p => p.boolValue = evt.newValue);
-                DrawDirectory();
+                DrawLeftAssets();
             });
             _detailsScroll.Add(autoToggle);
 
             _detailsScroll.Add(IntEditor("优先级", thread.Priority, v =>
             {
                 Edit(thread, "_priority", p => p.intValue = v);
-                DrawDirectory();
+                DrawLeftAssets();
             }));
 
             _detailsScroll.Add(IntEditor("可播次数 (0=不限)", thread.PlayLimit, v =>
@@ -349,50 +348,55 @@ namespace WWChat.Editor
 
         private void DrawReactionDetails(ChatReaction reaction)
         {
-            _detailsScroll.Add(DetailTitle("自由表情反应规则"));
+            _detailsScroll.Add(DetailTitle("表情回复规则"));
             _detailsScroll.Add(ReadOnlyId(reaction.Id));
 
             _detailsScroll.Add(TextEditor("规则名称", reaction.Title, v =>
             {
                 Edit(reaction, "_title", p => p.stringValue = v);
                 ChatAssetActions.SyncSubAssetName(reaction, "Reaction", v);
-                DrawDirectory();
-                DrawCanvas();
+                DrawLeftAssets();
+                if (_canvasTitleBtn != null)
+                    _canvasTitleBtn.text = $"😊 表情回复：{(string.IsNullOrWhiteSpace(v) ? reaction.name : v)}  (点击编辑规则属性)";
             }));
 
-            var modePicker = new PopupField<ChatStampMatchMode>("匹配模式", StampMatchModes, reaction.MatchMode, StampModeLabel, StampModeLabel);
+            bool isFallback = reaction.MatchMode == ChatStampMatchMode.AnyFallback;
+            var currentMode = isFallback ? ChatStampMatchMode.AnyFallback : ChatStampMatchMode.SpecificStamp;
+            var modePicker = new PopupField<ChatStampMatchMode>("触发方式", SimpleStampModes, currentMode, SimpleStampModeLabel, SimpleStampModeLabel);
             modePicker.RegisterValueChangedCallback(evt =>
             {
                 Edit(reaction, "_matchMode", p => p.intValue = (int)evt.newValue);
+                if (evt.newValue == ChatStampMatchMode.SpecificStamp && !reaction.Stamp)
+                {
+                    var first = _database.Stamps.FirstOrDefault(s => s);
+                    if (first) Edit(reaction, "_stamp", p => p.objectReferenceValue = first);
+                }
                 Refresh();
             });
             _detailsScroll.Add(modePicker);
 
-            if (reaction.MatchMode == ChatStampMatchMode.SpecificStamp)
+            if (!isFallback)
             {
-                _detailsScroll.Add(StampPicker("匹配贴纸", reaction.Stamp, s =>
+                _detailsScroll.Add(StampPicker("指定表情", reaction.Stamp, s =>
                 {
+                    Edit(reaction, "_matchMode", p => p.intValue = (int)ChatStampMatchMode.SpecificStamp);
                     Edit(reaction, "_stamp", p => p.objectReferenceValue = s);
                     Refresh();
                 }));
-            }
-            else if (reaction.MatchMode == ChatStampMatchMode.CategoryTag)
-            {
-                _detailsScroll.Add(TextEditor("匹配分类 Tag", reaction.CategoryTag, v =>
+
+                if (reaction.Stamp && reaction.Stamp.Sprite)
                 {
-                    Edit(reaction, "_categoryTag", p => p.stringValue = v);
-                    DrawDirectory();
-                    DrawCanvas();
-                }));
+                    var img = new Image { sprite = reaction.Stamp.Sprite, scaleMode = ScaleMode.ScaleToFit };
+                    img.AddToClassList("chat-detail-preview");
+                    _detailsScroll.Add(img);
+                }
             }
 
-            _detailsScroll.Add(IntEditor("优先级", reaction.Priority, v => Edit(reaction, "_priority", p => p.intValue = v)));
-            _detailsScroll.Add(IntEditor("随机权重", reaction.Weight, v => Edit(reaction, "_weight", p => p.intValue = Mathf.Max(1, v))));
-
-            var avoid = new Toggle("避开连续重复");
-            avoid.SetValueWithoutNotify(reaction.AvoidImmediateRepeat);
-            avoid.RegisterValueChangedCallback(evt => Edit(reaction, "_avoidImmediateRepeat", p => p.boolValue = evt.newValue));
-            _detailsScroll.Add(avoid);
+            _detailsScroll.Add(IntEditor("优先级", reaction.Priority, v =>
+            {
+                Edit(reaction, "_priority", p => p.intValue = v);
+                DrawLeftAssets();
+            }));
 
             _detailsScroll.Add(ThreadTargetPicker("回复后串联剧情 (可选)", reaction.TriggerThreadId, v =>
                 Edit(reaction, "_triggerThreadId", p => p.stringValue = v)));
@@ -468,36 +472,39 @@ namespace WWChat.Editor
             delay.RegisterValueChangedCallback(evt =>
             {
                 Edit(ownerAsset, $"{propPath}._delaySeconds", p => p.floatValue = Mathf.Max(0f, evt.newValue));
-                DrawCanvas();
+                RefreshBubbleChipsInPlace(msg);
             });
             _detailsScroll.Add(delay);
 
-            if (msg.Kind != ChatMessageKind.SystemNotice && (msg.Sender == null || !msg.Sender.IsPlayer))
+            // Group chats never show typing indicators — only expose for Direct chat non-player messages!
+            bool isDirectChannel = _channel == null || _channel.Kind == ChatChannelKind.Direct;
+            if (isDirectChannel && msg.Kind != ChatMessageKind.SystemNotice && (msg.Sender == null || !msg.Sender.IsPlayer))
             {
                 var typing = new Toggle("延迟期间显示「正在输入…」");
                 typing.SetValueWithoutNotify(msg.ShowTypingIndicator);
                 typing.RegisterValueChangedCallback(evt =>
                 {
                     Edit(ownerAsset, $"{propPath}._showTypingIndicator", p => p.boolValue = evt.newValue);
-                    DrawCanvas();
+                    RefreshBubbleChipsInPlace(msg);
                 });
                 _detailsScroll.Add(typing);
             }
+
+            var recallNoticeField = TextEditor("撤回提示文案", msg.RecallNotice, v =>
+                Edit(ownerAsset, $"{propPath}._recallNotice", p => p.stringValue = v));
+            recallNoticeField.style.display = msg.RecallAfterSeconds > 0f ? DisplayStyle.Flex : DisplayStyle.None;
 
             var recall = new FloatField("发送后撤回秒数 (0=不撤回)");
             recall.SetValueWithoutNotify(msg.RecallAfterSeconds);
             recall.RegisterValueChangedCallback(evt =>
             {
-                Edit(ownerAsset, $"{propPath}._recallAfterSeconds", p => p.floatValue = Mathf.Max(0f, evt.newValue));
-                Refresh();
+                float val = Mathf.Max(0f, evt.newValue);
+                Edit(ownerAsset, $"{propPath}._recallAfterSeconds", p => p.floatValue = val);
+                recallNoticeField.style.display = val > 0f ? DisplayStyle.Flex : DisplayStyle.None;
+                RefreshBubbleChipsInPlace(msg);
             });
             _detailsScroll.Add(recall);
-
-            if (msg.RecallAfterSeconds > 0f)
-            {
-                _detailsScroll.Add(TextEditor("撤回提示文案", msg.RecallNotice, v =>
-                    Edit(ownerAsset, $"{propPath}._recallNotice", p => p.stringValue = v)));
-            }
+            _detailsScroll.Add(recallNoticeField);
 
             var sfx = new ObjectField("专属提示音 (可选)") { objectType = typeof(AudioClip), allowSceneObjects = false };
             sfx.SetValueWithoutNotify(msg.SoundEffect);
@@ -518,23 +525,16 @@ namespace WWChat.Editor
             string path = $"_blocks.Array.data[{bIdx}]._choices.Array.data[{_selectedChoiceIndex}]";
 
             _detailsScroll.Add(DetailTitle($"文字回复选项 #{_selectedChoiceIndex + 1}"));
-            _detailsScroll.Add(TextEditor("按钮文字", opt.ButtonLabel, v =>
-            {
-                Edit(thread, $"{path}._buttonLabel", p => p.stringValue = v);
-                DrawCanvas();
-            }));
+            _detailsScroll.Add(TextEditor("实际发出文案 (留空同按钮)", opt.EffectiveSendText == opt.ButtonLabel ? "" : opt.EffectiveSendText, v =>
+                Edit(thread, $"{path}._sendText", p => p.stringValue = v)));
 
-            var sendText = TextEditor("实际发出文案 (留空同按钮)", opt.EffectiveSendText == opt.ButtonLabel ? "" : opt.EffectiveSendText, v =>
-                Edit(thread, $"{path}._sendText", p => p.stringValue = v));
-            _detailsScroll.Add(sendText);
-
-            _detailsScroll.Add(StampPicker("附带贴纸 (可选)", opt.SendStamp, s =>
+            _detailsScroll.Add(StampPicker("附带表情 (可选)", opt.SendStamp, s =>
                 Edit(thread, $"{path}._sendStamp", p => p.objectReferenceValue = s)));
 
             _detailsScroll.Add(BlockTargetPicker(thread, "跳转分支块", opt.TargetBlockId, v =>
             {
                 Edit(thread, $"{path}._targetBlockId", p => p.stringValue = v);
-                DrawCanvas();
+                Refresh();
             }));
 
             DrawConditionsSection(thread, $"{path}._conditions", opt.Conditions);
@@ -551,14 +551,13 @@ namespace WWChat.Editor
             var route = block.StampRoutes[_selectedRouteIndex];
             string path = $"_blocks.Array.data[{bIdx}]._stampRoutes.Array.data[{_selectedRouteIndex}]";
 
-            _detailsScroll.Add(DetailTitle($"表情回复路由 #{_selectedRouteIndex + 1}"));
+            _detailsScroll.Add(DetailTitle($"表情回复分支 #{_selectedRouteIndex + 1}"));
             _detailsScroll.Add(TextEditor("分支备注名", route.Label, v =>
-            {
-                Edit(thread, $"{path}._label", p => p.stringValue = v);
-                DrawCanvas();
-            }));
+                Edit(thread, $"{path}._label", p => p.stringValue = v)));
 
-            var modePicker = new PopupField<ChatStampMatchMode>("匹配方式", StampMatchModes, route.MatchMode, StampModeLabel, StampModeLabel);
+            bool isFallback = route.MatchMode == ChatStampMatchMode.AnyFallback;
+            var currentMode = isFallback ? ChatStampMatchMode.AnyFallback : ChatStampMatchMode.SpecificStamp;
+            var modePicker = new PopupField<ChatStampMatchMode>("触发方式", SimpleStampModes, currentMode, SimpleStampModeLabel, SimpleStampModeLabel);
             modePicker.RegisterValueChangedCallback(evt =>
             {
                 Edit(thread, $"{path}._matchMode", p => p.intValue = (int)evt.newValue);
@@ -566,27 +565,20 @@ namespace WWChat.Editor
             });
             _detailsScroll.Add(modePicker);
 
-            if (route.MatchMode == ChatStampMatchMode.SpecificStamp)
+            if (!isFallback)
             {
-                _detailsScroll.Add(StampPicker("指定贴纸", route.Stamp, s =>
+                _detailsScroll.Add(StampPicker("指定表情", route.Stamp, s =>
                 {
+                    Edit(thread, $"{path}._matchMode", p => p.intValue = (int)ChatStampMatchMode.SpecificStamp);
                     Edit(thread, $"{path}._stamp", p => p.objectReferenceValue = s);
-                    DrawCanvas();
-                }));
-            }
-            else if (route.MatchMode == ChatStampMatchMode.CategoryTag)
-            {
-                _detailsScroll.Add(TextEditor("情绪分类 Tag", route.CategoryTag, v =>
-                {
-                    Edit(thread, $"{path}._categoryTag", p => p.stringValue = v);
-                    DrawCanvas();
+                    Refresh();
                 }));
             }
 
             _detailsScroll.Add(BlockTargetPicker(thread, "跳转分支块", route.TargetBlockId, v =>
             {
                 Edit(thread, $"{path}._targetBlockId", p => p.stringValue = v);
-                DrawCanvas();
+                Refresh();
             }));
 
             DrawEffectsSection(thread, $"{path}._effects", route.Effects);
@@ -600,7 +592,7 @@ namespace WWChat.Editor
                 for (int i = 0; i < list.Count; i++)
                 {
                     int idx = i;
-                    var c = list[i];
+                    var c = list[idx];
                     string p = $"{arrayPath}.Array.data[{idx}]";
                     var card = new VisualElement();
                     card.AddToClassList("chat-sub-card");
@@ -672,7 +664,7 @@ namespace WWChat.Editor
                 for (int i = 0; i < list.Count; i++)
                 {
                     int idx = i;
-                    var e = list[i];
+                    var e = list[idx];
                     string p = $"{arrayPath}.Array.data[{idx}]";
                     var card = new VisualElement();
                     card.AddToClassList("chat-sub-card");
@@ -709,7 +701,7 @@ namespace WWChat.Editor
                             card.Add(TextEditor("写入值", e.StringValue, v => Edit(asset, $"{p}._stringValue", prop => prop.stringValue = v)));
                             break;
                         case ChatEffectKind.UnlockStamp:
-                            card.Add(StampPicker("解锁贴纸", e.Stamp, s => Edit(asset, $"{p}._stamp", prop => prop.objectReferenceValue = s)));
+                            card.Add(StampPicker("解锁表情", e.Stamp, s => Edit(asset, $"{p}._stamp", prop => prop.objectReferenceValue = s)));
                             break;
                         case ChatEffectKind.EmitSignal:
                             card.Add(TextEditor("信号键 (Signal)", e.Key, v => Edit(asset, $"{p}._key", prop => prop.stringValue = v)));
@@ -795,12 +787,13 @@ namespace WWChat.Editor
             _previewSignalLog.Clear();
             _previewContext = new InMemoryChatContext();
             _previewContext.SignalEmitted += (k, p, ch) => _previewSignalLog.Add($"[{DateTime.Now:HH:mm:ss}] {ch?.DisplayTitle} ⚡ {k}({p})");
-            _previewService = new ChatService(_database, _previewContext);
-            _previewService.ChannelsChanged += DrawLivePreview;
-            _previewService.ChannelUpdated += _ => DrawLivePreview();
-            _previewService.CheckAutoDeliverThreads();
+            _previewService = new ChatService(_database, _previewContext) { AutoDeliverCheckInterval = 1f };
+            _previewService.ChannelsChanged += QueuePreviewRefresh;
+            _previewService.ChannelUpdated += _ => QueuePreviewRefresh();
+            _previewService.StampUnlocked += _ => QueuePreviewRefresh();
 
             _isLivePreviewing = true;
+            _previewService.CheckAutoDeliverThreads();
             _lastPreviewTime = EditorApplication.timeSinceStartup;
             EditorApplication.update += TickLivePreview;
 
@@ -831,17 +824,21 @@ namespace WWChat.Editor
             float dt = Mathf.Clamp((float)(now - _lastPreviewTime), 0f, 0.25f);
             _lastPreviewTime = now;
             _previewService.Tick(dt);
+            if (_previewRefreshPending)
+                DrawLivePreview();
         }
+
+        private void QueuePreviewRefresh() => _previewRefreshPending = true;
 
         private void DrawLivePreview()
         {
+            _previewRefreshPending = false;
             if (_previewContainer == null || _previewService == null) return;
             _previewContainer.Clear();
 
-            // Top control strip (trigger any thread on any channel to watch red dots & auto-float live!)
             var bar = new VisualElement();
             bar.AddToClassList("chat-preview-bar");
-            bar.Add(new Label($"总未读红点: {_previewService.TotalUnreadCount}  |  点击下方按钮模拟后台推送："));
+            bar.Add(new Label($"总未读红点: {_previewService.TotalUnreadCount}  |  模拟推送："));
 
             foreach (var t in _database.Threads)
             {
@@ -849,11 +846,10 @@ namespace WWChat.Editor
                 var captured = t;
                 bar.Add(SmallButton($"推送「{captured.Title}」", () => _previewService.TryStartThread(captured, force: true)));
             }
-            bar.Add(SmallButton("收起当前聊天(测试红点)", () => _previewService.CloseOpenChannel()));
+            bar.Add(SmallButton("收起聊天(测红点)", () => _previewService.CloseOpenChannel()));
             bar.Add(SmallButton("重置试播", () => { StopLivePreview(); StartLivePreview(); }));
             _previewContainer.Add(bar);
 
-            // Split: Left Channel List (with red dots & auto-float) + Right Live Chat Room
             var split = new VisualElement();
             split.AddToClassList("chat-preview-body");
             _previewContainer.Add(split);
@@ -902,7 +898,7 @@ namespace WWChat.Editor
             var open = _previewService.OpenChannelState;
             if (open == null)
             {
-                right.Add(Hint("点击左侧任意联系人或群聊进入聊天；也可以点上方「推送…」观察未读红点和自动上浮效果！"));
+                right.Add(Hint("点击左侧任意联系人或群聊进入聊天；右键别人发的表情包可测试「添加到表情」！"));
                 return;
             }
 
@@ -942,6 +938,28 @@ namespace WWChat.Editor
                         b.Add(new Image { sprite = msg.Stamp.Sprite, scaleMode = ScaleMode.ScaleToFit, style = { width = 64, height = 64 } });
                     else
                         b.Add(new Label($"[表情: {msg.Stamp?.Label ?? "?"}]"));
+
+                    // Right-click another contact's sticker to save it to player's collection!
+                    if (_previewService.CanSaveStamp(msg))
+                    {
+                        var capturedStamp = msg.Stamp;
+                        b.tooltip = "右键点击：添加到表情";
+                        b.RegisterCallback<PointerDownEvent>(evt =>
+                        {
+                            if (evt.button != 1) return;
+                            evt.StopPropagation();
+                            var menu = new GenericMenu();
+                            if (_previewService.IsStampUnlocked(capturedStamp))
+                                menu.AddDisabledItem(new GUIContent($"「{capturedStamp.Label}」已在表情库中"));
+                            else
+                                menu.AddItem(new GUIContent($"添加到表情：{capturedStamp.Label}"), false, () =>
+                                {
+                                    if (_previewService.TrySaveStamp(capturedStamp))
+                                        ShowNotification(new GUIContent($"已添加到表情：{capturedStamp.Label}"));
+                                });
+                            menu.ShowAsContext();
+                        });
+                    }
                 }
                 else if (msg.Kind == ChatMessageKind.Image && msg.Image)
                 {
@@ -960,7 +978,6 @@ namespace WWChat.Editor
             right.Add(feed);
             feed.schedule.Execute(() => feed.scrollOffset = new Vector2(0, float.MaxValue));
 
-            // 3-choice buttons
             if (open.WaitMode == ChatWaitMode.WaitingForChoice)
             {
                 var cBar = new VisualElement();
@@ -973,7 +990,6 @@ namespace WWChat.Editor
                 right.Add(cBar);
             }
 
-            // Stamp tray
             bool canStamp = open.WaitMode == ChatWaitMode.WaitingForStamp ||
                             (!open.HasActiveThread && !open.IsBusySending && open.Channel.AllowFreeStamp);
             if (canStamp)
@@ -981,7 +997,7 @@ namespace WWChat.Editor
                 var sBar = new VisualElement();
                 sBar.AddToClassList("chat-stamp-grid");
                 sBar.style.marginTop = 4;
-                var stamps = open.WaitMode == ChatWaitMode.WaitingForStamp && open.AllowedStamps.Count > 0
+                var stamps = open.RestrictsReplyStamps
                     ? open.AllowedStamps
                     : _previewService.GetUnlockedStamps();
                 foreach (var st in stamps)
@@ -989,14 +1005,15 @@ namespace WWChat.Editor
                     var captured = st;
                     var sBtn = new Button(() => _previewService.SubmitStamp(open.Channel.Id, captured))
                     {
-                        text = captured.Label,
-                        tooltip = $"分类: {captured.CategoryTag}"
+                        text = captured.Label
                     };
                     sBtn.AddToClassList("chat-small-btn");
                     sBar.Add(sBtn);
                 }
                 right.Add(sBar);
             }
+
+            right.Add(new Label("提示：右键点击聊天里别人发的表情，可「添加到表情」。") { style = { fontSize = 10, opacity = 0.65f, marginTop = 2 } });
 
             if (_previewSignalLog.Count > 0)
                 right.Add(new Label("最近信号: " + _previewSignalLog[_previewSignalLog.Count - 1]) { style = { fontSize = 11, opacity = 0.75f, marginTop = 4 } });
@@ -1020,7 +1037,7 @@ namespace WWChat.Editor
             var list = new List<ChatStamp> { null };
             list.AddRange(_database.Stamps.Where(s => s).Distinct());
             int idx = current ? Mathf.Max(0, list.IndexOf(current)) : 0;
-            string Fmt(ChatStamp s) => s ? $"{s.Label} [{s.CategoryTag}]" : "无";
+            string Fmt(ChatStamp s) => s ? s.Label : "未选择";
             var picker = new PopupField<ChatStamp>(label, list, idx, Fmt, Fmt);
             picker.RegisterValueChangedCallback(evt => changed(evt.newValue));
             return picker;
@@ -1085,17 +1102,10 @@ namespace WWChat.Editor
 
         private static string MsgKindLabel(ChatMessageKind k) => k switch
         {
-            ChatMessageKind.Stamp => "表情贴纸",
+            ChatMessageKind.Stamp => "表情",
             ChatMessageKind.Image => "图片 / 照片",
             ChatMessageKind.SystemNotice => "系统灰字",
             _ => "文字气泡"
-        };
-
-        private static string StampModeLabel(ChatStampMatchMode m) => m switch
-        {
-            ChatStampMatchMode.SpecificStamp => "指定具体贴纸",
-            ChatStampMatchMode.CategoryTag => "按情绪分类 Tag",
-            _ => "任意贴纸兜底"
         };
 
         private static string CondLabel(ChatConditionKind k) => k switch
@@ -1114,7 +1124,7 @@ namespace WWChat.Editor
             ChatEffectKind.AddStat => "增减数值 (+/-)",
             ChatEffectKind.SetStat => "设置数值 (=)",
             ChatEffectKind.SetFlag => "写入 Flag",
-            ChatEffectKind.UnlockStamp => "解锁表情贴纸",
+            ChatEffectKind.UnlockStamp => "解锁表情",
             ChatEffectKind.EmitSignal => "发送外部信号",
             _ => k.ToString()
         };

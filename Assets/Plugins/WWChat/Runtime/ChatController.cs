@@ -38,6 +38,7 @@ namespace WWChat
         private int _lastReportedUnread = -1;
 
         public ChatService Service { get; private set; }
+        public event Action ServiceChanged;
 
         private void Awake()
         {
@@ -48,6 +49,7 @@ namespace WWChat
                     _externalContextSource as IChatExternalContext,
                     _clockSource as IChatClock);
                 service.PlayerReadReceiptDelay = Mathf.Max(0f, _playerReadReceiptDelay);
+                service.AutoDeliverCheckInterval = _autoDeliverOnStart ? 1f : 0f;
                 UseService(service);
             }
         }
@@ -83,6 +85,7 @@ namespace WWChat
             Service.SoundRequested += OnSoundRequested;
             Service.SignalEmitted += OnSignal;
             NotifyUnreadIfChanged();
+            ServiceChanged?.Invoke();
         }
 
         public bool StartThread(string threadId, bool force = false) =>

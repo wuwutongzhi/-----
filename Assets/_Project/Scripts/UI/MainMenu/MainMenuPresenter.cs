@@ -2,6 +2,7 @@ using System;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 using VContainer;
+using WWAudio;
 using WWFrame.Managers.UIManager;
 
 namespace DesktopGame
@@ -11,9 +12,15 @@ namespace DesktopGame
     {
         [Inject] private ISceneNavigator _scenes;
         [Inject] private GameSaveManager _saveManager;
+        [Inject] private IObjectResolver _resolver;
+
+        private IAudioService _audio;
 
         protected override void OnBeforeShow()
         {
+            if (_audio == null && _resolver != null && _resolver.TryResolve(typeof(IAudioService), out var audioObj))
+                _audio = audioObj as IAudioService;
+
             View.SetButtonsInteractable(true);
             View.CloseAllModals();
 
@@ -57,12 +64,17 @@ namespace DesktopGame
 
         private void OpenOptionsPanel()
         {
+            _audio?.Play(DesktopAudioKeys.UiClick);
             if (_saveManager != null)
                 View.SetSaveModeVisual(_saveManager.IsAutoSave);
             View.ShowOptionsPanel();
         }
 
-        private void OpenLoadPanel() => OpenLoadPanelAsync().Forget();
+        private void OpenLoadPanel()
+        {
+            _audio?.Play(DesktopAudioKeys.UiClick);
+            OpenLoadPanelAsync().Forget();
+        }
 
         private async UniTaskVoid OpenLoadPanelAsync()
         {
@@ -81,8 +93,17 @@ namespace DesktopGame
                 View.PopulateLoadSlots(autoSlot, manualSlots, OnLoadSlotClicked, OnDeleteSlotClicked);
         }
 
-        private void SelectAutoSave() => SetSaveModeAsync(true).Forget();
-        private void SelectManualSave() => SetSaveModeAsync(false).Forget();
+        private void SelectAutoSave()
+        {
+            _audio?.Play(DesktopAudioKeys.UiClick);
+            SetSaveModeAsync(true).Forget();
+        }
+
+        private void SelectManualSave()
+        {
+            _audio?.Play(DesktopAudioKeys.UiClick);
+            SetSaveModeAsync(false).Forget();
+        }
 
         private async UniTaskVoid SetSaveModeAsync(bool autoSave)
         {
@@ -106,7 +127,11 @@ namespace DesktopGame
             await RefreshLoadListAsync();
         }
 
-        private void StartNewGame() => EnterNewGameAsync().Forget();
+        private void StartNewGame()
+        {
+            _audio?.Play(DesktopAudioKeys.UiClick);
+            EnterNewGameAsync().Forget();
+        }
 
         private async UniTaskVoid EnterNewGameAsync()
         {

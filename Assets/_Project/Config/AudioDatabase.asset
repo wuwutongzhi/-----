@@ -1,0 +1,131 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a92d9b934d11a4b4f988be9eef9a0975, type: 3}
+  m_Name: AudioDatabase
+  m_EditorClassIdentifier: WWAudio.Runtime::WWAudio.AudioDatabase
+  _mixer: {fileID: 0}
+  _bgmGroup: {fileID: 0}
+  _sfxGroup: {fileID: 0}
+  _uiGroup: {fileID: 0}
+  _voiceGroup: {fileID: 0}
+  _ambientGroup: {fileID: 0}
+  _oneShotPoolSize: 16
+  _cues:
+  - _id: UI.Click
+    _category: UI
+    _track: 3
+    _clips:
+    - {fileID: 8300000, guid: 2a32a3c2599bd564baed1d5b4684f18d, type: 3}
+    _avoidImmediateRepeat: 1
+    _volumeRange: {x: 0.85, y: 0.95}
+    _pitchRange: {x: 0.97, y: 1.03}
+    _cooldown: 0.02
+    _maxConcurrent: 4
+    _loop: 0
+    _fadeInSeconds: 0.5
+    _mixerGroupOverride: {fileID: 0}
+  - _id: UI.Hover
+    _category: UI
+    _track: 3
+    _clips:
+    - {fileID: 8300000, guid: 7b226abb4dd0c1349a4348e8e5bb351c, type: 3}
+    _avoidImmediateRepeat: 1
+    _volumeRange: {x: 0.45, y: 0.55}
+    _pitchRange: {x: 0.98, y: 1.02}
+    _cooldown: 0.04
+    _maxConcurrent: 2
+    _loop: 0
+    _fadeInSeconds: 0.5
+    _mixerGroupOverride: {fileID: 0}
+  - _id: UI.MouseClick
+    _category: UI
+    _track: 3
+    _clips:
+    - {fileID: 8300000, guid: 8f1d5e6872f8d5242bc2149044a86dba, type: 3}
+    _avoidImmediateRepeat: 1
+    _volumeRange: {x: 0.75, y: 0.88}
+    _pitchRange: {x: 0.96, y: 1.04}
+    _cooldown: 0.02
+    _maxConcurrent: 4
+    _loop: 0
+    _fadeInSeconds: 0.5
+    _mixerGroupOverride: {fileID: 0}
+  - _id: UI.Keystroke
+    _category: UI
+    _track: 3
+    _clips:
+    - {fileID: 8300000, guid: 3fb722166b46f6e4f8fcdb5e841a5b00, type: 3}
+    - {fileID: 8300000, guid: c8474ca4524188648a3b0b39c226d636, type: 3}
+    - {fileID: 8300000, guid: 3302166e9f3d7b84389848d6fd3d886c, type: 3}
+    - {fileID: 8300000, guid: a7b61112f62fc9d4a8555cc6f676af5c, type: 3}
+    - {fileID: 8300000, guid: 7d9adbd768d764645a14f24a641d64e8, type: 3}
+    - {fileID: 8300000, guid: 4aa6e8fcd736a384180aa641c7cc3827, type: 3}
+    _avoidImmediateRepeat: 1
+    _volumeRange: {x: 0.4, y: 0.56}
+    _pitchRange: {x: 0.94, y: 1.06}
+    _cooldown: 0.03
+    _maxConcurrent: 4
+    _loop: 0
+    _fadeInSeconds: 0.5
+    _mixerGroupOverride: {fileID: 0}
+  - _id: OS.Notification
+    _category: OS
+    _track: 3
+    _clips:
+    - {fileID: 8300000, guid: 24d2767049f9dea4c85c295e82ea1133, type: 3}
+    _avoidImmediateRepeat: 1
+    _volumeRange: {x: 0.82, y: 0.92}
+    _pitchRange: {x: 0.99, y: 1.01}
+    _cooldown: 0.08
+    _maxConcurrent: 2
+    _loop: 0
+    _fadeInSeconds: 0.5
+    _mixerGroupOverride: {fileID: 0}
+  - _id: OS.Error
+    _category: OS
+    _track: 3
+    _clips:
+    - {fileID: 8300000, guid: 6773fb0f0468b5a4eb368688d0493430, type: 3}
+    _avoidImmediateRepeat: 1
+    _volumeRange: {x: 0.82, y: 0.92}
+    _pitchRange: {x: 0.98, y: 1.02}
+    _cooldown: 0.08
+    _maxConcurrent: 2
+    _loop: 0
+    _fadeInSeconds: 0.5
+    _mixerGroupOverride: {fileID: 0}
+  - _id: Chat.Received
+    _category: Chat
+    _track: 3
+    _clips:
+    - {fileID: 8300000, guid: 9309fc302241189429fcf74128779e0a, type: 3}
+    _avoidImmediateRepeat: 1
+    _volumeRange: {x: 0.85, y: 0.95}
+    _pitchRange: {x: 0.98, y: 1.02}
+    _cooldown: 0.12
+    _maxConcurrent: 2
+    _loop: 0
+    _fadeInSeconds: 0.5
+    _mixerGroupOverride: {fileID: 0}
+  - _id: Chat.Sent
+    _category: Chat
+    _track: 3
+    _clips:
+    - {fileID: 8300000, guid: fc8b7e77d1d55824a81a17e6725eb971, type: 3}
+    _avoidImmediateRepeat: 1
+    _volumeRange: {x: 0.78, y: 0.9}
+    _pitchRange: {x: 0.97, y: 1.03}
+    _cooldown: 0.05
+    _maxConcurrent: 2
+    _loop: 0
+    _fadeInSeconds: 0.5
+    _mixerGroupOverride: {fileID: 0}

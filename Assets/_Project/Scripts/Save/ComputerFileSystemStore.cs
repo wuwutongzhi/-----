@@ -10,7 +10,11 @@ namespace DesktopGame
         Text = 0,
         Story = 1,
         Image = 2,
-        Corrupted = 3
+        Corrupted = 3,
+        Archive = 4,
+        Model = 5,
+        Action = 6,
+        Video = 7
     }
 
     public static class ComputerFileExtensions
@@ -20,7 +24,12 @@ namespace DesktopGame
         public const string Md = ".md";
         public const string Img = ".img";
         public const string Png = ".png";
+        public const string Mp4 = ".mp4";
+        public const string Vid = ".vid";
         public const string Err = ".err";
+        public const string Zip = ".zip";
+        public const string Fbx = ".fbx";
+        public const string Act = ".act";
 
         public static string NormalizeExtension(string rawExtension)
         {
@@ -40,6 +49,10 @@ namespace DesktopGame
                 Txt => ComputerFileKind.Text,
                 Story or Md => ComputerFileKind.Story,
                 Img or Png => ComputerFileKind.Image,
+                Mp4 or Vid => ComputerFileKind.Video,
+                Zip => ComputerFileKind.Archive,
+                Fbx => ComputerFileKind.Model,
+                Act => ComputerFileKind.Action,
                 _ => ComputerFileKind.Corrupted
             };
         }
@@ -58,6 +71,10 @@ namespace DesktopGame
             ComputerFileKind.Text => "文本文档",
             ComputerFileKind.Story => "故事卡片",
             ComputerFileKind.Image => "图像文件",
+            ComputerFileKind.Video => "视频文件",
+            ComputerFileKind.Archive => "压缩包",
+            ComputerFileKind.Model => "3D 模型素材",
+            ComputerFileKind.Action => "动作素材",
             _ => "损坏 / 未知格式"
         };
 
@@ -104,6 +121,7 @@ namespace DesktopGame
         public string Extension;
         public string TextContent;
         public string ImageKey;
+        public string VideoKey;
         public string Subtitle;
     }
 
@@ -118,7 +136,12 @@ namespace DesktopGame
         public bool IsCorrupted;
         public string TextContent;
         public string ImageKey;
+        public string VideoKey;
         public string Subtitle;
+        public string PackRecipeId;
+        public string PackSummary;
+        public string MaterialId;
+        public string CompiledRuleId;
         public int DesktopColumn = -1;
         public int DesktopRow = -1;
         public List<ComputerFileCrossPayload> CrossPayloads = new();
@@ -170,9 +193,16 @@ namespace DesktopGame
         public readonly bool IsBuiltIn;
         public readonly string Content;
         public readonly string ImageKey;
+        public readonly string VideoKey;
         public readonly string Subtitle;
+        public readonly string PackRecipeId;
+        public readonly string PackSummary;
+        public readonly string MaterialId;
+        public readonly string CompiledRuleId;
         public readonly int DesktopColumn;
         public readonly int DesktopRow;
+
+        public bool IsCompiledSpecialText => Kind == ComputerFileKind.Text && !string.IsNullOrEmpty(CompiledRuleId);
 
         public ComputerFileEntry(
             string id,
@@ -185,7 +215,12 @@ namespace DesktopGame
             string imageKey,
             string subtitle,
             int desktopColumn = -1,
-            int desktopRow = -1)
+            int desktopRow = -1,
+            string packRecipeId = "",
+            string packSummary = "",
+            string materialId = "",
+            string compiledRuleId = "",
+            string videoKey = "")
         {
             Id = id;
             ParentId = parentId;
@@ -196,7 +231,12 @@ namespace DesktopGame
             IsBuiltIn = isBuiltIn;
             Content = content;
             ImageKey = imageKey;
+            VideoKey = videoKey ?? string.Empty;
             Subtitle = subtitle;
+            PackRecipeId = packRecipeId ?? string.Empty;
+            PackSummary = packSummary ?? string.Empty;
+            MaterialId = materialId ?? string.Empty;
+            CompiledRuleId = compiledRuleId ?? string.Empty;
             DesktopColumn = desktopColumn;
             DesktopRow = desktopRow;
         }
@@ -228,11 +268,16 @@ namespace DesktopGame
         public const string DesktopId = "desktop";
         public const string DocumentsId = "documents";
         public const string DownloadsId = "downloads";
-        public const int BuiltInDesktopIconCount = 5;
+        public const int BuiltInDesktopIconCount = 8;
 
         public const string ImageKeyVivianSwimsuit = "vivian_swimsuit";
         public const string ImageKeyVivianCombat = "vivian_combat";
         public const string ImageKeyVivianLogo = "vivian_logo";
+        public const string ImageKeyGalleryEvening = "gallery_evening";
+        public const string ImageKeyGalleryFuji = "gallery_fuji";
+        public const string VideoKeyDemoClip = "demo_clip";
+        public const string VideoKeyDemoNight = "demo_clip_night";
+        public const string VideoKeyDemoFuji = "demo_clip_fuji";
 
         private static readonly ComputerFolderEntry[] BuiltInFolders =
         {
@@ -316,6 +361,57 @@ namespace DesktopGame
 
             entry = default;
             return false;
+        }
+
+        public string GetFolderDisplayName(string folderId)
+        {
+            if (string.IsNullOrEmpty(folderId) || string.Equals(folderId, RootId, StringComparison.Ordinal))
+                return RootDisplayName;
+            return TryGetFolder(folderId, out var folder) ? folder.Name : RootDisplayName;
+        }
+
+        public List<(ComputerFolderEntry Folder, int Depth)> GetAllFoldersHierarchical()
+        {
+            var result = new List<(ComputerFolderEntry, int)>();
+            if (TryGetFolder(RootId, out var root))
+            {
+                result.Add((root, 0));
+                AppendChildFoldersRecursive(RootId, 1, result, new HashSet<string>(StringComparer.Ordinal) { RootId });
+            }
+            return result;
+        }
+
+        private void AppendChildFoldersRecursive(
+            string parentId,
+            int depth,
+            List<(ComputerFolderEntry, int)> output,
+            HashSet<string> visited)
+        {
+            var children = GetChildFolders(parentId);
+            for (int i = 0; i < children.Count; i++)
+            {
+                var child = children[i];
+                if (!visited.Add(child.Id))
+                    continue;
+                output.Add((child, depth));
+                AppendChildFoldersRecursive(child.Id, depth + 1, output, visited);
+            }
+        }
+
+        public List<ComputerFileEntry> GetFilesByKind(ComputerFileKind kind, string folderId = null)
+        {
+            var result = new List<ComputerFileEntry>();
+            bool filterFolder = !string.IsNullOrEmpty(folderId);
+            for (int i = 0; i < _files.Count; i++)
+            {
+                var rec = _files[i];
+                if (filterFolder && !string.Equals(rec.ParentId, folderId, StringComparison.Ordinal))
+                    continue;
+                var entry = ToEntry(rec);
+                if (entry.Kind == kind)
+                    result.Add(entry);
+            }
+            return result;
         }
 
         public List<ComputerFolderEntry> GetChildFolders(string parentId)
@@ -484,7 +580,7 @@ namespace DesktopGame
             if (parent == DesktopId)
                 return await CreateFolderOnDesktopAsync(1, 0, 12, 7, desiredName);
 
-            string baseName = string.IsNullOrWhiteSpace(desiredName) ? "新建文件夹" : desiredName.Trim();
+            string baseName = string.IsNullOrWhiteSpace(desiredName) ? "文件夹" : desiredName.Trim();
             string uniqueName = MakeUniqueFolderName(parent, baseName, excludeFolderId: null);
 
             var record = new ComputerFolderRecord
@@ -508,7 +604,7 @@ namespace DesktopGame
             int maxRows,
             string desiredName = null)
         {
-            string baseName = string.IsNullOrWhiteSpace(desiredName) ? "新建文件夹" : desiredName.Trim();
+            string baseName = string.IsNullOrWhiteSpace(desiredName) ? "文件夹" : desiredName.Trim();
             string uniqueName = MakeUniqueFolderName(DesktopId, baseName, excludeFolderId: null);
             var (col, row) = FindNearestFreeDesktopCell(desiredCol, desiredRow, maxCols, maxRows);
 
@@ -666,7 +762,7 @@ namespace DesktopGame
             if (parent == DesktopId)
                 return await CreateTextFileOnDesktopAsync(1, 0, 12, 7, desiredBaseName, initialText);
 
-            string baseName = string.IsNullOrWhiteSpace(desiredBaseName) ? "新建文本文档" : desiredBaseName.Trim();
+            string baseName = string.IsNullOrWhiteSpace(desiredBaseName) ? "文本文档" : desiredBaseName.Trim();
             string uniqueBase = MakeUniqueFileBaseName(parent, baseName, ComputerFileExtensions.Txt, excludeFileId: null);
 
             var record = new ComputerFileRecord
@@ -695,7 +791,7 @@ namespace DesktopGame
             string desiredBaseName = null,
             string initialText = "")
         {
-            string baseName = string.IsNullOrWhiteSpace(desiredBaseName) ? "新建文本文档" : desiredBaseName.Trim();
+            string baseName = string.IsNullOrWhiteSpace(desiredBaseName) ? "文本文档" : desiredBaseName.Trim();
             string uniqueBase = MakeUniqueFileBaseName(DesktopId, baseName, ComputerFileExtensions.Txt, excludeFileId: null);
             var (col, row) = FindNearestFreeDesktopCell(desiredCol, desiredRow, maxCols, maxRows);
 
@@ -715,6 +811,97 @@ namespace DesktopGame
             Changed?.Invoke();
             await _saveManager.CommitChangeAsync("create desktop text file");
             return record;
+        }
+
+        public async UniTask<ComputerFileRecord> CreateArchiveAsync(
+            string parentId,
+            string desiredBaseName,
+            string packRecipeId,
+            string packSummary,
+            string subtitle = "",
+            int desiredCol = -1,
+            int desiredRow = -1,
+            int maxCols = 12,
+            int maxRows = 7,
+            string consumeUserFolderId = null)
+        {
+            string parent = FolderExists(parentId) ? parentId : RootId;
+            string baseName = string.IsNullOrWhiteSpace(desiredBaseName) ? "压缩包" : desiredBaseName.Trim();
+            if (baseName.EndsWith(ComputerFileExtensions.Zip, StringComparison.OrdinalIgnoreCase))
+                baseName = baseName.Substring(0, baseName.Length - ComputerFileExtensions.Zip.Length).Trim();
+            if (string.IsNullOrEmpty(baseName))
+                baseName = "压缩包";
+
+            string uniqueBase = MakeUniqueFileBaseName(parent, baseName, ComputerFileExtensions.Zip, excludeFileId: null);
+
+            int col = -1;
+            int row = -1;
+            if (parent == DesktopId)
+            {
+                (col, row) = FindNearestFreeDesktopCell(desiredCol, desiredRow, maxCols, maxRows);
+            }
+
+            var record = new ComputerFileRecord
+            {
+                Id = Guid.NewGuid().ToString("N"),
+                ParentId = parent,
+                BaseName = uniqueBase,
+                Extension = ComputerFileExtensions.Zip,
+                IsBuiltIn = false,
+                IsCorrupted = false,
+                TextContent = packSummary ?? string.Empty,
+                Subtitle = subtitle ?? string.Empty,
+                PackRecipeId = packRecipeId ?? string.Empty,
+                PackSummary = packSummary ?? string.Empty,
+                DesktopColumn = col,
+                DesktopRow = row
+            };
+            _files.Add(record);
+
+            if (!string.IsNullOrEmpty(consumeUserFolderId) && FindUserFolderRecord(consumeUserFolderId) != null)
+            {
+                RemoveUserFolderTreeInMemory(consumeUserFolderId);
+            }
+
+            Changed?.Invoke();
+            await _saveManager.CommitChangeAsync("pack folder archive");
+            return record;
+        }
+
+        private void RemoveUserFolderTreeInMemory(string folderId)
+        {
+            var toRemove = new HashSet<string>(StringComparer.Ordinal) { folderId };
+            bool expanded;
+            do
+            {
+                expanded = false;
+                for (int i = 0; i < _userFolders.Count; i++)
+                {
+                    var f = _userFolders[i];
+                    if (!toRemove.Contains(f.Id) && toRemove.Contains(f.ParentId))
+                    {
+                        toRemove.Add(f.Id);
+                        expanded = true;
+                    }
+                }
+            } while (expanded);
+
+            _userFolders.RemoveAll(f => toRemove.Contains(f.Id));
+            for (int i = _files.Count - 1; i >= 0; i--)
+            {
+                if (!toRemove.Contains(_files[i].ParentId))
+                    continue;
+                if (_files[i].IsBuiltIn)
+                {
+                    _files[i].ParentId = RootId;
+                    _files[i].DesktopColumn = -1;
+                    _files[i].DesktopRow = -1;
+                }
+                else
+                {
+                    _files.RemoveAt(i);
+                }
+            }
         }
 
         /// <summary>
@@ -747,17 +934,119 @@ namespace DesktopGame
             return await _saveManager.CommitChangeAsync("rename file");
         }
 
-        public async UniTask<bool> UpdateFileTextAsync(string fileId, string newText)
+        public async UniTask<ComputerFileRecord> CreateImageFileAsync(
+            string parentId,
+            string desiredBaseName,
+            string imageKey,
+            string subtitle = "",
+            string extension = ComputerFileExtensions.Png)
+        {
+            string parent = FolderExists(parentId) ? parentId : DownloadsId;
+            string normExt = ComputerFileExtensions.NormalizeExtension(string.IsNullOrWhiteSpace(extension) ? ComputerFileExtensions.Png : extension);
+            if (ComputerFileExtensions.ResolveKind(normExt) != ComputerFileKind.Image)
+                normExt = ComputerFileExtensions.Png;
+
+            string baseName = string.IsNullOrWhiteSpace(desiredBaseName) ? "聊天图片" : desiredBaseName.Trim();
+            if (baseName.EndsWith(ComputerFileExtensions.Png, StringComparison.OrdinalIgnoreCase) ||
+                baseName.EndsWith(ComputerFileExtensions.Img, StringComparison.OrdinalIgnoreCase))
+            {
+                baseName = baseName.Substring(0, baseName.Length - 4).Trim();
+            }
+            if (string.IsNullOrEmpty(baseName))
+                baseName = "聊天图片";
+
+            string uniqueBase = MakeUniqueFileBaseName(parent, baseName, normExt, excludeFileId: null);
+
+            var record = new ComputerFileRecord
+            {
+                Id = Guid.NewGuid().ToString("N"),
+                ParentId = parent,
+                BaseName = uniqueBase,
+                Extension = normExt,
+                IsBuiltIn = false,
+                IsCorrupted = false,
+                ImageKey = imageKey ?? string.Empty,
+                Subtitle = subtitle ?? string.Empty,
+                DesktopColumn = -1,
+                DesktopRow = -1
+            };
+            _files.Add(record);
+            Changed?.Invoke();
+            await _saveManager.CommitChangeAsync("download image file");
+            return record;
+        }
+
+        public async UniTask<ComputerFileRecord> CreateMaterialFileAsync(
+            string parentId,
+            string desiredBaseName,
+            string extension,
+            string materialId,
+            string subtitle = "",
+            string imageKey = "",
+            string textContent = "",
+            int desiredCol = -1,
+            int desiredRow = -1,
+            int maxCols = 12,
+            int maxRows = 7)
+        {
+            string parent = FolderExists(parentId) ? parentId : RootId;
+            string normExt = ComputerFileExtensions.NormalizeExtension(string.IsNullOrWhiteSpace(extension) ? ComputerFileExtensions.Txt : extension);
+            string baseName = string.IsNullOrWhiteSpace(desiredBaseName) ? "素材文件" : desiredBaseName.Trim();
+            string uniqueBase = MakeUniqueFileBaseName(parent, baseName, normExt, excludeFileId: null);
+
+            int col = -1;
+            int row = -1;
+            if (parent == DesktopId)
+                (col, row) = FindNearestFreeDesktopCell(desiredCol, desiredRow, maxCols, maxRows);
+
+            var record = new ComputerFileRecord
+            {
+                Id = Guid.NewGuid().ToString("N"),
+                ParentId = parent,
+                BaseName = uniqueBase,
+                Extension = normExt,
+                IsBuiltIn = false,
+                IsCorrupted = false,
+                TextContent = textContent ?? string.Empty,
+                ImageKey = imageKey ?? string.Empty,
+                Subtitle = subtitle ?? string.Empty,
+                MaterialId = materialId?.Trim() ?? string.Empty,
+                DesktopColumn = col,
+                DesktopRow = row
+            };
+            _files.Add(record);
+            Changed?.Invoke();
+            await _saveManager.CommitChangeAsync("create material file");
+            return record;
+        }
+
+        public async UniTask<bool> UpdateFileTextAsync(
+            string fileId,
+            string newText,
+            bool applyCompilationResult = false,
+            string compiledMaterialId = "",
+            string compiledRuleId = "")
         {
             var record = FindFileRecord(fileId);
             if (record == null)
                 return false;
 
             string safeText = newText ?? string.Empty;
-            if (string.Equals(record.TextContent ?? string.Empty, safeText, StringComparison.Ordinal))
+            string nextMat = applyCompilationResult ? (compiledMaterialId?.Trim() ?? string.Empty) : record.MaterialId;
+            string nextRule = applyCompilationResult ? (compiledRuleId?.Trim() ?? string.Empty) : record.CompiledRuleId;
+
+            bool textSame = string.Equals(record.TextContent ?? string.Empty, safeText, StringComparison.Ordinal);
+            bool matSame = string.Equals(record.MaterialId ?? string.Empty, nextMat ?? string.Empty, StringComparison.Ordinal);
+            bool ruleSame = string.Equals(record.CompiledRuleId ?? string.Empty, nextRule ?? string.Empty, StringComparison.Ordinal);
+            if (textSame && matSame && ruleSame)
                 return true;
 
             record.TextContent = safeText;
+            if (applyCompilationResult)
+            {
+                record.MaterialId = nextMat;
+                record.CompiledRuleId = nextRule;
+            }
             Changed?.Invoke();
             return await _saveManager.CommitChangeAsync("edit file text");
         }
@@ -833,6 +1122,7 @@ namespace DesktopGame
                     Extension = record.Extension,
                     TextContent = record.TextContent,
                     ImageKey = record.ImageKey,
+                    VideoKey = record.VideoKey,
                     Subtitle = record.Subtitle
                 });
             }
@@ -843,6 +1133,7 @@ namespace DesktopGame
             {
                 record.TextContent = matched.TextContent;
                 record.ImageKey = matched.ImageKey;
+                record.VideoKey = matched.VideoKey;
                 record.Subtitle = matched.Subtitle;
                 record.IsCorrupted = targetKind == ComputerFileKind.Corrupted;
                 return;
@@ -878,6 +1169,7 @@ namespace DesktopGame
             record.IsCorrupted = true;
             record.TextContent = string.Empty;
             record.ImageKey = string.Empty;
+            record.VideoKey = string.Empty;
             record.Subtitle = string.Empty;
         }
 
@@ -933,6 +1225,8 @@ namespace DesktopGame
             var kind = ComputerFileExtensions.ResolveKind(rec.Extension);
             if (kind == ComputerFileKind.Image && string.IsNullOrEmpty(rec.ImageKey))
                 return ComputerFileKind.Corrupted;
+            if (kind == ComputerFileKind.Video && string.IsNullOrEmpty(rec.VideoKey))
+                return ComputerFileKind.Corrupted;
             return kind;
         }
 
@@ -949,7 +1243,12 @@ namespace DesktopGame
                 rec.ImageKey ?? string.Empty,
                 rec.Subtitle ?? string.Empty,
                 rec.DesktopColumn,
-                rec.DesktopRow);
+                rec.DesktopRow,
+                rec.PackRecipeId ?? string.Empty,
+                rec.PackSummary ?? string.Empty,
+                rec.MaterialId ?? string.Empty,
+                rec.CompiledRuleId ?? string.Empty,
+                rec.VideoKey ?? string.Empty);
         }
 
         // ==================== Persistence ====================
@@ -1164,6 +1463,110 @@ namespace DesktopGame
                             TextContent = "海风轻轻拂过海岸线。你成功修复了这份看似损坏的神秘附件——原来里面藏着薇薇安在海边留下的夏日回忆。"
                         }
                     }
+                },
+                new()
+                {
+                    Id = "gallery_evening_photo",
+                    ParentId = DocumentsId,
+                    BaseName = "夜色街景",
+                    Extension = ComputerFileExtensions.Img,
+                    IsBuiltIn = true,
+                    ImageKey = ImageKeyGalleryEvening,
+                    Subtitle = "雨后霓虹小巷摄影（用于测试同目录多图导航与缩略图切换）"
+                },
+                new()
+                {
+                    Id = "gallery_fuji_photo",
+                    ParentId = DownloadsId,
+                    BaseName = "富士山远景",
+                    Extension = ComputerFileExtensions.Img,
+                    IsBuiltIn = true,
+                    ImageKey = ImageKeyGalleryFuji,
+                    Subtitle = "清晨雪山风光（位于「下载」目录，可测试跨目录切换）"
+                },
+                new()
+                {
+                    Id = "demo_video_clip",
+                    ParentId = DownloadsId,
+                    BaseName = "示例录像",
+                    Extension = ComputerFileExtensions.Mp4,
+                    IsBuiltIn = true,
+                    VideoKey = VideoKeyDemoClip,
+                    ImageKey = ImageKeyVivianLogo,
+                    Subtitle = "桌面媒体库示例视频片段（支持播放/暂停、进度拖拽、循环与音量调节）"
+                },
+                new()
+                {
+                    Id = "demo_video_night",
+                    ParentId = DownloadsId,
+                    BaseName = "街头夜景片段",
+                    Extension = ComputerFileExtensions.Mp4,
+                    IsBuiltIn = true,
+                    VideoKey = VideoKeyDemoNight,
+                    ImageKey = ImageKeyGalleryEvening,
+                    Subtitle = "雨夜街景测试录像（位于「下载」目录）"
+                },
+                new()
+                {
+                    Id = "demo_video_fuji",
+                    ParentId = DocumentsId,
+                    BaseName = "雪山延时摄影",
+                    Extension = ComputerFileExtensions.Mp4,
+                    IsBuiltIn = true,
+                    VideoKey = VideoKeyDemoFuji,
+                    ImageKey = ImageKeyGalleryFuji,
+                    Subtitle = "雪山风景测试录像（位于「文档」目录，可测试「指定文件夹」筛选）"
+                },
+                // ==================== Desktop WWCraft Demo Files ====================
+                new()
+                {
+                    Id = "demo_desktop_zip",
+                    ParentId = DesktopId,
+                    BaseName = "测试礼盒",
+                    Extension = ComputerFileExtensions.Zip,
+                    IsBuiltIn = false,
+                    Subtitle = "模型驱动礼盒 (.fbx + 发光.txt)",
+                    PackRecipeId = "pack_fbx_glow_demo",
+                    PackSummary = "包含：薇薇安模型.fbx + 发光驱动脚本.txt",
+                    TextContent = "包含：薇薇安模型.fbx + 发光驱动脚本.txt",
+                    DesktopColumn = 1,
+                    DesktopRow = 0
+                },
+                new()
+                {
+                    Id = "demo_desktop_fbx",
+                    ParentId = DesktopId,
+                    BaseName = "薇薇安模型",
+                    Extension = ComputerFileExtensions.Fbx,
+                    IsBuiltIn = false,
+                    MaterialId = "fbx_vivian_base",
+                    Subtitle = "薇薇安 3D 基础模型素材 (.fbx)",
+                    DesktopColumn = 1,
+                    DesktopRow = 1
+                },
+                new()
+                {
+                    Id = "demo_desktop_plain_txt",
+                    ParentId = DesktopId,
+                    BaseName = "普通代码草稿",
+                    Extension = ComputerFileExtensions.Txt,
+                    IsBuiltIn = false,
+                    TextContent = "// 删掉本提示行，只保留下方两行代码后按 Ctrl+S 保存，即可触发 NormalizedExact 校验变为发光特殊脚本：\nvivian.unlock(\"gift_pack\");\nreturn true;",
+                    DesktopColumn = 1,
+                    DesktopRow = 2
+                },
+                new()
+                {
+                    Id = "demo_desktop_glow_txt",
+                    ParentId = DesktopId,
+                    BaseName = "发光驱动脚本",
+                    Extension = ComputerFileExtensions.Txt,
+                    IsBuiltIn = false,
+                    MaterialId = "txt_code_glow_driver",
+                    CompiledRuleId = "txt_code_glow_driver",
+                    TextContent = "vivian.unlock(\"gift_pack\");\nreturn true;",
+                    DesktopColumn = 1,
+                    DesktopRow = 3
                 }
             };
         }
@@ -1227,6 +1630,7 @@ namespace DesktopGame
                         Extension = p.Extension,
                         TextContent = p.TextContent,
                         ImageKey = p.ImageKey,
+                        VideoKey = p.VideoKey,
                         Subtitle = p.Subtitle
                     });
                 }
@@ -1242,7 +1646,12 @@ namespace DesktopGame
                 IsCorrupted = src.IsCorrupted,
                 TextContent = src.TextContent,
                 ImageKey = src.ImageKey,
+                VideoKey = src.VideoKey,
                 Subtitle = src.Subtitle,
+                PackRecipeId = src.PackRecipeId,
+                PackSummary = src.PackSummary,
+                MaterialId = src.MaterialId,
+                CompiledRuleId = src.CompiledRuleId,
                 DesktopColumn = src.DesktopColumn,
                 DesktopRow = src.DesktopRow,
                 CrossPayloads = cross

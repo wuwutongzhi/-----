@@ -9,17 +9,30 @@ namespace WWChat
     /// Pure C# multi-channel chat engine powering Direct & Group chats, unread red dots, auto-float sorting,
     /// timestamps, typing indicators, read receipts, message recall, 3-choice replies, stamp reactions, and full persistence.
     /// </summary>
-    public sealed class ChatService
+    public sealed partial class ChatService
     {
         private readonly ChatDatabase _database;
         private readonly IChatExternalContext _external;
         private readonly IChatClock _clock;
         private readonly Dictionary<string, ChatChannelState> _channels = new Dictionary<string, ChatChannelState>(StringComparer.Ordinal);
+        private readonly HashSet<string> _unlockedChannelIds = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<string> _unlockedStampIds = new HashSet<string>(StringComparer.Ordinal);
         private readonly Dictionary<string, int> _threadCompletionCounts = new Dictionary<string, int>(StringComparer.Ordinal);
         private readonly Dictionary<string, string> _lastReactionByChannel = new Dictionary<string, string>(StringComparer.Ordinal);
+        private readonly HashSet<string> _autoDeliveredWhileEligible = new HashSet<string>(StringComparer.Ordinal);
+        private readonly ChatThread[] _autoDeliverThreads;
+        private float _autoDeliverTimer;
 
         public float PlayerReadReceiptDelay { get; set; } = 0.45f;
+        public float AutoDeliverCheckInterval { get; set; }
+        /// <summary>
+        /// Max retained messages per channel (FIFO). Keeps memory and save files bounded. Set &lt;= 0 for unlimited.
+        /// </summary>
+        public int MaxMessagesPerChannel { get; set; } = 300;
+        /// <summary>
+        /// Optional pluggable text localizer. When null, authored text is used directly.
+        /// </summary>
+        public IChatTextLocalizer Localizer { get; set; }
         public ChatDatabase Database => _database;
         public string OpenChannelId { get; private set; }
         public ChatChannelState OpenChannelState => !string.IsNullOrEmpty(OpenChannelId) && _channels.TryGetValue(OpenChannelId, out var s) ? s : null;
@@ -29,7 +42,8 @@ namespace WWChat
             {
                 int total = 0;
                 foreach (var state in _channels.Values)
-                    total += state.UnreadCount;
+                    if (_unlockedChannelIds.Contains(state.Channel.Id))
+                        total += state.UnreadCount;
                 return total;
             }
         }
@@ -37,28 +51,150 @@ namespace WWChat
         public event Action ChannelsChanged;
         public event Action<ChatChannelState> ChannelUpdated;
         public event Action<ChatChannelState, ChatRuntimeMessage> MessageReceived;
+        public event Action<ChatChannelState, ChatRuntimeMessage> MessageUpdated;
         public event Action<ChatChannelState, AudioClip> SoundRequested;
         public event Action<ChatThread> ThreadCompleted;
         public event Action<ChatStamp> StampUnlocked;
+        public event Action<ChatChannel> ChannelAdded;
         public event Action<string, string, ChatChannel> SignalEmitted;
+        public event Action StateChanged;
 
-        public ChatService(ChatDatabase database, IChatExternalContext externalContext = null, IChatClock clock = null)
+        public ChatService(
+            ChatDatabase database,
+            IChatExternalContext externalContext = null,
+            IChatClock clock = null,
+            IChatTextLocalizer localizer = null)
         {
             _database = database ?? throw new ArgumentNullException(nameof(database));
             _external = externalContext ?? new InMemoryChatContext();
             _clock = clock ?? new SystemChatClock();
+            Localizer = localizer;
+            _autoDeliverThreads = _database.Threads.Where(thread => thread != null && thread.AutoDeliverWhenEligible).ToArray();
 
             InitializeFromDatabase();
+        }
+
+        public string ResolveText(string key, string fallbackText)
+        {
+            if (Localizer == null || string.IsNullOrEmpty(key))
+                return fallbackText ?? string.Empty;
+            string resolved = Localizer.Resolve(key, fallbackText);
+            return resolved ?? fallbackText ?? string.Empty;
+        }
+
+        public string ResolveContactName(ChatContact contact) =>
+            contact != null ? ResolveText(ChatLocalizationKeys.ContactName(contact), contact.DisplayName) : string.Empty;
+
+        public string ResolveChannelTitle(ChatChannel channel) =>
+            channel != null ? ResolveText(ChatLocalizationKeys.ChannelTitle(channel), channel.DisplayTitle) : string.Empty;
+
+        public string ResolveStampLabel(ChatStamp stamp) =>
+            stamp != null ? ResolveText(ChatLocalizationKeys.StampLabel(stamp), stamp.Label) : string.Empty;
+
+        public string ResolveChoiceLabel(ChatChannelState state, ChatChoiceOption option)
+        {
+            if (option == null) return string.Empty;
+            string key = state != null && state.ActiveThread != null && state.ActiveBlock != null
+                ? ChatLocalizationKeys.ChoiceButton(state.ActiveThread.Id, state.ActiveBlock.Id, option.Id)
+                : string.Empty;
+            return ResolveText(key, option.ButtonLabel);
+        }
+
+        /// <summary>
+        /// Re-resolves stored history message texts using the current Localizer (call after switching game language).
+        /// </summary>
+        public void RefreshLocalizedTexts()
+        {
+            foreach (var state in _channels.Values)
+            {
+                bool anyChanged = false;
+                for (int i = 0; i < state.MutableMessages.Count; i++)
+                {
+                    var msg = state.MutableMessages[i];
+                    var node = FindMessageNode(msg.Source);
+                    if (node != null)
+                    {
+                        string key = ResolveSourceKey(msg.Source);
+                        string newText = ResolveText(key, node.Text);
+                        string newRecall = ResolveText(ChatLocalizationKeys.RecallNotice(msg.Source), node.RecallNotice);
+                        if (!string.Equals(msg.Text, newText, StringComparison.Ordinal) ||
+                            !string.Equals(msg.RecallNotice, newRecall, StringComparison.Ordinal))
+                        {
+                            msg.Text = newText;
+                            msg.RecallNotice = newRecall;
+                            MessageUpdated?.Invoke(state, msg);
+                            anyChanged = true;
+                        }
+                    }
+                    else if (!string.IsNullOrEmpty(msg.LocalizationKey))
+                    {
+                        string newText = ResolveText(msg.LocalizationKey, msg.Text);
+                        if (!string.Equals(msg.Text, newText, StringComparison.Ordinal))
+                        {
+                            msg.Text = newText;
+                            MessageUpdated?.Invoke(state, msg);
+                            anyChanged = true;
+                        }
+                    }
+                }
+                if (anyChanged)
+                    ChannelUpdated?.Invoke(state);
+            }
+            ChannelsChanged?.Invoke();
+        }
+
+        /// <summary>
+        /// Clears visible chat history for a channel (e.g. at the start of a new in-game day/chapter)
+        /// while preserving unlocked stamps and thread completion progress.
+        /// </summary>
+        public void ClearChannelHistory(string channelId, bool keepActiveThread = false)
+        {
+            var state = GetChannelState(channelId);
+            if (state == null) return;
+
+            state.MutableMessages.Clear();
+            state.PendingReads.Clear();
+            state.PendingRecalls.Clear();
+            state.UnreadCount = 0;
+
+            if (!keepActiveThread)
+            {
+                state.DeliveryQueue.Clear();
+                state.HasCurrentDelivery = false;
+                state.TypingContact = null;
+                state.ActiveThread = null;
+                state.ActiveBlock = null;
+                state.WaitMode = ChatWaitMode.None;
+                state.WaitTimeoutRemaining = 0f;
+                state.MutableActiveChoices.Clear();
+                state.MutableAllowedStamps.Clear();
+                state.PendingChainThreadId = null;
+            }
+
+            ChannelUpdated?.Invoke(state);
+            ChannelsChanged?.Invoke();
+            StateChanged?.Invoke();
+        }
+
+        public void ClearAllHistory(bool keepActiveThreads = false)
+        {
+            foreach (var channelId in _channels.Keys)
+                ClearChannelHistory(channelId, keepActiveThreads);
         }
 
         private void InitializeFromDatabase()
         {
             _channels.Clear();
+            _unlockedChannelIds.Clear();
             for (int i = 0; i < _database.Channels.Count; i++)
             {
                 var ch = _database.Channels[i];
                 if (ch != null && !string.IsNullOrWhiteSpace(ch.Id))
+                {
                     _channels[ch.Id] = new ChatChannelState(ch, i);
+                    if (ch.UnlockedByDefault)
+                        _unlockedChannelIds.Add(ch.Id);
+                }
             }
 
             _unlockedStampIds.Clear();
@@ -70,12 +206,73 @@ namespace WWChat
             }
         }
 
+        public bool IsChannelUnlocked(ChatChannel channel) =>
+            channel != null && !string.IsNullOrWhiteSpace(channel.Id) && _unlockedChannelIds.Contains(channel.Id);
+
+        public bool IsChannelUnlocked(string channelId) =>
+            !string.IsNullOrWhiteSpace(channelId) && _unlockedChannelIds.Contains(channelId);
+
         /// <summary>
-        /// Returns channels sorted with most recently active channel floating to the top.
+        /// Searches all channels in the database by name, primary contact name, bio, or ID (for Search & Add Friend).
+        /// </summary>
+        public List<ChatChannel> SearchChannels(string query, bool includeAlreadyAdded = true)
+        {
+            var results = new List<ChatChannel>();
+            string q = query?.Trim() ?? string.Empty;
+            for (int i = 0; i < _database.Channels.Count; i++)
+            {
+                var ch = _database.Channels[i];
+                if (ch == null || string.IsNullOrWhiteSpace(ch.Id)) continue;
+                if (!includeAlreadyAdded && IsChannelUnlocked(ch)) continue;
+
+                if (string.IsNullOrEmpty(q))
+                {
+                    results.Add(ch);
+                    continue;
+                }
+
+                string title = ResolveChannelTitle(ch);
+                string contactName = ch.PrimaryContact != null ? ResolveContactName(ch.PrimaryContact) : string.Empty;
+                string bio = ch.PrimaryContact != null ? (ch.PrimaryContact.Bio ?? string.Empty) : string.Empty;
+
+                if (title.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    contactName.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    bio.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    ch.Id.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    results.Add(ch);
+                }
+            }
+            return results;
+        }
+
+        /// <summary>
+        /// Adds a friend/channel to the active CHATS list (returns true if newly added).
+        /// </summary>
+        public bool TryAddChannel(ChatChannel channel)
+        {
+            if (channel == null || string.IsNullOrWhiteSpace(channel.Id) || !_channels.TryGetValue(channel.Id, out var state))
+                return false;
+            if (!_unlockedChannelIds.Add(channel.Id))
+                return false;
+
+            state.LastActivityTick = _clock.GetOrderTick();
+            ChannelAdded?.Invoke(channel);
+            ChannelsChanged?.Invoke();
+            StateChanged?.Invoke();
+            CheckAutoDeliverThreads();
+            return true;
+        }
+
+        /// <summary>
+        /// Returns unlocked (added) channels sorted with most recently active channel floating to the top.
         /// </summary>
         public List<ChatChannelState> GetOrderedChannels()
         {
-            var list = new List<ChatChannelState>(_channels.Values);
+            var list = new List<ChatChannelState>(_channels.Count);
+            foreach (var state in _channels.Values)
+                if (_unlockedChannelIds.Contains(state.Channel.Id))
+                    list.Add(state);
             list.Sort((a, b) =>
             {
                 int tickCmp = b.LastActivityTick.CompareTo(a.LastActivityTick);
@@ -102,7 +299,7 @@ namespace WWChat
             ChannelsChanged?.Invoke();
             ChannelUpdated?.Invoke(state);
             if (unreadCleared)
-                ChannelsChanged?.Invoke();
+                StateChanged?.Invoke();
         }
 
         public void CloseOpenChannel()
@@ -129,16 +326,34 @@ namespace WWChat
         public bool IsStampUnlocked(ChatStamp stamp) =>
             stamp != null && _unlockedStampIds.Contains(stamp.Id);
 
-        public void UnlockStamp(ChatStamp stamp)
+        public bool CanSaveStamp(ChatRuntimeMessage message) =>
+            message != null &&
+            !message.IsFromPlayer &&
+            !message.IsRecalled &&
+            message.Kind == ChatMessageKind.Stamp &&
+            message.Stamp != null;
+
+        /// <summary>
+        /// Saves/collects a stamp (e.g., right-clicking another contact's sticker in chat) into the player's stamp collection.
+        /// Returns true if newly added, false if invalid or already owned.
+        /// </summary>
+        public bool TrySaveStamp(ChatStamp stamp)
         {
             if (stamp == null || string.IsNullOrWhiteSpace(stamp.Id))
-                return;
-            if (_unlockedStampIds.Add(stamp.Id))
-            {
-                StampUnlocked?.Invoke(stamp);
-                ChannelsChanged?.Invoke();
-            }
+                return false;
+            if (!_unlockedStampIds.Add(stamp.Id))
+                return false;
+
+            foreach (var state in _channels.Values)
+                if (state.RestrictsReplyStamps)
+                    RefreshAllowedStamps(state);
+            StampUnlocked?.Invoke(stamp);
+            ChannelsChanged?.Invoke();
+            StateChanged?.Invoke();
+            return true;
         }
+
+        public void UnlockStamp(ChatStamp stamp) => TrySaveStamp(stamp);
 
         public int GetThreadCompletionCount(string threadId) =>
             !string.IsNullOrWhiteSpace(threadId) && _threadCompletionCounts.TryGetValue(threadId, out int count) ? count : 0;
@@ -149,31 +364,45 @@ namespace WWChat
         public int CheckAutoDeliverThreads()
         {
             int started = 0;
-            var bestByChannel = new Dictionary<string, ChatThread>(StringComparer.Ordinal);
+            bool eligibilityReset = false;
+            Dictionary<string, ChatThread> bestByChannel = null;
+            _autoDeliverTimer = AutoDeliverCheckInterval;
 
-            for (int i = 0; i < _database.Threads.Count; i++)
+            foreach (var thread in _autoDeliverThreads)
             {
-                var thread = _database.Threads[i];
-                if (thread == null || !thread.AutoDeliverWhenEligible || thread.Channel == null)
-                    continue;
-
                 var state = GetChannelState(thread.Channel);
-                if (state == null || state.HasActiveThread || state.IsBusySending)
+                if (state == null || !_unlockedChannelIds.Contains(state.Channel.Id))
                     continue;
 
                 if (!CanStartThread(thread))
+                {
+                    eligibilityReset |= _autoDeliveredWhileEligible.Remove(thread.Id);
+                    continue;
+                }
+
+                if (state.HasActiveThread || state.IsBusySending || _autoDeliveredWhileEligible.Contains(thread.Id))
                     continue;
 
+                bestByChannel ??= new Dictionary<string, ChatThread>(StringComparer.Ordinal);
                 if (!bestByChannel.TryGetValue(thread.Channel.Id, out var existing) || thread.Priority > existing.Priority)
                     bestByChannel[thread.Channel.Id] = thread;
             }
 
-            foreach (var kvp in bestByChannel)
+            if (bestByChannel != null)
             {
-                if (TryStartThread(kvp.Value))
-                    started++;
+                foreach (var thread in bestByChannel.Values)
+                {
+                    if (thread.PlayLimit != 1)
+                        _autoDeliveredWhileEligible.Add(thread.Id);
+                    if (TryStartThread(thread))
+                        started++;
+                    else
+                        _autoDeliveredWhileEligible.Remove(thread.Id);
+                }
             }
 
+            if (eligibilityReset)
+                StateChanged?.Invoke();
             return started;
         }
 
@@ -189,7 +418,7 @@ namespace WWChat
             if (state == null)
                 return false;
 
-            if (!force && (state.HasActiveThread || !CanStartThread(thread)))
+            if (!force && (state.HasActiveThread || state.IsBusySending || !CanStartThread(thread)))
                 return false;
 
             state.DeliveryQueue.Clear();
@@ -202,6 +431,7 @@ namespace WWChat
 
             state.ActiveThread = thread;
             EnterBlock(state, thread.FindBlock(null));
+            StateChanged?.Invoke();
             return true;
         }
 
@@ -236,8 +466,14 @@ namespace WWChat
             }
             if (!string.IsNullOrWhiteSpace(chosen.EffectiveSendText))
             {
-                AppendRuntimeMessage(state, ChatMessageKind.Text, player, true, string.Empty,
-                    chosen.EffectiveSendText, null, null, 0f, null, null);
+                string sendKey = state.ActiveThread != null && state.ActiveBlock != null
+                    ? ChatLocalizationKeys.ChoiceSendText(state.ActiveThread.Id, state.ActiveBlock.Id, chosen.Id)
+                    : string.Empty;
+                string localizedSend = ResolveText(sendKey, chosen.EffectiveSendText);
+                var sent = AppendRuntimeMessage(state, ChatMessageKind.Text, player, true, string.Empty,
+                    localizedSend, null, null, 0f, null, null);
+                if (sent != null)
+                    sent.LocalizationKey = sendKey;
             }
 
             ApplyEffects(chosen.Effects, state.Channel);
@@ -247,6 +483,7 @@ namespace WWChat
             else
                 FinishActiveThread(state);
 
+            StateChanged?.Invoke();
             return true;
         }
 
@@ -259,7 +496,7 @@ namespace WWChat
             // Case 1: Thread is explicitly waiting for a stamp reply
             if (state.WaitMode == ChatWaitMode.WaitingForStamp && state.ActiveBlock != null)
             {
-                if (state.MutableAllowedStamps.Count > 0 && !state.MutableAllowedStamps.Contains(stamp))
+                if (state.RestrictsReplyStamps && !state.MutableAllowedStamps.Contains(stamp))
                     return false;
 
                 state.WaitMode = ChatWaitMode.None;
@@ -282,6 +519,7 @@ namespace WWChat
                 {
                     FinishActiveThread(state);
                 }
+                StateChanged?.Invoke();
                 return true;
             }
 
@@ -303,12 +541,10 @@ namespace WWChat
                 {
                     for (int i = 0; i < reaction.Replies.Count; i++)
                     {
-                        bool isLast = i == reaction.Replies.Count - 1;
                         state.DeliveryQueue.Enqueue(new ChatQueuedDelivery
                         {
                             Node = reaction.Replies[i],
-                            IsBlockFinal = false,
-                            OnAfterDelivered = isLast ? () => TryRunPendingChainThread(state) : null
+                            Source = new ChatMessageSource { ReactionId = reaction.Id, NodeId = reaction.Replies[i]?.Id, NodeIndex = i }
                         });
                     }
                     PumpDeliveryQueue(state);
@@ -319,6 +555,7 @@ namespace WWChat
                 }
             }
 
+            StateChanged?.Invoke();
             return true;
         }
 
@@ -330,9 +567,11 @@ namespace WWChat
             if (deltaSeconds <= 0f)
                 return;
 
+            bool stateChanged = false;
             foreach (var state in _channels.Values)
             {
                 bool dirty = false;
+                var waitingBlock = state.WaitMode == ChatWaitMode.None ? null : state.ActiveBlock;
 
                 // 1. Pending read receipts ("已读")
                 for (int i = state.PendingReads.Count - 1; i >= 0; i--)
@@ -343,6 +582,7 @@ namespace WWChat
                     {
                         pr.Message.IsRead = true;
                         state.PendingReads.RemoveAt(i);
+                        MessageUpdated?.Invoke(state, pr.Message);
                         dirty = true;
                     }
                     else
@@ -360,6 +600,7 @@ namespace WWChat
                     {
                         rec.Message.IsRecalled = true;
                         state.PendingRecalls.RemoveAt(i);
+                        MessageUpdated?.Invoke(state, rec.Message);
                         dirty = true;
                     }
                     else
@@ -375,12 +616,14 @@ namespace WWChat
                     if (state.DeliveryTimer <= 0f)
                     {
                         DeliverCurrent(state);
+                        stateChanged = true;
                         dirty = false; // DeliverCurrent already notified listeners
                     }
                 }
 
                 // 4. Ignored / timeout branch while waiting for player reply
-                if (state.WaitMode != ChatWaitMode.None && state.ActiveBlock != null && state.ActiveBlock.TimeoutSeconds > 0f)
+                if (waitingBlock != null && waitingBlock == state.ActiveBlock &&
+                    state.WaitMode != ChatWaitMode.None && waitingBlock.TimeoutSeconds > 0f)
                 {
                     state.WaitTimeoutRemaining -= deltaSeconds;
                     if (state.WaitTimeoutRemaining <= 0f)
@@ -393,137 +636,28 @@ namespace WWChat
                             EnterBlock(state, state.ActiveThread?.FindBlock(timeoutTarget));
                         else
                             FinishActiveThread(state);
+                        stateChanged = true;
                         dirty = false;
                     }
                 }
 
                 if (dirty)
                 {
+                    stateChanged = true;
                     ChannelUpdated?.Invoke(state);
                     ChannelsChanged?.Invoke();
                 }
             }
-        }
 
-        public ChatSaveData CaptureState()
-        {
-            var save = new ChatSaveData
-            {
-                UnlockedStampIds = _unlockedStampIds.ToList()
-            };
+            if (stateChanged)
+                StateChanged?.Invoke();
 
-            foreach (var kvp in _threadCompletionCounts)
+            if (AutoDeliverCheckInterval > 0f)
             {
-                save.ThreadProgress.Add(new ChatThreadProgressRecord
-                {
-                    ThreadId = kvp.Key,
-                    Count = kvp.Value
-                });
+                _autoDeliverTimer -= deltaSeconds;
+                if (_autoDeliverTimer <= 0f)
+                    CheckAutoDeliverThreads();
             }
-
-            foreach (var state in _channels.Values)
-            {
-                var chSave = new ChatChannelSaveData
-                {
-                    ChannelId = state.Channel.Id,
-                    UnreadCount = state.UnreadCount,
-                    LastActivityTick = state.LastActivityTick,
-                    LastTimestampText = state.LastTimestampText
-                };
-
-                for (int i = 0; i < state.MutableMessages.Count; i++)
-                {
-                    var m = state.MutableMessages[i];
-                    chSave.Messages.Add(new ChatMessageSaveData
-                    {
-                        MessageId = m.MessageId,
-                        Kind = (int)m.Kind,
-                        SenderId = m.Sender ? m.Sender.Id : string.Empty,
-                        IsFromPlayer = m.IsFromPlayer,
-                        AvatarVariantKey = m.AvatarVariantKey,
-                        Text = m.Text,
-                        StampId = m.Stamp ? m.Stamp.Id : string.Empty,
-                        TimestampText = m.TimestampText,
-                        OrderTick = m.OrderTick,
-                        IsRead = m.IsRead,
-                        IsRecalled = m.IsRecalled,
-                        RecallNotice = m.RecallNotice
-                    });
-                }
-
-                save.Channels.Add(chSave);
-            }
-
-            return save;
-        }
-
-        public void RestoreState(ChatSaveData save)
-        {
-            InitializeFromDatabase();
-            _threadCompletionCounts.Clear();
-            _lastReactionByChannel.Clear();
-            OpenChannelId = null;
-
-            if (save != null)
-            {
-                if (save.UnlockedStampIds != null)
-                {
-                    foreach (string id in save.UnlockedStampIds)
-                    {
-                        if (!string.IsNullOrWhiteSpace(id))
-                            _unlockedStampIds.Add(id);
-                    }
-                }
-
-                if (save.ThreadProgress != null)
-                {
-                    foreach (var rec in save.ThreadProgress)
-                    {
-                        if (rec != null && !string.IsNullOrWhiteSpace(rec.ThreadId) && rec.Count > 0)
-                            _threadCompletionCounts[rec.ThreadId] = rec.Count;
-                    }
-                }
-
-                if (save.Channels != null)
-                {
-                    foreach (var chSave in save.Channels)
-                    {
-                        if (chSave == null || !_channels.TryGetValue(chSave.ChannelId ?? string.Empty, out var state))
-                            continue;
-
-                        state.UnreadCount = Mathf.Max(0, chSave.UnreadCount);
-                        state.LastActivityTick = chSave.LastActivityTick;
-                        state.LastTimestampText = chSave.LastTimestampText ?? string.Empty;
-                        state.MutableMessages.Clear();
-
-                        if (chSave.Messages != null)
-                        {
-                            foreach (var ms in chSave.Messages)
-                            {
-                                if (ms == null) continue;
-                                var sender = _database.FindContactById(ms.SenderId);
-                                var stamp = _database.FindStampById(ms.StampId);
-                                state.MutableMessages.Add(new ChatRuntimeMessage(
-                                    ms.MessageId,
-                                    (ChatMessageKind)ms.Kind,
-                                    sender,
-                                    ms.IsFromPlayer,
-                                    ms.AvatarVariantKey,
-                                    ms.Text,
-                                    stamp,
-                                    null,
-                                    ms.TimestampText,
-                                    ms.OrderTick,
-                                    ms.IsRead,
-                                    ms.IsRecalled,
-                                    ms.RecallNotice));
-                            }
-                        }
-                    }
-                }
-            }
-
-            ChannelsChanged?.Invoke();
         }
 
         private void EnterBlock(ChatChannelState state, ChatBlock block)
@@ -550,7 +684,13 @@ namespace WWChat
                 state.DeliveryQueue.Enqueue(new ChatQueuedDelivery
                 {
                     Node = block.Messages[i],
-                    IsBlockFinal = i == block.Messages.Count - 1
+                    Source = new ChatMessageSource
+                    {
+                        ThreadId = state.ActiveThread?.Id,
+                        BlockId = block.Id,
+                        NodeId = block.Messages[i]?.Id,
+                        NodeIndex = i
+                    }
                 });
             }
 
@@ -566,32 +706,34 @@ namespace WWChat
             state.CurrentDelivery = next;
             state.HasCurrentDelivery = true;
             state.DeliveryTimer = next.Node != null ? next.Node.DelaySeconds : 0f;
+            RefreshTypingContact(state);
 
-            var sender = ResolveSender(state.Channel, next.Node);
+            if (state.DeliveryTimer <= 0.001f)
+                DeliverCurrent(state);
+            else if (string.Equals(OpenChannelId, state.Channel.Id, StringComparison.Ordinal))
+                ChannelUpdated?.Invoke(state);
+        }
+
+        private void RefreshTypingContact(ChatChannelState state)
+        {
+            var node = state.CurrentDelivery.Node;
+            var sender = ResolveSender(state.Channel, node);
             // Only Direct (1-on-1) chats show "typing..." — Group chats never show typing indicators.
-            bool showTyping = next.Node != null &&
-                              next.Node.ShowTypingIndicator &&
+            bool showTyping = node != null &&
+                              node.ShowTypingIndicator &&
                               state.Channel != null &&
                               state.Channel.Kind == ChatChannelKind.Direct &&
-                              next.Node.Kind != ChatMessageKind.SystemNotice &&
+                              node.Kind != ChatMessageKind.SystemNotice &&
                               (sender == null || !sender.IsPlayer) &&
                               state.DeliveryTimer > 0.02f;
 
             state.TypingContact = showTyping ? sender : null;
-
-            if (state.DeliveryTimer <= 0.001f)
-            {
-                DeliverCurrent(state);
-            }
-            else if (showTyping && string.Equals(OpenChannelId, state.Channel.Id, StringComparison.Ordinal))
-            {
-                ChannelUpdated?.Invoke(state);
-            }
         }
 
         private void DeliverCurrent(ChatChannelState state)
         {
             var delivery = state.CurrentDelivery;
+            var activeBlock = state.ActiveBlock;
             state.HasCurrentDelivery = false;
             state.TypingContact = null;
 
@@ -600,31 +742,42 @@ namespace WWChat
             {
                 var sender = ResolveSender(state.Channel, node);
                 bool isPlayer = sender != null && sender.IsPlayer && node.Kind != ChatMessageKind.SystemNotice;
-                AppendRuntimeMessage(
+                string locKey = ResolveSourceKey(delivery.Source);
+                string resolvedText = ResolveText(locKey, node.Text);
+                string resolvedRecall = ResolveText(ChatLocalizationKeys.RecallNotice(delivery.Source), node.RecallNotice);
+                var deliveredMsg = AppendRuntimeMessage(
                     state,
                     node.Kind,
                     sender,
                     isPlayer,
                     node.AvatarVariantKey,
-                    node.Text,
+                    resolvedText,
                     node.Stamp,
                     node.Image,
                     node.RecallAfterSeconds,
-                    node.RecallNotice,
-                    node.SoundEffect);
+                    resolvedRecall,
+                    node.SoundEffect,
+                    delivery.Source);
+                if (deliveredMsg != null)
+                    deliveredMsg.LocalizationKey = locKey;
 
                 ApplyEffects(node.Effects, state.Channel);
             }
 
-            delivery.OnAfterDelivered?.Invoke();
+            if (state.HasCurrentDelivery || state.ActiveBlock != activeBlock)
+                return;
 
             if (state.DeliveryQueue.Count > 0)
             {
                 PumpDeliveryQueue(state);
             }
-            else if (delivery.IsBlockFinal && state.ActiveBlock != null)
+            else if (activeBlock != null)
             {
-                ResolveBlockEnding(state, state.ActiveBlock);
+                ResolveBlockEnding(state, activeBlock);
+            }
+            else
+            {
+                TryRunPendingChainThread(state);
             }
         }
 
@@ -669,17 +822,8 @@ namespace WWChat
                     break;
 
                 case ChatBlockEndingKind.WaitForStamp:
-                    state.MutableAllowedStamps.Clear();
-                    if (block.AllowedStamps != null)
-                    {
-                        for (int i = 0; i < block.AllowedStamps.Count; i++)
-                        {
-                            var s = block.AllowedStamps[i];
-                            if (s != null && IsStampUnlocked(s))
-                                state.MutableAllowedStamps.Add(s);
-                        }
-                    }
                     state.WaitMode = ChatWaitMode.WaitingForStamp;
+                    RefreshAllowedStamps(state);
                     state.WaitTimeoutRemaining = block.TimeoutSeconds;
                     ChannelUpdated?.Invoke(state);
                     ChannelsChanged?.Invoke();
@@ -689,6 +833,14 @@ namespace WWChat
                     FinishActiveThread(state);
                     break;
             }
+        }
+
+        private void RefreshAllowedStamps(ChatChannelState state)
+        {
+            state.MutableAllowedStamps.Clear();
+            foreach (var stamp in state.ActiveBlock.AllowedStamps)
+                if (IsStampUnlocked(stamp))
+                    state.MutableAllowedStamps.Add(stamp);
         }
 
         private void FinishActiveThread(ChatChannelState state)
@@ -721,7 +873,7 @@ namespace WWChat
             TryStartThread(targetId, force: false);
         }
 
-        private void AppendRuntimeMessage(
+        private ChatRuntimeMessage AppendRuntimeMessage(
             ChatChannelState state,
             ChatMessageKind kind,
             ChatContact sender,
@@ -732,7 +884,8 @@ namespace WWChat
             Sprite image,
             float recallAfterSeconds,
             string recallNotice,
-            AudioClip sfx)
+            AudioClip sfx,
+            ChatMessageSource source = default)
         {
             long tick = _clock.GetOrderTick();
             string ts = _clock.FormatNow();
@@ -751,9 +904,10 @@ namespace WWChat
                 tick,
                 initiallyRead,
                 false,
-                recallNotice);
+                recallNotice) { Source = source };
 
             state.MutableMessages.Add(msg);
+            TrimChannelHistory(state);
 
             // Only real chat messages (not system notices) update channel activity order & timestamp.
             // Incoming unread red-dot increment and floating to top happen atomically on message delivery.
@@ -793,6 +947,37 @@ namespace WWChat
             MessageReceived?.Invoke(state, msg);
             ChannelUpdated?.Invoke(state);
             ChannelsChanged?.Invoke();
+            return msg;
+        }
+
+        private void TrimChannelHistory(ChatChannelState state)
+        {
+            if (MaxMessagesPerChannel <= 0 || state.MutableMessages.Count <= MaxMessagesPerChannel)
+                return;
+
+            int excess = state.MutableMessages.Count - MaxMessagesPerChannel;
+            var removed = new HashSet<ChatRuntimeMessage>();
+            for (int i = 0; i < excess; i++)
+                removed.Add(state.MutableMessages[i]);
+
+            state.MutableMessages.RemoveRange(0, excess);
+
+            for (int i = state.PendingReads.Count - 1; i >= 0; i--)
+                if (removed.Contains(state.PendingReads[i].Message))
+                    state.PendingReads.RemoveAt(i);
+
+            for (int i = state.PendingRecalls.Count - 1; i >= 0; i--)
+                if (removed.Contains(state.PendingRecalls[i].Message))
+                    state.PendingRecalls.RemoveAt(i);
+        }
+
+        private static string ResolveSourceKey(ChatMessageSource source)
+        {
+            if (!string.IsNullOrEmpty(source.ReactionId) && !string.IsNullOrEmpty(source.NodeId))
+                return ChatLocalizationKeys.ReactionMessage(source.ReactionId, source.NodeId);
+            if (!string.IsNullOrEmpty(source.ThreadId) && !string.IsNullOrEmpty(source.BlockId) && !string.IsNullOrEmpty(source.NodeId))
+                return ChatLocalizationKeys.ThreadMessage(source.ThreadId, source.BlockId, source.NodeId);
+            return string.Empty;
         }
 
         private ChatContact ResolveSender(ChatChannel channel, ChatMessageNode node)

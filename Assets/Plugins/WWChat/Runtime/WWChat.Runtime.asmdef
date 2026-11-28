@@ -1,4 +1,7 @@
 {
     "name": "WWChat.Runtime",
-    "rootNamespace": "WWChat"
+    "rootNamespace": "WWChat",
+    "references": [
+        "Unity.TextMeshPro"
+    ]
 }

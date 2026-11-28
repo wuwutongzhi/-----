@@ -15,6 +15,10 @@ namespace WWDialogue
         private int _lastDisplayedLine = -1;
 
         public DialogueDatabase Database => _database;
+        /// <summary>
+        /// Optional pluggable text localizer. When null, authored dialogue text is returned directly.
+        /// </summary>
+        public IDialogueTextLocalizer Localizer { get; set; }
         public DialogueEntry ActiveEntry { get; private set; }
         public DialogueConversation ActiveConversation { get; private set; }
         public string ActiveProgressId { get; private set; }
@@ -33,11 +37,36 @@ namespace WWDialogue
         public event Action<string, DialogueLineContext> SignalRaised;
         public event Action<DialogueConversation, string, DialogueEndReason> Ended;
 
-        public DialogueService(DialogueDatabase database = null, IDialogueConditions conditions = null)
+        public DialogueService(
+            DialogueDatabase database = null,
+            IDialogueConditions conditions = null,
+            IDialogueTextLocalizer localizer = null)
         {
             _database = database;
             _conditions = conditions;
+            Localizer = localizer;
             History = _history.AsReadOnly();
+        }
+
+        public string ResolveText(string key, string fallbackText)
+        {
+            if (Localizer == null || string.IsNullOrEmpty(key))
+                return fallbackText ?? string.Empty;
+            string resolved = Localizer.Resolve(key, fallbackText);
+            return resolved ?? fallbackText ?? string.Empty;
+        }
+
+        public string ResolveSpeakerName(DialogueCharacter speaker)
+        {
+            if (speaker == null) return string.Empty;
+            string fallback = string.IsNullOrWhiteSpace(speaker.DisplayName) ? speaker.name : speaker.DisplayName;
+            return ResolveText(DialogueLocalizationKeys.CharacterName(speaker), fallback);
+        }
+
+        public string ResolveLineText(DialogueConversation conversation, DialogueLine line, int lineIndex)
+        {
+            if (line == null) return string.Empty;
+            return ResolveText(DialogueLocalizationKeys.LineText(conversation, line, lineIndex), line.Text);
         }
 
         public bool TryInteract(DialogueCharacter owner, DialogueTrigger trigger = DialogueTrigger.Click) =>
@@ -149,6 +178,9 @@ namespace WWDialogue
             if (worldAnchor == null)
                 worldAnchor = fallbackWorldAnchor;
 
+            string speakerName = ResolveSpeakerName(line.Speaker);
+            string displayText = ResolveLineText(ActiveConversation, line, CurrentLineIndex);
+
             return new DialogueLineContext(
                 this,
                 ActiveConversation,
@@ -162,7 +194,9 @@ namespace WWDialogue
                 worldAnchor,
                 ActiveConversation.IsBlocking,
                 autoAdvance,
-                autoDuration);
+                autoDuration,
+                speakerName,
+                displayText);
         }
 
         public void MarkCurrentLineDisplayed()
@@ -174,8 +208,9 @@ namespace WWDialogue
             if (line == null)
                 return;
 
-            string speakerName = line.Speaker ? line.Speaker.DisplayName : string.Empty;
-            _history.Add(new DialogueHistoryEntry(speakerName ?? string.Empty, line.Text ?? string.Empty));
+            string speakerName = ResolveSpeakerName(line.Speaker);
+            string displayText = ResolveLineText(ActiveConversation, line, CurrentLineIndex);
+            _history.Add(new DialogueHistoryEntry(speakerName ?? string.Empty, displayText ?? string.Empty));
             _lastDisplayedSession = SessionVersion;
             _lastDisplayedLine = CurrentLineIndex;
         }

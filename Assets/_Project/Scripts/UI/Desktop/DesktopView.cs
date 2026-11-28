@@ -17,6 +17,8 @@ namespace DesktopGame
         [SerializeField] private Button _stage;
         [SerializeField] private Button _game;
         [SerializeField] private Button _chat;
+        [SerializeField] private Button _gallery;
+        [SerializeField] private Button _video;
         [SerializeField] private GameObject _chatUnreadBadge;
         [SerializeField] private TMP_Text _chatUnreadText;
         [SerializeField] private Button _start;
@@ -27,6 +29,8 @@ namespace DesktopGame
         [SerializeField] private Button _browserTask;
         [SerializeField] private Button _stageTask;
         [SerializeField] private Button _chatTask;
+        [SerializeField] private Button _galleryTask;
+        [SerializeField] private Button _videoTask;
         [SerializeField] private GameObject _startMenu;
         [SerializeField] private GameObject _petNotice;
         [SerializeField] private TMP_Text _petNoticeMessage;
@@ -46,10 +50,10 @@ namespace DesktopGame
 
         private const float GridOriginX = 27f;
         private const float GridOriginY = -28f;
-        private const float IconWidth = 124f;
-        private const float IconHeight = 102f;
+        private const float IconWidth = 128f;
+        private const float IconHeight = 114f;
         private const float GridStrideX = 138f;
-        private const float GridStrideY = 115f;
+        private const float GridStrideY = 118f;
         private const float TaskbarReserveHeight = 76f;
 
         private readonly List<GameObject> _spawnedSaveRows = new();
@@ -57,6 +61,7 @@ namespace DesktopGame
         private readonly Dictionary<string, Image> _desktopItemBgs = new(StringComparer.Ordinal);
 
         private RectTransform _desktopItemsLayer;
+        private DesktopThemeConfig _theme;
         private bool _desktopFolderUiInitialized;
         private string _selectedDesktopItemKey;
         private float _nextClockUpdate;
@@ -68,6 +73,7 @@ namespace DesktopGame
         private static readonly Color DesktopIconSelected = new(0.78f, 0.89f, 0.98f, 0.42f);
         private static readonly Color DesktopIconDropHover = new(0.68f, 0.85f, 0.98f, 0.65f);
         private static readonly Color CorruptedIconTint = new(0.96f, 0.62f, 0.62f, 1f);
+        private static readonly Color ArchiveIconTint = new(1.0f, 0.92f, 0.70f, 1f);
 
         public Button Background => _background;
         public Button Computer => _computer;
@@ -76,6 +82,8 @@ namespace DesktopGame
         public Button Stage => _stage;
         public Button Game => _game;
         public Button Chat => _chat;
+        public Button Gallery => _gallery;
+        public Button Video => _video;
         public Button Start => _start;
         public Button Save => _save;
         public Button Shutdown => _shutdown;
@@ -83,6 +91,8 @@ namespace DesktopGame
         public Button BrowserTask => _browserTask;
         public Button StageTask => _stageTask;
         public Button ChatTask => _chatTask;
+        public Button GalleryTask => _galleryTask;
+        public Button VideoTask => _videoTask;
         public Button SaveSlotBackdrop => _saveSlotBackdrop;
         public Button SaveSlotClose => _saveSlotClose;
         public bool IsSaveSlotPanelOpen => _saveSlotPanel != null && _saveSlotPanel.activeSelf;
@@ -101,6 +111,26 @@ namespace DesktopGame
         public event Action DesktopBackgroundLeftClicked;
         public event Action<Vector2> DesktopBackgroundRightClicked;
         public event Action<Button, Vector2> BuiltInIconRightClicked;
+
+        public void SetTheme(DesktopThemeConfig theme)
+        {
+            _theme = theme;
+            if (_theme == null)
+                return;
+
+            var wallpaperTransform = transform.Find("Wallpaper");
+            if (wallpaperTransform != null)
+            {
+                var rawImg = wallpaperTransform.GetComponent<RawImage>();
+                var fitter = wallpaperTransform.GetComponent<AspectRatioFitter>();
+                _theme.ApplyDesktopBackground(rawImg, fitter);
+            }
+
+            if (_startMenu != null)
+                _theme.AttachSoftShadow(_startMenu.transform, spread: 16f, offset: new Vector2(0f, -3f), rounded: true, alphaScale: 0.9f);
+            if (_saveSlotPanel != null)
+                _theme.AttachSoftShadow(_saveSlotPanel.transform, spread: 18f, offset: new Vector2(0f, -5f), rounded: true, alphaScale: 0.95f);
+        }
 
         public void EnsureDesktopFolderUi()
         {
@@ -134,6 +164,8 @@ namespace DesktopGame
             BindBuiltInRightClick(_stage);
             BindBuiltInRightClick(_game);
             BindBuiltInRightClick(_chat);
+            BindBuiltInRightClick(_gallery);
+            BindBuiltInRightClick(_video);
 
             var layerGo = new GameObject("DesktopItemsLayer", typeof(RectTransform));
             layerGo.transform.SetParent(transform, false);
@@ -199,7 +231,8 @@ namespace DesktopGame
             Action<ComputerFileEntry, Vector2> onFileRightClicked,
             Action<ComputerFileEntry, Sprite, PointerEventData> onFileDragBegin,
             Action<PointerEventData> onItemDrag,
-            Action<PointerEventData> onItemDragEnd)
+            Action<PointerEventData> onItemDragEnd,
+            Func<ComputerFileEntry, DesktopFileVisualStyle> resolveFileVisualStyle = null)
         {
             EnsureDesktopFolderUi();
             ClearDesktopItems();
@@ -266,22 +299,46 @@ namespace DesktopGame
                     int col = file.DesktopColumn >= 0 ? file.DesktopColumn : 1;
                     int row = file.DesktopRow >= 0 ? file.DesktopRow : i;
                     string key = "file:" + file.Id;
-                    Color iconTint = file.Kind == ComputerFileKind.Corrupted ? CorruptedIconTint : Color.white;
+                    Color iconTint = file.Kind == ComputerFileKind.Corrupted
+                        ? CorruptedIconTint
+                        : (file.Kind == ComputerFileKind.Archive ? ArchiveIconTint : Color.white);
                     string badgeText = ComputerFileExtensions.GetBadgeText(file.Extension);
                     Color badgeColor = ComputerView.GetExtensionBadgeColor(file.Kind);
+                    Sprite resolvedSprite = fileSprite;
+                    bool enableGlow = false;
+                    Color glowColor = Color.clear;
+
+                    if (resolveFileVisualStyle != null)
+                    {
+                        var style = resolveFileVisualStyle(file);
+                        if (style.HasSpecialVisual)
+                        {
+                            if (style.CustomIconSprite != null)
+                                resolvedSprite = style.CustomIconSprite;
+                            iconTint = style.IconTintColor;
+                            if (style.HasCustomBadgeColor)
+                                badgeColor = style.BadgeColor;
+                            if (!string.IsNullOrWhiteSpace(style.BadgeText))
+                                badgeText = style.BadgeText;
+                            enableGlow = style.EnableGlowOutline;
+                            glowColor = style.GlowOutlineColor;
+                        }
+                    }
 
                     var itemGo = CreateDesktopItemVisual(
                         $"DesktopFile_{file.Id}",
                         file.Name,
                         col,
                         row,
-                        fileSprite,
+                        resolvedSprite,
                         iconTint,
                         badgeText,
                         badgeColor,
                         templateLabel,
                         out var bgImg,
-                        out var pointer);
+                        out var pointer,
+                        enableGlow,
+                        glowColor);
 
                     _desktopItemBgs[key] = bgImg;
                     var captured = file;
@@ -317,7 +374,9 @@ namespace DesktopGame
             Color badgeColor,
             TMP_Text templateLabel,
             out Image bgImg,
-            out FolderIconPointerHandler pointer)
+            out FolderIconPointerHandler pointer,
+            bool enableGlowOutline = false,
+            Color glowOutlineColor = default)
         {
             var itemGo = new GameObject(goName, typeof(RectTransform), typeof(Image), typeof(FolderIconPointerHandler));
             itemGo.transform.SetParent(_desktopItemsLayer, false);
@@ -349,6 +408,29 @@ namespace DesktopGame
             iconImg.raycastTarget = false;
             iconImg.color = iconSprite != null ? iconTint : new Color(0.95f, 0.80f, 0.35f, 1f);
 
+            if (enableGlowOutline)
+            {
+                var haloGo = new GameObject("GlowHalo", typeof(RectTransform), typeof(Image));
+                haloGo.transform.SetParent(itemGo.transform, false);
+                haloGo.transform.SetSiblingIndex(0);
+                var hRect = haloGo.GetComponent<RectTransform>();
+                hRect.anchorMin = new Vector2(0.5f, 1f);
+                hRect.anchorMax = new Vector2(0.5f, 1f);
+                hRect.pivot = new Vector2(0.5f, 1f);
+                hRect.anchoredPosition = new Vector2(0f, -2f);
+                hRect.sizeDelta = new Vector2(69f, 69f);
+                var hImg = haloGo.GetComponent<Image>();
+                hImg.color = new Color(glowOutlineColor.r, glowOutlineColor.g, glowOutlineColor.b, 0.24f);
+                hImg.raycastTarget = false;
+                var hOutline = haloGo.AddComponent<Outline>();
+                hOutline.effectColor = glowOutlineColor;
+                hOutline.effectDistance = new Vector2(2f, -2f);
+
+                var iconOutline = iconGo.AddComponent<Outline>();
+                iconOutline.effectColor = glowOutlineColor;
+                iconOutline.effectDistance = new Vector2(2f, -2f);
+            }
+
             if (!string.IsNullOrEmpty(badgeText))
             {
                 var badgeGo = new GameObject("ExtBadge", typeof(RectTransform), typeof(Image));
@@ -357,7 +439,7 @@ namespace DesktopGame
                 bRect.anchorMin = new Vector2(1f, 0f);
                 bRect.anchorMax = new Vector2(1f, 0f);
                 bRect.pivot = new Vector2(1f, 0f);
-                bRect.anchoredPosition = new Vector2(8f, -2f);
+                bRect.anchoredPosition = new Vector2(8f, 1f);
                 bRect.sizeDelta = new Vector2(44f, 18f);
                 var bImg = badgeGo.GetComponent<Image>();
                 bImg.color = badgeColor;
@@ -386,8 +468,8 @@ namespace DesktopGame
             labelRect.anchorMin = new Vector2(0.5f, 1f);
             labelRect.anchorMax = new Vector2(0.5f, 1f);
             labelRect.pivot = new Vector2(0.5f, 1f);
-            labelRect.anchoredPosition = new Vector2(0f, -69f);
-            labelRect.sizeDelta = new Vector2(IconWidth, 31f);
+            labelRect.anchoredPosition = new Vector2(0f, -70f);
+            labelRect.sizeDelta = new Vector2(IconWidth - 4f, 43f);
 
             var label = labelGo.GetComponent<TextMeshProUGUI>();
             if (templateLabel != null)
@@ -395,18 +477,19 @@ namespace DesktopGame
                 label.font = templateLabel.font;
                 label.fontSharedMaterial = templateLabel.fontSharedMaterial;
                 label.color = templateLabel.color;
-                label.fontSize = templateLabel.fontSize;
+                label.fontSize = Mathf.Min(templateLabel.fontSize, 20f);
                 label.fontStyle = templateLabel.fontStyle;
             }
             else
             {
                 if (PrimaryFont != null) label.font = PrimaryFont;
                 label.color = Color.white;
-                label.fontSize = 24f;
+                label.fontSize = 20f;
             }
             label.alignment = TextAlignmentOptions.Top;
-            label.textWrappingMode = TextWrappingModes.NoWrap;
+            label.textWrappingMode = TextWrappingModes.Normal;
             label.overflowMode = TextOverflowModes.Ellipsis;
+            label.maxVisibleLines = 2;
             label.richText = false;
             label.raycastTarget = false;
             label.text = labelText;
@@ -449,6 +532,8 @@ namespace DesktopGame
             SetBrowserOpen(false);
             SetStageOpen(false);
             SetChatOpen(false);
+            SetGalleryOpen(false);
+            SetVideoOpen(false);
             UpdateClock();
         }
 
@@ -485,6 +570,18 @@ namespace DesktopGame
         {
             if (_chatTask != null)
                 _chatTask.gameObject.SetActive(open);
+        }
+
+        public void SetGalleryOpen(bool open)
+        {
+            if (_galleryTask != null)
+                _galleryTask.gameObject.SetActive(open);
+        }
+
+        public void SetVideoOpen(bool open)
+        {
+            if (_videoTask != null)
+                _videoTask.gameObject.SetActive(open);
         }
 
         public void SetChatUnreadCount(int count)

@@ -11,12 +11,14 @@ namespace DesktopGame
     /// areas pass cleanly through to desktop icons and application windows beneath.
     /// </summary>
     public sealed class PetRaycastImage : RawImage, ICanvasRaycastFilter,
+        IPointerEnterHandler, IPointerExitHandler,
         IPointerDownHandler, IDragHandler, IPointerUpHandler
     {
         private const float DragThresholdPixels = 6f;
 
         private Func<Vector2, bool> _hitTester;
 
+        private bool _isHovered;
         private bool _leftPressed;
         private bool _leftDragging;
         private Vector2 _leftDownPos;
@@ -33,11 +35,58 @@ namespace DesktopGame
         public event Action<Vector2> RightClicked;
         public event Action<float> RightDragged;
 
-        public void SetHitTester(Func<Vector2, bool> hitTester) => _hitTester = hitTester;
+        public void SetHitTester(Func<Vector2, bool> hitTester)
+        {
+            _hitTester = hitTester;
+            if (_hitTester == null)
+            {
+                _isHovered = false;
+                _leftPressed = false;
+                _leftDragging = false;
+                _rightPressed = false;
+                _rightDragging = false;
+                DesktopCursorService.Current?.ClearCursor(this);
+            }
+        }
 
         public bool IsRaycastLocationValid(Vector2 screenPoint, Camera eventCamera)
         {
             return _hitTester != null && _hitTester(screenPoint);
+        }
+
+        public void OnPointerEnter(PointerEventData eventData)
+        {
+            _isHovered = true;
+            RefreshPetCursor();
+        }
+
+        public void OnPointerExit(PointerEventData eventData)
+        {
+            _isHovered = false;
+            RefreshPetCursor();
+        }
+
+        protected override void OnDisable()
+        {
+            base.OnDisable();
+            _isHovered = false;
+            _leftPressed = false;
+            _leftDragging = false;
+            _rightPressed = false;
+            _rightDragging = false;
+            DesktopCursorService.Current?.ClearCursor(this);
+        }
+
+        private void RefreshPetCursor()
+        {
+            if (_leftDragging)
+                DesktopCursorService.Current?.SetCursor(this, DesktopCursorKind.PetGrab, DesktopCursorService.PriorityActiveDrag);
+            else if (_rightDragging)
+                DesktopCursorService.Current?.SetCursor(this, DesktopCursorKind.ResizeHorizontal, DesktopCursorService.PriorityActiveDrag);
+            else if (_isHovered)
+                DesktopCursorService.Current?.SetCursor(this, DesktopCursorKind.PetHover, DesktopCursorService.PriorityPetHover);
+            else
+                DesktopCursorService.Current?.ClearCursor(this);
         }
 
         public void OnPointerDown(PointerEventData eventData)
@@ -63,6 +112,7 @@ namespace DesktopGame
                 if (!_leftDragging && Vector2.Distance(eventData.position, _leftDownPos) >= DragThresholdPixels)
                 {
                     _leftDragging = true;
+                    RefreshPetCursor();
                     LeftDragStarted?.Invoke(_leftDownPos);
                 }
 
@@ -72,7 +122,10 @@ namespace DesktopGame
             else if (_rightPressed && eventData.button == PointerEventData.InputButton.Right)
             {
                 if (!_rightDragging && Vector2.Distance(eventData.position, _rightDownPos) >= DragThresholdPixels)
+                {
                     _rightDragging = true;
+                    RefreshPetCursor();
+                }
 
                 if (_rightDragging)
                     RightDragged?.Invoke(eventData.delta.x);
@@ -86,6 +139,7 @@ namespace DesktopGame
                 bool wasDragging = _leftDragging;
                 _leftPressed = false;
                 _leftDragging = false;
+                RefreshPetCursor();
 
                 if (wasDragging)
                     LeftDragEnded?.Invoke();
@@ -97,6 +151,7 @@ namespace DesktopGame
                 bool wasDragging = _rightDragging;
                 _rightPressed = false;
                 _rightDragging = false;
+                RefreshPetCursor();
 
                 if (!wasDragging)
                     RightClicked?.Invoke(eventData.position);

@@ -20,6 +20,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 2e9dfb9cdeb4e174e8b7f875af0dd933
+    m_Address: Game/UI/VideoViewer
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 310b6d99f2df06e46b8b08ca44ca8f8f
     m_Address: Game/UI/Computer
     m_ReadOnly: 0
@@ -27,6 +32,16 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 9303c4fbe2057e14d9ccb2d50b37fd03
     m_Address: Game/UI/MainMenu
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 9edce0982ca25e048973ab49da37e5d8
+    m_Address: Game/UI/TextEditor
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: a757afad7ef99a845a7cd6751b73189c
+    m_Address: Game/UI/ImageViewer
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0

@@ -172,7 +172,7 @@ namespace WWDialogue
             _card.style.display = DisplayStyle.Flex;
             _layer.style.display = DisplayStyle.Flex;
 
-            _fullText = context.Line.Text ?? string.Empty;
+            _fullText = context.DisplayText ?? string.Empty;
             _elementStarts = ParseTextElements(_fullText);
             _visibleElements = context.EffectiveStyle == DialoguePresentationStyle.BarkSubtitle ? _elementStarts.Length : 0;
             _typingTime = 0f;
@@ -186,7 +186,7 @@ namespace WWDialogue
             _speaker.style.display = showSpeaker ? DisplayStyle.Flex : DisplayStyle.None;
             if (showSpeaker)
             {
-                _speaker.text = string.IsNullOrWhiteSpace(speaker.DisplayName) ? speaker.name : speaker.DisplayName;
+                _speaker.text = context.DisplaySpeakerName;
                 _speaker.style.color = speaker.AccentColor;
             }
 

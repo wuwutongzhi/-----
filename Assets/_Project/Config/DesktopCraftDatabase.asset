@@ -1,0 +1,315 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &-3199239035249082541
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 831157ba59e0a3a44a802429a65ee732, type: 3}
+  m_Name: recipe_1
+  m_EditorClassIdentifier: WWCraft.Runtime::WWCraft.CraftRecipe
+  Id: recipe_1
+  DisplayName: "\u65B0\u914D\u65B9 1"
+  Group: "\u9ED8\u8BA4"
+  Description: 
+  Enabled: 1
+  Priority: 0
+  TriggerMode: 0
+  PoolMatchMode: 1
+  MaxExecutions: 0
+  Ingredients:
+  - MatchMode: 0
+    TargetKey: fbx_vivian_base
+    Count: 1
+    DistinctById: 0
+    Consume: 1
+    CustomParameter: 
+  - MatchMode: 0
+    TargetKey: act_vivian_happy
+    Count: 1
+    DistinctById: 0
+    Consume: 1
+    CustomParameter: 
+  - MatchMode: 0
+    TargetKey: txt_code_glow_driver
+    Count: 1
+    DistinctById: 0
+    Consume: 1
+    CustomParameter: 
+  Conditions: []
+  Outputs:
+  - Id: img_vivian_poster
+    Count: 1
+    Tags: []
+    Chance: 1
+    RollGroup: 
+    Weight: 1
+  Payload:
+    rid: -2
+  references:
+    version: 2
+    RefIds:
+    - rid: -2
+      type: {class: , ns: , asm: }
+--- !u!114 &-1880874949765891215
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 831157ba59e0a3a44a802429a65ee732, type: 3}
+  m_Name: pack_fbx_glow_demo
+  m_EditorClassIdentifier: WWCraft.Runtime::WWCraft.CraftRecipe
+  Id: pack_fbx_glow_demo
+  DisplayName: "\u6A21\u578B\u9A71\u52A8\u793C\u76D2 (.fbx + \u53D1\u5149.txt)"
+  Group: "\u684C\u5BA0\u6253\u5305"
+  Description: "\u684C\u9762\u8054\u8C03\u6D4B\u8BD5\u914D\u65B9\uFF08\u4E25\u683C\u6A21\u5F0F\uFF09\uFF1A\u628A\u300C\u8587\u8587\u5B89\u6A21\u578B.fbx\u300D\u548C\u300C\u53D1\u5149\u9A71\u52A8\u811A\u672C.txt\u300D\u62D6\u5165\u540C\u4E00\u6587\u4EF6\u5939\u5373\u53EF\u6253\u5305\u901A\u8FC7\uFF1B\u82E5\u591A\u585E\u666E\u901A
+    .txt \u4F1A\u88AB\u4E25\u683C\u6A21\u5F0F\u62E6\u622A\u3002"
+  Enabled: 1
+  Priority: 5
+  TriggerMode: 0
+  PoolMatchMode: 1
+  MaxExecutions: 0
+  Ingredients:
+  - MatchMode: 0
+    TargetKey: fbx_vivian_base
+    Count: 1
+    DistinctById: 0
+    Consume: 0
+    CustomParameter: 
+  - MatchMode: 0
+    TargetKey: txt_code_glow_driver
+    Count: 1
+    DistinctById: 0
+    Consume: 0
+    CustomParameter: 
+  Conditions: []
+  Outputs:
+  - Id: zip_vivian_driver
+    Count: 1
+    Tags:
+    - File.Zip
+    Chance: 1
+    RollGroup: 
+    Weight: 1
+  Payload:
+    rid: 6556887647474942027
+  references:
+    version: 2
+    RefIds:
+    - rid: 6556887647474942027
+      type: {class: DesktopPackRecipePayload, ns: DesktopGame, asm: Assembly-CSharp}
+      data:
+        OutputBaseName: "\u8587\u8587\u5B89\u9A71\u52A8\u793C\u76D2"
+        ConsumeSourceFolder: 0
+        ConsumeArchiveOnFeed: 1
+        PetSpeechLine: "\u54C7\uFF01\u4F60\u628A .fbx \u6A21\u578B\u548C\u53D1\u5149\u9A71\u52A8\u4EE3\u7801\u6253\u5305\u597D\u9001\u7ED9\u6211\u5566\uFF0C\u6211\u8D85\u559C\u6B22\u7684~"
+        PetBodyClipId: pose_happy
+        PetFacialClipId: expr_happy
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8bc60e99b1cf88d42af0e1e3427da160, type: 3}
+  m_Name: DesktopCraftDatabase
+  m_EditorClassIdentifier: WWCraft.Runtime::WWCraft.CraftDatabase
+  _databaseName: "\u684C\u5BA0\u6253\u5305\u5408\u6210\u5E93"
+  _materials:
+  - Id: fbx_vivian_base
+    DisplayName: "\u8587\u8587\u5B89\u57FA\u7840\u6A21\u578B"
+    Category: .fbx
+    Tags:
+    - File.Fbx
+    - Asset.Vivian
+    Icon: {fileID: 0}
+    AccentColor: {r: 0.322, g: 0.341, b: 0.788, a: 0.96}
+    Description: 
+    Payload:
+      rid: 6556887647474942028
+  - Id: act_vivian_happy
+    DisplayName: "\u8587\u8587\u5B89\u5F00\u5FC3\u52A8\u4F5C"
+    Category: .act
+    Tags:
+    - File.Act
+    - Asset.Vivian
+    Icon: {fileID: 0}
+    AccentColor: {r: 0.824, g: 0.255, b: 0.486, a: 0.96}
+    Description: 
+    Payload:
+      rid: 6556887647474942029
+  - Id: img_vivian_poster
+    DisplayName: "\u8587\u8587\u5B89\u7EAA\u5FF5\u7167"
+    Category: .img
+    Tags:
+    - File.Img
+    - Asset.Vivian
+    Icon: {fileID: 21300000, guid: f3d8e320a536c1941bc61dd56ac3ebc6, type: 3}
+    AccentColor: {r: 0.067, g: 0.494, b: 0.467, a: 0.95}
+    Description: 
+    Payload:
+      rid: 6556887647474942030
+  - Id: img_vivian_swimsuit
+    DisplayName: "\u8587\u8587\u5B89\u6D77\u8FB9\u6CF3\u88C5\u7167"
+    Category: .img
+    Tags:
+    - File.Img
+    - Asset.Vivian
+    Icon: {fileID: 21300000, guid: 1fc17f20241db88498590008beef9445, type: 3}
+    AccentColor: {r: 0.067, g: 0.494, b: 0.467, a: 0.95}
+    Description: 
+    Payload:
+      rid: 6556887647474942031
+  - Id: img_vivian_logo
+    DisplayName: "\u8587\u8587\u5B89\u5FBD\u7AE0\u56FE"
+    Category: .img
+    Tags:
+    - File.Img
+    - Asset.Vivian
+    Icon: {fileID: 21300000, guid: 2e4a74ac8861909419ad999dab5a7b73, type: 3}
+    AccentColor: {r: 0.067, g: 0.494, b: 0.467, a: 0.95}
+    Description: 
+    Payload:
+      rid: 6556887647474942032
+  - Id: txt_note_builtin
+    DisplayName: "\u5185\u7F6E\u4FBF\u7B3A"
+    Category: .txt
+    Tags:
+    - File.Txt
+    Icon: {fileID: 0}
+    AccentColor: {r: 0.169, g: 0.424, b: 0.69, a: 0.95}
+    Description: 
+    Payload:
+      rid: 6556887647474942033
+  - Id: txt_code_glow_driver
+    DisplayName: "\u53D1\u5149\u9A71\u52A8\u4EE3\u7801\u811A\u672C"
+    Category: "\u2605.txt"
+    Tags:
+    - File.Txt
+    - Code.Verified
+    - Code.Driver
+    Icon: {fileID: 0}
+    AccentColor: {r: 0.08, g: 0.68, b: 0.86, a: 0.98}
+    Description: 
+    Payload:
+      rid: 6556887647474942034
+  _externalLibraries: []
+  _recipes:
+  - {fileID: -3199239035249082541}
+  - {fileID: 6867526582518840067}
+  - {fileID: -1880874949765891215}
+  references:
+    version: 2
+    RefIds:
+    - rid: 6556887647474942028
+      type: {class: DesktopFileMaterialPayload, ns: DesktopGame, asm: Assembly-CSharp}
+      data:
+        BuiltInFileId: 
+        ImageKey: 
+        IconTintColor: {r: 1, g: 1, b: 1, a: 1}
+        UseAccentAsBadgeColor: 1
+        CustomBadgeText: 
+    - rid: 6556887647474942029
+      type: {class: DesktopFileMaterialPayload, ns: DesktopGame, asm: Assembly-CSharp}
+      data:
+        BuiltInFileId: 
+        ImageKey: 
+        IconTintColor: {r: 1, g: 1, b: 1, a: 1}
+        UseAccentAsBadgeColor: 1
+        CustomBadgeText: 
+    - rid: 6556887647474942030
+      type: {class: DesktopFileMaterialPayload, ns: DesktopGame, asm: Assembly-CSharp}
+      data:
+        BuiltInFileId: vivian_poster
+        ImageKey: vivian_combat
+        IconTintColor: {r: 1, g: 1, b: 1, a: 1}
+        UseAccentAsBadgeColor: 0
+        CustomBadgeText: 
+    - rid: 6556887647474942031
+      type: {class: DesktopFileMaterialPayload, ns: DesktopGame, asm: Assembly-CSharp}
+      data:
+        BuiltInFileId: 
+        ImageKey: vivian_swimsuit
+        IconTintColor: {r: 1, g: 1, b: 1, a: 1}
+        UseAccentAsBadgeColor: 0
+        CustomBadgeText: 
+    - rid: 6556887647474942032
+      type: {class: DesktopFileMaterialPayload, ns: DesktopGame, asm: Assembly-CSharp}
+      data:
+        BuiltInFileId: 
+        ImageKey: vivian_logo
+        IconTintColor: {r: 1, g: 1, b: 1, a: 1}
+        UseAccentAsBadgeColor: 0
+        CustomBadgeText: 
+    - rid: 6556887647474942033
+      type: {class: DesktopFileMaterialPayload, ns: DesktopGame, asm: Assembly-CSharp}
+      data:
+        BuiltInFileId: note
+        ImageKey: 
+        IconTintColor: {r: 1, g: 1, b: 1, a: 1}
+        UseAccentAsBadgeColor: 0
+        CustomBadgeText: 
+    - rid: 6556887647474942034
+      type: {class: DesktopSpecialTxtPayload, ns: DesktopGame, asm: Assembly-CSharp}
+      data:
+        Enabled: 1
+        MatchMode: 0
+        IgnoreExtraSpaces: 1
+        IgnoreCase: 0
+        ExpectedCode: 'vivian.unlock("gift_pack");
+
+          return true;'
+        EnableGlowOutline: 1
+        GlowOutlineColor: {r: 0.24, g: 0.88, b: 1, a: 0.96}
+        IconTintColor: {r: 0.84, g: 0.97, b: 1, a: 1}
+        BadgeColor: {r: 0.08, g: 0.68, b: 0.86, a: 0.98}
+        BadgeText: "\u2605TXT"
+        CompileSuccessToast: "\u2726 \u4EE3\u7801\u6821\u9A8C\u901A\u8FC7\uFF01\u5DF2\u751F\u6210\u7279\u6B8A\u53D1\u5149\u811A\u672C\u300C{name}\u300D"
+--- !u!114 &6867526582518840067
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 831157ba59e0a3a44a802429a65ee732, type: 3}
+  m_Name: recipe_2
+  m_EditorClassIdentifier: WWCraft.Runtime::WWCraft.CraftRecipe
+  Id: recipe_2
+  DisplayName: "\u65B0\u914D\u65B9 2"
+  Group: "\u9ED8\u8BA4"
+  Description: 
+  Enabled: 1
+  Priority: 0
+  TriggerMode: 0
+  PoolMatchMode: 1
+  MaxExecutions: 0
+  Ingredients:
+  - MatchMode: 0
+    TargetKey: fbx_vivian_base
+    Count: 1
+    DistinctById: 0
+    Consume: 1
+    CustomParameter: 
+  Conditions: []
+  Outputs: []
+  Payload:
+    rid: -2
+  references:
+    version: 2
+    RefIds:
+    - rid: -2
+      type: {class: , ns: , asm: }

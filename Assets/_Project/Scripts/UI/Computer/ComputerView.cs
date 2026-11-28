@@ -50,12 +50,14 @@ namespace DesktopGame
         private static readonly Color CorruptedPanelBg = new(0.996f, 0.953f, 0.953f, 1f);
         private static readonly Color CorruptedBorder = new(0.902f, 0.635f, 0.635f, 1f);
         private static readonly Color CorruptedIconTint = new(0.96f, 0.62f, 0.62f, 1f);
+        private static readonly Color ArchiveIconTint = new(1.0f, 0.92f, 0.70f, 1f);
 
         private readonly List<GameObject> _spawnedBreadcrumbs = new();
         private readonly List<GameObject> _spawnedTiles = new();
         private readonly Dictionary<string, Image> _tileBackgrounds = new(StringComparer.Ordinal);
 
         private bool _dynamicUiReady;
+        private DesktopThemeConfig _theme;
         private TMP_FontAsset _font;
         private Sprite _folderSprite;
         private Sprite _fileSprite;
@@ -135,11 +137,17 @@ namespace DesktopGame
         public event Action EmptySpaceLeftClicked;
         public event Action<Vector2> EmptySpaceRightClicked;
 
+        public void SetTheme(DesktopThemeConfig theme) => _theme = theme;
+
         public static Color GetExtensionBadgeColor(ComputerFileKind kind) => kind switch
         {
             ComputerFileKind.Text => new Color(0.169f, 0.424f, 0.690f, 0.95f),       // Blue
             ComputerFileKind.Story => new Color(0.451f, 0.298f, 0.729f, 0.95f),      // Purple
             ComputerFileKind.Image => new Color(0.067f, 0.494f, 0.467f, 0.95f),      // Teal
+            ComputerFileKind.Video => new Color(0.745f, 0.247f, 0.365f, 0.95f),      // Crimson / MP4
+            ComputerFileKind.Archive => new Color(0.804f, 0.502f, 0.086f, 0.95f),    // Amber / ZIP
+            ComputerFileKind.Model => new Color(0.322f, 0.341f, 0.788f, 0.95f),      // Indigo / FBX
+            ComputerFileKind.Action => new Color(0.824f, 0.255f, 0.486f, 0.95f),     // Rose / ACT
             _ => new Color(0.765f, 0.196f, 0.196f, 0.95f)                            // Red
         };
 
@@ -179,7 +187,8 @@ namespace DesktopGame
             Action<ComputerFileEntry, Vector2> onFileRightClicked,
             Action<ComputerFileEntry, Sprite, PointerEventData> onFileDragBegin,
             Action<PointerEventData> onFileDrag,
-            Action<PointerEventData> onFileDragEnd)
+            Action<PointerEventData> onFileDragEnd,
+            Func<ComputerFileEntry, DesktopFileVisualStyle> resolveFileVisualStyle = null)
         {
             EnsureDynamicUi();
             _selectedItemKey = null;
@@ -203,7 +212,8 @@ namespace DesktopGame
                 onFileRightClicked,
                 onFileDragBegin,
                 onFileDrag,
-                onFileDragEnd);
+                onFileDragEnd,
+                resolveFileVisualStyle);
         }
 
         public void ShowFileByKind(
@@ -211,7 +221,8 @@ namespace DesktopGame
             ComputerFileEntry file,
             Action<string> onBreadcrumbClicked,
             Action<string> onSaveTextClicked,
-            Action onRenameRequested)
+            Action onRenameRequested,
+            Func<string, Sprite> externalImageResolver = null)
         {
             EnsureDynamicUi();
             _selectedItemKey = null;
@@ -257,7 +268,7 @@ namespace DesktopGame
             }
             else if (isStory)
             {
-                Sprite banner = ResolveImageSprite(file.ImageKey);
+                Sprite banner = externalImageResolver?.Invoke(file.ImageKey) ?? ResolveImageSprite(file.ImageKey);
                 if (_storyBannerFrame != null)
                     _storyBannerFrame.SetActive(banner != null);
                 if (_storyBannerImage != null)
@@ -267,7 +278,7 @@ namespace DesktopGame
             }
             else if (isImage)
             {
-                Sprite img = ResolveImageSprite(file.ImageKey);
+                Sprite img = externalImageResolver?.Invoke(file.ImageKey) ?? ResolveImageSprite(file.ImageKey);
                 if (_imagePreview != null)
                 {
                     _imagePreview.sprite = img;
@@ -313,7 +324,7 @@ namespace DesktopGame
             ClearList(_spawnedTiles);
         }
 
-        private Sprite ResolveImageSprite(string key)
+        public Sprite ResolveImageSprite(string key)
         {
             if (string.IsNullOrEmpty(key) || _imageCatalog == null)
                 return null;
@@ -489,7 +500,7 @@ namespace DesktopGame
             _gridContent.sizeDelta = new Vector2(0f, 0f);
 
             var glg = gridContentGo.GetComponent<GridLayoutGroup>();
-            glg.cellSize = new Vector2(124f, 112f);
+            glg.cellSize = new Vector2(124f, 118f);
             glg.spacing = new Vector2(14f, 14f);
             glg.padding = new RectOffset(4, 4, 6, 16);
             glg.startCorner = GridLayoutGroup.Corner.UpperLeft;
@@ -841,7 +852,10 @@ namespace DesktopGame
             var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
             go.transform.SetParent(parent, false);
             var img = go.GetComponent<Image>();
-            img.color = Color.white;
+            if (_theme != null)
+                _theme.ApplyRoundedFill(img, Color.white, _theme.ButtonCornerMultiplier);
+            else
+                img.color = Color.white;
             var btn = go.GetComponent<Button>();
             btn.targetGraphic = img;
             btn.colors = new ColorBlock
@@ -951,7 +965,10 @@ namespace DesktopGame
             go.transform.SetParent(_breadcrumbContent, false);
 
             bgImage = go.GetComponent<Image>();
-            bgImage.color = Color.white;
+            if (_theme != null)
+                _theme.ApplyRoundedFill(bgImage, Color.white, _theme.ButtonCornerMultiplier);
+            else
+                bgImage.color = Color.white;
 
             var btn = go.GetComponent<Button>();
             btn.targetGraphic = bgImage;
@@ -999,7 +1016,8 @@ namespace DesktopGame
             Action<ComputerFileEntry, Vector2> onFileRightClicked,
             Action<ComputerFileEntry, Sprite, PointerEventData> onFileDragBegin,
             Action<PointerEventData> onFileDrag,
-            Action<PointerEventData> onFileDragEnd)
+            Action<PointerEventData> onFileDragEnd,
+            Func<ComputerFileEntry, DesktopFileVisualStyle> resolveFileVisualStyle = null)
         {
             _tileBackgrounds.Clear();
             ClearList(_spawnedTiles);
@@ -1021,7 +1039,7 @@ namespace DesktopGame
             {
                 for (int i = 0; i < files.Count; i++)
                 {
-                    SpawnFileTile(files[i], onFileDoubleClicked, onFileRightClicked, onFileDragBegin, onFileDrag, onFileDragEnd);
+                    SpawnFileTile(files[i], onFileDoubleClicked, onFileRightClicked, onFileDragBegin, onFileDrag, onFileDragEnd, resolveFileVisualStyle);
                     count++;
                 }
             }
@@ -1071,14 +1089,47 @@ namespace DesktopGame
             Action<ComputerFileEntry, Vector2> onRightClicked,
             Action<ComputerFileEntry, Sprite, PointerEventData> onDragBegin,
             Action<PointerEventData> onDrag,
-            Action<PointerEventData> onDragEnd)
+            Action<PointerEventData> onDragEnd,
+            Func<ComputerFileEntry, DesktopFileVisualStyle> resolveFileVisualStyle = null)
         {
             string key = "file:" + file.Id;
-            Color iconTint = file.Kind == ComputerFileKind.Corrupted ? CorruptedIconTint : Color.white;
+            Color iconTint = file.Kind == ComputerFileKind.Corrupted
+                ? CorruptedIconTint
+                : (file.Kind == ComputerFileKind.Archive ? ArchiveIconTint : Color.white);
             string badgeText = ComputerFileExtensions.GetBadgeText(file.Extension);
             Color badgeColor = GetExtensionBadgeColor(file.Kind);
+            Sprite resolvedSprite = _fileSprite;
+            bool enableGlow = false;
+            Color glowColor = Color.clear;
 
-            var tileGo = CreateIconTileBase($"FileTile_{file.Id}", file.Name, _fileSprite, iconTint, badgeText, badgeColor, out var bgImg, out var pointer);
+            if (resolveFileVisualStyle != null)
+            {
+                var style = resolveFileVisualStyle(file);
+                if (style.HasSpecialVisual)
+                {
+                    if (style.CustomIconSprite != null)
+                        resolvedSprite = style.CustomIconSprite;
+                    iconTint = style.IconTintColor;
+                    if (style.HasCustomBadgeColor)
+                        badgeColor = style.BadgeColor;
+                    if (!string.IsNullOrWhiteSpace(style.BadgeText))
+                        badgeText = style.BadgeText;
+                    enableGlow = style.EnableGlowOutline;
+                    glowColor = style.GlowOutlineColor;
+                }
+            }
+
+            var tileGo = CreateIconTileBase(
+                $"FileTile_{file.Id}",
+                file.Name,
+                resolvedSprite,
+                iconTint,
+                badgeText,
+                badgeColor,
+                out var bgImg,
+                out var pointer,
+                enableGlow,
+                glowColor);
             _tileBackgrounds[key] = bgImg;
 
             var captured = file;
@@ -1109,7 +1160,9 @@ namespace DesktopGame
             string badgeText,
             Color badgeBgColor,
             out Image bgImg,
-            out FolderIconPointerHandler pointer)
+            out FolderIconPointerHandler pointer,
+            bool enableGlowOutline = false,
+            Color glowOutlineColor = default)
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(FolderIconPointerHandler));
             go.transform.SetParent(_gridContent, false);
@@ -1134,6 +1187,29 @@ namespace DesktopGame
             iconImg.preserveAspect = true;
             iconImg.raycastTarget = false;
             iconImg.color = iconSprite != null ? iconTint : CrumbPressed;
+
+            if (enableGlowOutline)
+            {
+                var haloGo = new GameObject("GlowHalo", typeof(RectTransform), typeof(Image));
+                haloGo.transform.SetParent(go.transform, false);
+                haloGo.transform.SetSiblingIndex(0);
+                var hRect = haloGo.GetComponent<RectTransform>();
+                hRect.anchorMin = new Vector2(0.5f, 1f);
+                hRect.anchorMax = new Vector2(0.5f, 1f);
+                hRect.pivot = new Vector2(0.5f, 1f);
+                hRect.anchoredPosition = new Vector2(0f, -4f);
+                hRect.sizeDelta = new Vector2(68f, 68f);
+                var hImg = haloGo.GetComponent<Image>();
+                hImg.color = new Color(glowOutlineColor.r, glowOutlineColor.g, glowOutlineColor.b, 0.24f);
+                hImg.raycastTarget = false;
+                var hOutline = haloGo.AddComponent<Outline>();
+                hOutline.effectColor = glowOutlineColor;
+                hOutline.effectDistance = new Vector2(2f, -2f);
+
+                var iconOutline = iconGo.AddComponent<Outline>();
+                iconOutline.effectColor = glowOutlineColor;
+                iconOutline.effectDistance = new Vector2(2f, -2f);
+            }
 
             if (!string.IsNullOrEmpty(badgeText))
             {
@@ -1165,7 +1241,7 @@ namespace DesktopGame
             labelRect.anchorMax = new Vector2(1f, 0f);
             labelRect.pivot = new Vector2(0.5f, 0f);
             labelRect.anchoredPosition = new Vector2(0f, 4f);
-            labelRect.sizeDelta = new Vector2(-8f, 38f);
+            labelRect.sizeDelta = new Vector2(-6f, 44f);
 
             var label = labelGo.GetComponent<TextMeshProUGUI>();
             ApplyFont(label, 18f, TextPrimary, TextAlignmentOptions.Top);

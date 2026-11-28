@@ -12,6 +12,7 @@
 # Asset Store / Editor temporary captures
 /Assets/Screenshots/
 /Assets/Screenshots.meta
+/DreamOS_UserData/
 
 # Visual Studio / Rider / IDE files
 /.vs/
