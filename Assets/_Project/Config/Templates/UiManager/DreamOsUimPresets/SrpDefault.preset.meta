@@ -1,0 +1,16 @@
+fileFormatVersion: 2
+guid: d69c7a708ed24a2cb19ac15655e40a88
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 2655988077585873504
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 253244
+  packageName: DreamOS - Modern OS UI
+  packageVersion: 3.2.3
+  assetPath: Assets/DreamOS - Complete OS UI/Resources/UI Manager/DreamOS UIM Presets/SRP
+    Default.preset
+  uploadId: 718228

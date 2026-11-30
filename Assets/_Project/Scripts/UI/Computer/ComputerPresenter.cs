@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -37,6 +38,7 @@ namespace DesktopGame
                 View.SidebarDesktop.onClick.AddListener(GoDesktopFolder);
             View.EmptySpaceLeftClicked += OnEmptySpaceLeftClicked;
             View.EmptySpaceRightClicked += OnEmptySpaceRightClicked;
+            View.FileShortcutRequested += OnFileShortcutRequested;
 
             if (_fileSystem != null)
                 _fileSystem.Changed += OnFileSystemChanged;
@@ -61,6 +63,7 @@ namespace DesktopGame
                 View.SidebarDesktop.onClick.RemoveListener(GoDesktopFolder);
             View.EmptySpaceLeftClicked -= OnEmptySpaceLeftClicked;
             View.EmptySpaceRightClicked -= OnEmptySpaceRightClicked;
+            View.FileShortcutRequested -= OnFileShortcutRequested;
             View.ClearDynamicContent();
         }
 
@@ -113,6 +116,7 @@ namespace DesktopGame
             if (_fileSystem == null)
                 return;
 
+            Focus();
             _osOverlay?.HideContextMenu();
             WindowAudio?.Play(DesktopAudioKeys.UiClick);
             _currentFolderId = _fileSystem.FolderExists(folderId) ? folderId : ComputerFileSystemStore.RootId;
@@ -140,6 +144,7 @@ namespace DesktopGame
 
         private void OnEmptySpaceLeftClicked()
         {
+            Focus();
             _osOverlay?.HideContextMenu();
         }
 
@@ -148,10 +153,15 @@ namespace DesktopGame
             if (_osOverlay == null || _fileSystem == null)
                 return;
 
-            _osOverlay.ShowContextMenu(
-                screenPos,
-                new OsContextMenuOption("新建文件夹", () => _fileSystem.CreateFolderAsync(_currentFolderId).Forget()),
-                new OsContextMenuOption("新建文本文档 (.txt)", () => _fileSystem.CreateTextFileAsync(_currentFolderId).Forget()));
+            Focus();
+            string folderId = _currentFolderId;
+            var options = new List<OsContextMenuOption>();
+            if (_fileSystem.CanPasteFile(folderId))
+                options.Add(new OsContextMenuOption("粘贴 (Ctrl+V)", () => PasteFileAsync(folderId).Forget()));
+
+            options.Add(new OsContextMenuOption("新建文件夹", () => _fileSystem.CreateFolderAsync(folderId).Forget()));
+            options.Add(new OsContextMenuOption("新建文本文档 (.txt)", () => _fileSystem.CreateTextFileAsync(folderId).Forget()));
+            _osOverlay.ShowContextMenu(screenPos, options.ToArray());
         }
 
         private void OnFolderRightClicked(ComputerFolderEntry folder, Vector2 screenPos)
@@ -175,7 +185,7 @@ namespace DesktopGame
                 screenPos,
                 new OsContextMenuOption("打开", () => NavigateToFolder(folderId)),
                 new OsContextMenuOption("打包为压缩包 (.zip)", () => _osOverlay.PackFolder(capturedFolder)),
-                new OsContextMenuOption("重命名", () => RequestRenameFolder(folderId, folderName)),
+                new OsContextMenuOption("重命名 (F2)", () => RequestRenameFolder(folderId, folderName)),
                 new OsContextMenuOption("删除", () => _fileSystem.DeleteFolderAsync(folderId).Forget(), isDanger: true));
         }
 
@@ -185,7 +195,7 @@ namespace DesktopGame
                 return;
 
             var captured = file;
-            var options = new System.Collections.Generic.List<OsContextMenuOption>
+            var options = new List<OsContextMenuOption>
             {
                 new("打开", () => OpenFile(captured.Id))
             };
@@ -193,11 +203,45 @@ namespace DesktopGame
             if (captured.Kind == ComputerFileKind.Archive && _osOverlay.IsPetSummoned)
                 options.Add(new OsContextMenuOption("喂给桌宠", () => _osOverlay.FeedArchiveById(captured.Id)));
 
-            options.Add(new OsContextMenuOption("重命名 / 改后缀", () => RequestRenameFile(captured)));
+            options.Add(new OsContextMenuOption("复制 (Ctrl+C)", () => _fileSystem.SetFileClipboard(captured.Id, cut: false)));
+            options.Add(new OsContextMenuOption("剪切 (Ctrl+X)", () => _fileSystem.SetFileClipboard(captured.Id, cut: true)));
+            options.Add(new OsContextMenuOption("重命名 / 改后缀 (F2)", () => RequestRenameFile(captured)));
             if (!captured.IsBuiltIn)
                 options.Add(new OsContextMenuOption("删除", () => _fileSystem.DeleteFileAsync(captured.Id).Forget(), isDanger: true));
 
             _osOverlay.ShowContextMenu(screenPos, options.ToArray());
+        }
+
+        private void OnFileShortcutRequested(ComputerFileShortcut shortcut)
+        {
+            if (_fileSystem == null)
+                return;
+
+            string fileId = View.SelectedFileId;
+            switch (shortcut)
+            {
+                case ComputerFileShortcut.Copy when fileId != null:
+                case ComputerFileShortcut.Cut when fileId != null:
+                    _osOverlay?.HideContextMenu();
+                    _fileSystem.SetFileClipboard(fileId, cut: shortcut == ComputerFileShortcut.Cut);
+                    break;
+                case ComputerFileShortcut.Paste when _fileSystem.CanPasteFile(_currentFolderId):
+                    _osOverlay?.HideContextMenu();
+                    PasteFileAsync(_currentFolderId).Forget();
+                    break;
+                case ComputerFileShortcut.Rename:
+                    if (_fileSystem.TryGetFile(fileId, out var file))
+                        RequestRenameFile(file);
+                    else if (_fileSystem.TryGetFolder(View.SelectedFolderId, out var folder) && !folder.IsBuiltIn)
+                        RequestRenameFolder(folder.Id, folder.Name);
+                    break;
+            }
+        }
+
+        private async UniTask PasteFileAsync(string folderId)
+        {
+            if (await _fileSystem.PasteFileAsync(folderId) == ComputerFilePasteResult.SaveFailed)
+                _osOverlay?.NotifyToast("文件已粘贴，自动存档失败。请手动保存。");
         }
 
         private void OnFolderDragBegin(ComputerFolderEntry folder, Sprite iconSprite, PointerEventData eventData)

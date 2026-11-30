@@ -188,7 +188,7 @@ MonoBehaviour:
   menuItems:
   - itemText: Align to center
     localizationKey: 
-    itemIcon: {fileID: 21300000, guid: 6ff2a1cb39dd88d41b2625e2d7d70d38, type: 3}
+    itemIcon: {fileID: 21300000, guid: 36ee5848b544c8740a22498140a3c2d7, type: 3}
     contextItemType: 0
     onClick:
       m_PersistentCalls:
@@ -207,7 +207,7 @@ MonoBehaviour:
           m_CallState: 2
   - itemText: Disable widget
     localizationKey: 
-    itemIcon: {fileID: 21300000, guid: 2f843117fad432b48a288b203977b27c, type: 3}
+    itemIcon: {fileID: 21300000, guid: e472bef5d40dbce499ede29089e27273, type: 3}
     contextItemType: 0
     onClick:
       m_PersistentCalls:

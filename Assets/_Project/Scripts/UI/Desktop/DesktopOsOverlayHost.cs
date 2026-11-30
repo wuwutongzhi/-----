@@ -84,7 +84,7 @@ namespace DesktopGame
         private RectTransform _contextContent;
 
         // Rename dialog
-        private GameObject _renameBackdrop;
+        private DesktopDialogPresenter _renameDialog;
         private RectTransform _renameCardBorder;
         private TMP_Text _renameTitle;
         private TMP_Text _renameHint;
@@ -92,12 +92,13 @@ namespace DesktopGame
         private Action<string> _renameConfirmCallback;
 
         // Reusable OS Folder Picker dialog (for Gallery, Video Player, Browser Downloads, etc.)
-        private GameObject _folderPickerBackdrop;
+        private DesktopDialogPresenter _folderPickerDialog;
+        private TMP_Text _folderPickerConfirmLabel;
         private TMP_Text _folderPickerTitle;
         private TMP_Text _folderPickerPathText;
         private RectTransform _folderPickerListContent;
         private readonly List<GameObject> _folderPickerRows = new();
-        private readonly Dictionary<string, Image> _folderPickerRowBgs = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, DesktopIconHighlight> _folderPickerRowHighlights = new(StringComparer.Ordinal);
         private string _folderPickerSelectedId;
         private Action<string> _folderPickerConfirmCallback;
 
@@ -502,6 +503,8 @@ namespace DesktopGame
 
         public void Dispose()
         {
+            HideRenameDialog();
+            HideFolderPicker();
             ClearHoveredTarget();
             _draggingItemId = null;
             if (_overlayRoot != null)
@@ -618,104 +621,110 @@ namespace DesktopGame
             bool selectBeforeExtension = false,
             string hintText = null)
         {
-            if (!EnsureOverlayBuilt())
+            if (_renameDialog != null)
                 return;
 
             HideContextMenu();
-            _renameConfirmCallback = onConfirmed;
-            if (_renameTitle != null)
-                _renameTitle.text = string.IsNullOrEmpty(title) ? "重命名" : title;
-            if (_renameInput != null)
-                _renameInput.SetTextWithoutNotify(currentName ?? string.Empty);
-
-            bool hasHint = !string.IsNullOrEmpty(hintText);
-            if (_renameHint != null)
-            {
-                _renameHint.gameObject.SetActive(hasHint);
-                _renameHint.text = hintText ?? string.Empty;
-            }
-            if (_renameCardBorder != null)
-                _renameCardBorder.sizeDelta = new Vector2(468f, hasHint ? 222f : 190f);
-
-            _overlayRoot.SetAsLastSibling();
-            _renameBackdrop.SetActive(true);
-
-            if (_renameInput != null)
-                FocusRenameInputAsync(currentName ?? string.Empty, selectBeforeExtension).Forget();
+            HideFolderPicker();
+            string name = currentName ?? string.Empty;
+            _renameDialog = _ui.Modal<DesktopDialogPresenter>()
+                .With<DesktopDialogPresenter, Action<RectTransform>>(parent =>
+                {
+                    BuildRenameDialogUi(parent);
+                    _renameConfirmCallback = onConfirmed;
+                    _renameTitle.text = string.IsNullOrEmpty(title) ? "重命名" : title;
+                    _renameInput.SetTextWithoutNotify(name);
+                    bool hasHint = !string.IsNullOrEmpty(hintText);
+                    _renameHint.gameObject.SetActive(hasHint);
+                    _renameHint.text = hintText ?? string.Empty;
+                    _renameCardBorder.sizeDelta = new Vector2(468f, hasHint ? 222f : 190f);
+                })
+                .OnAfterShow(dialog => FocusRenameInputAsync(dialog, name, selectBeforeExtension).Forget())
+                .OnAfterHide(OnRenameDialogClosed)
+                .OnShowFailed(OnRenameDialogClosed);
         }
 
-        private async UniTaskVoid FocusRenameInputAsync(string text, bool selectBeforeExtension)
+        private async UniTaskVoid FocusRenameInputAsync(DesktopDialogPresenter dialog, string text, bool selectBeforeExtension)
         {
             await UniTask.Yield();
-            if (_renameInput == null || _renameBackdrop == null || !_renameBackdrop.activeSelf)
+            if (_renameDialog != dialog || _renameInput == null)
                 return;
 
             _renameInput.ActivateInputField();
             _renameInput.Select();
-
-            if (selectBeforeExtension)
+            int dot = selectBeforeExtension ? text.LastIndexOf('.') : -1;
+            if (dot > 0)
             {
-                int dot = text.LastIndexOf('.');
-                if (dot > 0)
-                {
-                    _renameInput.selectionAnchorPosition = 0;
-                    _renameInput.selectionFocusPosition = dot;
-                    _renameInput.caretPosition = dot;
-                }
+                _renameInput.caretPosition = dot;
+                _renameInput.selectionAnchorPosition = 0;
+                _renameInput.selectionFocusPosition = dot;
             }
+        }
+
+        private void OnRenameDialogClosed(DesktopDialogPresenter dialog)
+        {
+            if (_renameDialog != dialog)
+                return;
+
+            _renameDialog = null;
+            _renameConfirmCallback = null;
         }
 
         public void HideRenameDialog()
         {
+            var dialog = _renameDialog;
+            _renameDialog = null;
             _renameConfirmCallback = null;
-            if (_renameBackdrop != null)
-                _renameBackdrop.SetActive(false);
+            dialog?.Hide();
         }
 
-        /// <summary>
-        /// Opens a reusable OS-style local folder picker modal listing all folders in ComputerFileSystemStore.
-        /// Shared by Photo Gallery, Video Player, Browser Downloads, and any future desktop app.
-        /// </summary>
         public void ShowFolderPicker(
             string title,
             string initialFolderId,
             Action<string> onFolderSelected,
             string confirmButtonLabel = "选择此文件夹")
         {
-            if (_fileSystem == null || !EnsureOverlayBuilt())
+            if (_fileSystem == null || _folderPickerDialog != null)
                 return;
 
             HideContextMenu();
             HideRenameDialog();
-
-            _folderPickerConfirmCallback = onFolderSelected;
-            if (_folderPickerTitle != null)
-                _folderPickerTitle.text = string.IsNullOrWhiteSpace(title) ? "选择文件夹" : title;
-
-            var confirmLabel = _folderPickerBackdrop != null
-                ? _folderPickerBackdrop.transform.Find("FolderPickerBorder/FolderPickerCard/ConfirmBtn/Label")?.GetComponent<TMP_Text>()
-                : null;
-            if (confirmLabel != null)
-                confirmLabel.text = string.IsNullOrWhiteSpace(confirmButtonLabel) ? "选择此文件夹" : confirmButtonLabel;
-
-            _folderPickerSelectedId = !string.IsNullOrEmpty(initialFolderId) && _fileSystem.FolderExists(initialFolderId)
-                ? initialFolderId
-                : ComputerFileSystemStore.DownloadsId;
-
-            PopulateFolderPickerRows();
-            SelectFolderPickerItem(_folderPickerSelectedId);
-
             _audio?.Play(DesktopAudioKeys.UiClick);
-            _overlayRoot.SetAsLastSibling();
-            _folderPickerBackdrop.SetActive(true);
+            _folderPickerDialog = _ui.Modal<DesktopDialogPresenter>()
+                .With<DesktopDialogPresenter, Action<RectTransform>>(parent =>
+                {
+                    BuildFolderPickerUi(parent);
+                    _folderPickerConfirmCallback = onFolderSelected;
+                    _folderPickerTitle.text = string.IsNullOrWhiteSpace(title) ? "选择文件夹" : title;
+                    _folderPickerConfirmLabel.text = string.IsNullOrWhiteSpace(confirmButtonLabel) ? "选择此文件夹" : confirmButtonLabel;
+                    _folderPickerSelectedId = !string.IsNullOrEmpty(initialFolderId) && _fileSystem.FolderExists(initialFolderId)
+                        ? initialFolderId : ComputerFileSystemStore.DownloadsId;
+                    PopulateFolderPickerRows();
+                    SelectFolderPickerItem(_folderPickerSelectedId);
+                })
+                .OnAfterHide(OnFolderPickerClosed)
+                .OnShowFailed(OnFolderPickerClosed);
+        }
+
+        private void OnFolderPickerClosed(DesktopDialogPresenter dialog)
+        {
+            if (_folderPickerDialog != dialog)
+                return;
+
+            _folderPickerDialog = null;
+            _folderPickerConfirmCallback = null;
+            _folderPickerRowHighlights.Clear();
+            _folderPickerRows.Clear();
         }
 
         public void HideFolderPicker()
         {
-            _folderPickerConfirmCallback = null;
-            ClearFolderPickerRows();
-            if (_folderPickerBackdrop != null)
-                _folderPickerBackdrop.SetActive(false);
+            var dialog = _folderPickerDialog;
+            if (dialog == null)
+                return;
+
+            OnFolderPickerClosed(dialog);
+            dialog.Hide();
         }
 
         public void BeginFolderDrag(string folderId, string displayName, Sprite iconSprite, PointerEventData eventData)
@@ -1019,8 +1028,6 @@ namespace DesktopGame
             };
 
             BuildContextMenuUi();
-            BuildRenameDialogUi();
-            BuildFolderPickerUi();
             BuildDragGhostUi();
             BuildNotificationStackUi();
             return true;
@@ -1179,23 +1186,10 @@ namespace DesktopGame
             _menuButtons.Clear();
         }
 
-        private void BuildRenameDialogUi()
+        private void BuildRenameDialogUi(RectTransform parent)
         {
-            _renameBackdrop = new GameObject("RenameBackdrop", typeof(RectTransform), typeof(Image), typeof(Button));
-            _renameBackdrop.transform.SetParent(_overlayRoot, false);
-            var bdRect = _renameBackdrop.GetComponent<RectTransform>();
-            bdRect.anchorMin = Vector2.zero;
-            bdRect.anchorMax = Vector2.one;
-            bdRect.offsetMin = Vector2.zero;
-            bdRect.offsetMax = Vector2.zero;
-            _renameBackdrop.GetComponent<Image>().color = new Color(0.06f, 0.12f, 0.19f, 0.34f);
-
-            var bdBtn = _renameBackdrop.GetComponent<Button>();
-            bdBtn.transition = Selectable.Transition.None;
-            bdBtn.onClick.AddListener(HideRenameDialog);
-
             var cardBorder = new GameObject("RenameDialogBorder", typeof(RectTransform), typeof(Image));
-            cardBorder.transform.SetParent(_renameBackdrop.transform, false);
+            cardBorder.transform.SetParent(parent, false);
             _renameCardBorder = cardBorder.GetComponent<RectTransform>();
             _renameCardBorder.anchorMin = new Vector2(0.5f, 0.5f);
             _renameCardBorder.anchorMax = new Vector2(0.5f, 0.5f);
@@ -1226,7 +1220,7 @@ namespace DesktopGame
             else
                 cardImg.color = Color.white;
 
-            var header = new GameObject("Header", typeof(RectTransform), typeof(Image));
+            var header = new GameObject("TitleBar", typeof(RectTransform), typeof(Image));
             header.transform.SetParent(card.transform, false);
             var headerRect = header.GetComponent<RectTransform>();
             headerRect.anchorMin = new Vector2(0f, 1f);
@@ -1324,7 +1318,7 @@ namespace DesktopGame
             _renameHint.raycastTarget = false;
             hintGo.SetActive(false);
 
-            var cancelBtn = CreateDialogButton(card.transform, "CancelBtn", "取消", TextPrimary, AccentBg, AccentHover);
+            var cancelBtn = CreateDialogButton(card.transform, "CancelButton", "取消", TextPrimary, AccentBg, AccentHover);
             var cancelRect = cancelBtn.GetComponent<RectTransform>();
             cancelRect.anchorMin = new Vector2(1f, 0f);
             cancelRect.anchorMax = new Vector2(1f, 0f);
@@ -1333,7 +1327,7 @@ namespace DesktopGame
             cancelRect.sizeDelta = new Vector2(96f, 38f);
             cancelBtn.onClick.AddListener(HideRenameDialog);
 
-            var confirmBtn = CreateDialogButton(card.transform, "ConfirmBtn", "确定", Color.white, NavyBg, new Color(0.16f, 0.28f, 0.42f, 1f));
+            var confirmBtn = CreateDialogButton(card.transform, "ConfirmButton", "确定", Color.white, NavyBg, new Color(0.16f, 0.28f, 0.42f, 1f));
             var confirmRect = confirmBtn.GetComponent<RectTransform>();
             confirmRect.anchorMin = new Vector2(1f, 0f);
             confirmRect.anchorMax = new Vector2(1f, 0f);
@@ -1342,7 +1336,6 @@ namespace DesktopGame
             confirmRect.sizeDelta = new Vector2(96f, 38f);
             confirmBtn.onClick.AddListener(SubmitRename);
 
-            _renameBackdrop.SetActive(false);
         }
 
         private Button CreateDialogButton(Transform parent, string name, string text, Color textColor, Color normalBg, Color hoverBg)
@@ -1390,25 +1383,10 @@ namespace DesktopGame
             cb?.Invoke(value);
         }
 
-        private void BuildFolderPickerUi()
+        private void BuildFolderPickerUi(RectTransform parent)
         {
-            _folderPickerBackdrop = new GameObject("FolderPickerBackdrop", typeof(RectTransform), typeof(Image), typeof(Button));
-            _folderPickerBackdrop.transform.SetParent(_overlayRoot, false);
-            var bdRect = _folderPickerBackdrop.GetComponent<RectTransform>();
-            bdRect.anchorMin = Vector2.zero;
-            bdRect.anchorMax = Vector2.one;
-            bdRect.offsetMin = Vector2.zero;
-            bdRect.offsetMax = Vector2.zero;
-            _folderPickerBackdrop.GetComponent<Image>().color = _theme != null
-                ? _theme.BackdropDimColor
-                : new Color(0f, 0f, 0f, 0.34f);
-
-            var bdBtn = _folderPickerBackdrop.GetComponent<Button>();
-            bdBtn.transition = Selectable.Transition.None;
-            bdBtn.onClick.AddListener(HideFolderPicker);
-
             var borderGo = new GameObject("FolderPickerBorder", typeof(RectTransform), typeof(Image));
-            borderGo.transform.SetParent(_folderPickerBackdrop.transform, false);
+            borderGo.transform.SetParent(parent, false);
             var borderRect = borderGo.GetComponent<RectTransform>();
             borderRect.anchorMin = new Vector2(0.5f, 0.5f);
             borderRect.anchorMax = new Vector2(0.5f, 0.5f);
@@ -1427,7 +1405,7 @@ namespace DesktopGame
             cardGo.GetComponent<Image>().color = AeroTheme.WindowBody;
 
             // Header
-            var headerGo = new GameObject("Header", typeof(RectTransform), typeof(Image));
+            var headerGo = new GameObject("TitleBar", typeof(RectTransform), typeof(Image));
             headerGo.transform.SetParent(cardGo.transform, false);
             var hRect = headerGo.GetComponent<RectTransform>();
             hRect.anchorMin = new Vector2(0f, 1f);
@@ -1514,7 +1492,7 @@ namespace DesktopGame
             // Footer buttons
             var cancelBtn = CreateDialogButton(
                 cardGo.transform,
-                "CancelBtn",
+                "CancelButton",
                 "取消",
                 TextPrimary,
                 AeroTheme.ButtonBottom,
@@ -1529,7 +1507,7 @@ namespace DesktopGame
 
             var confirmBtn = CreateDialogButton(
                 cardGo.transform,
-                "ConfirmBtn",
+                "ConfirmButton",
                 "选择此文件夹",
                 Color.white,
                 AeroTheme.Accent,
@@ -1540,9 +1518,9 @@ namespace DesktopGame
             confirmRect.pivot = new Vector2(1f, 0f);
             confirmRect.anchoredPosition = new Vector2(-16f, 14f);
             confirmRect.sizeDelta = new Vector2(130f, 36f);
+            _folderPickerConfirmLabel = confirmBtn.GetComponentInChildren<TMP_Text>();
             confirmBtn.onClick.AddListener(SubmitFolderPicker);
 
-            _folderPickerBackdrop.SetActive(false);
         }
 
         private void PopulateFolderPickerRows()
@@ -1555,17 +1533,17 @@ namespace DesktopGame
             for (int i = 0; i < folders.Count; i++)
             {
                 var (folder, depth) = folders[i];
-                var rowGo = new GameObject("FolderRow_" + folder.Id, typeof(RectTransform), typeof(Image), typeof(LayoutElement), typeof(FolderIconPointerHandler));
+                var rowGo = new GameObject("FolderRow_" + folder.Id, typeof(RectTransform), typeof(Image),
+                    typeof(LayoutElement), typeof(FolderIconPointerHandler), typeof(DesktopIconHighlight));
                 rowGo.transform.SetParent(_folderPickerListContent, false);
 
                 var le = rowGo.GetComponent<LayoutElement>();
                 le.minHeight = 36f;
                 le.preferredHeight = 36f;
 
-                var bg = rowGo.GetComponent<Image>();
-                bg.color = Color.clear;
-
-                _folderPickerRowBgs[folder.Id] = bg;
+                var highlight = rowGo.GetComponent<DesktopIconHighlight>();
+                highlight.Configure(rowGo.GetComponent<Image>(), onLightSurface: true);
+                _folderPickerRowHighlights[folder.Id] = highlight;
 
                 float indent = 12f + depth * 22f;
 
@@ -1621,10 +1599,10 @@ namespace DesktopGame
         private void SelectFolderPickerItem(string folderId)
         {
             _folderPickerSelectedId = folderId;
-            foreach (var kv in _folderPickerRowBgs)
+            foreach (var kv in _folderPickerRowHighlights)
             {
                 if (kv.Value != null)
-                    kv.Value.color = string.Equals(kv.Key, folderId, StringComparison.Ordinal) ? AeroTheme.SelectionBg : Color.clear;
+                    kv.Value.SetSelected(string.Equals(kv.Key, folderId, StringComparison.Ordinal));
             }
 
             if (_folderPickerPathText != null && _fileSystem != null)
@@ -1643,7 +1621,7 @@ namespace DesktopGame
 
         private void ClearFolderPickerRows()
         {
-            _folderPickerRowBgs.Clear();
+            _folderPickerRowHighlights.Clear();
             for (int i = 0; i < _folderPickerRows.Count; i++)
             {
                 if (_folderPickerRows[i] != null)

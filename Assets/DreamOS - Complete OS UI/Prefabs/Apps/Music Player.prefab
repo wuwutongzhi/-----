@@ -196,7 +196,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: d7d9d609575e51843a912695f423e504, type: 3}
+  m_Sprite: {fileID: 21300000, guid: c5fc020bd602056468003d0acf1f4eee, type: 3}
   m_Type: 0
   m_PreserveAspect: 1
   m_FillCenter: 1
@@ -2602,7 +2602,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: fc7cd26ef9ef59245a539f55ee66541b, type: 3}
+  m_Sprite: {fileID: 21300000, guid: fec0f07e336bffa4bb0776e27767083d, type: 3}
   m_Type: 0
   m_PreserveAspect: 1
   m_FillCenter: 1
@@ -2871,7 +2871,7 @@ MonoBehaviour:
   sortListByName: 1
   playlistSingularLabel: Song
   playlistPluralLabel: Songs
-  notificationIcon: {fileID: 21300000, guid: f9910dc5004d4004eb8043534f900bac, type: 3}
+  notificationIcon: {fileID: 21300000, guid: 80f87c2fd245d734d95ebdfcca8b83fd, type: 3}
   enablePopupNotification: 0
   notificationManager: {fileID: 0}
   duration: 0
@@ -6494,7 +6494,7 @@ PrefabInstance:
     - target: {fileID: 114529723780865840, guid: 748ed269b50faa84fa741b2ad92a4797, type: 3}
       propertyPath: m_Sprite
       value: 
-      objectReference: {fileID: 21300000, guid: fe4dd52dfe2c3184caa86121a8bbe5a6, type: 3}
+      objectReference: {fileID: 21300000, guid: 1fea0da7e7a1d194dac5f2b7584005a1, type: 3}
     - target: {fileID: 114726086120243720, guid: 748ed269b50faa84fa741b2ad92a4797, type: 3}
       propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.size
       value: 2
@@ -7427,7 +7427,7 @@ PrefabInstance:
     - target: {fileID: 114068173818473248, guid: 53832dbc08f2b8c4bb7deb07986c3b0a, type: 3}
       propertyPath: buttonIcon
       value: 
-      objectReference: {fileID: 21300000, guid: 6ed478d921c0abb43a918da59e9953f2, type: 3}
+      objectReference: {fileID: 21300000, guid: 058fcaa1920f6024dbbb1199069464c6, type: 3}
     - target: {fileID: 114068173818473248, guid: 53832dbc08f2b8c4bb7deb07986c3b0a, type: 3}
       propertyPath: buttonText
       value: Settings
@@ -7491,7 +7491,7 @@ PrefabInstance:
     - target: {fileID: 114290906977880230, guid: 53832dbc08f2b8c4bb7deb07986c3b0a, type: 3}
       propertyPath: m_Sprite
       value: 
-      objectReference: {fileID: 21300000, guid: 6ed478d921c0abb43a918da59e9953f2, type: 3}
+      objectReference: {fileID: 21300000, guid: 058fcaa1920f6024dbbb1199069464c6, type: 3}
     - target: {fileID: 114620691439865558, guid: 53832dbc08f2b8c4bb7deb07986c3b0a, type: 3}
       propertyPath: m_text
       value: Settings
@@ -7531,7 +7531,7 @@ PrefabInstance:
     - target: {fileID: 114937723529594964, guid: 53832dbc08f2b8c4bb7deb07986c3b0a, type: 3}
       propertyPath: m_Sprite
       value: 
-      objectReference: {fileID: 21300000, guid: 6ed478d921c0abb43a918da59e9953f2, type: 3}
+      objectReference: {fileID: 21300000, guid: 058fcaa1920f6024dbbb1199069464c6, type: 3}
     - target: {fileID: 114971944157007074, guid: 53832dbc08f2b8c4bb7deb07986c3b0a, type: 3}
       propertyPath: m_text
       value: Settings
@@ -7655,11 +7655,11 @@ PrefabInstance:
     - target: {fileID: 280310015761071179, guid: 53832dbc08f2b8c4bb7deb07986c3b0a, type: 3}
       propertyPath: m_Sprite
       value: 
-      objectReference: {fileID: 21300000, guid: 6ed478d921c0abb43a918da59e9953f2, type: 3}
+      objectReference: {fileID: 21300000, guid: 058fcaa1920f6024dbbb1199069464c6, type: 3}
     - target: {fileID: 3314600910889901288, guid: 53832dbc08f2b8c4bb7deb07986c3b0a, type: 3}
       propertyPath: buttonIcon
       value: 
-      objectReference: {fileID: 21300000, guid: 6ed478d921c0abb43a918da59e9953f2, type: 3}
+      objectReference: {fileID: 21300000, guid: 058fcaa1920f6024dbbb1199069464c6, type: 3}
     - target: {fileID: 3314600910889901288, guid: 53832dbc08f2b8c4bb7deb07986c3b0a, type: 3}
       propertyPath: buttonText
       value: Settings
@@ -7729,7 +7729,7 @@ PrefabInstance:
     - target: {fileID: 114068173818473248, guid: 53832dbc08f2b8c4bb7deb07986c3b0a, type: 3}
       propertyPath: buttonIcon
       value: 
-      objectReference: {fileID: 21300000, guid: fa2501c5d9ce26f42b2346149fee497e, type: 3}
+      objectReference: {fileID: 21300000, guid: 23e6ca9eec1ac3a4b8100a9651280f4c, type: 3}
     - target: {fileID: 114068173818473248, guid: 53832dbc08f2b8c4bb7deb07986c3b0a, type: 3}
       propertyPath: buttonText
       value: Now Playing
@@ -7793,7 +7793,7 @@ PrefabInstance:
     - target: {fileID: 114290906977880230, guid: 53832dbc08f2b8c4bb7deb07986c3b0a, type: 3}
       propertyPath: m_Sprite
       value: 
-      objectReference: {fileID: 21300000, guid: fa2501c5d9ce26f42b2346149fee497e, type: 3}
+      objectReference: {fileID: 21300000, guid: 23e6ca9eec1ac3a4b8100a9651280f4c, type: 3}
     - target: {fileID: 114620691439865558, guid: 53832dbc08f2b8c4bb7deb07986c3b0a, type: 3}
       propertyPath: m_text
       value: Now Playing
@@ -7837,7 +7837,7 @@ PrefabInstance:
     - target: {fileID: 114937723529594964, guid: 53832dbc08f2b8c4bb7deb07986c3b0a, type: 3}
       propertyPath: m_Sprite
       value: 
-      objectReference: {fileID: 21300000, guid: fa2501c5d9ce26f42b2346149fee497e, type: 3}
+      objectReference: {fileID: 21300000, guid: 23e6ca9eec1ac3a4b8100a9651280f4c, type: 3}
     - target: {fileID: 114971944157007074, guid: 53832dbc08f2b8c4bb7deb07986c3b0a, type: 3}
       propertyPath: m_text
       value: Now Playing
@@ -7969,11 +7969,11 @@ PrefabInstance:
     - target: {fileID: 280310015761071179, guid: 53832dbc08f2b8c4bb7deb07986c3b0a, type: 3}
       propertyPath: m_Sprite
       value: 
-      objectReference: {fileID: 21300000, guid: fa2501c5d9ce26f42b2346149fee497e, type: 3}
+      objectReference: {fileID: 21300000, guid: 23e6ca9eec1ac3a4b8100a9651280f4c, type: 3}
     - target: {fileID: 3314600910889901288, guid: 53832dbc08f2b8c4bb7deb07986c3b0a, type: 3}
       propertyPath: buttonIcon
       value: 
-      objectReference: {fileID: 21300000, guid: fa2501c5d9ce26f42b2346149fee497e, type: 3}
+      objectReference: {fileID: 21300000, guid: 23e6ca9eec1ac3a4b8100a9651280f4c, type: 3}
     - target: {fileID: 3314600910889901288, guid: 53832dbc08f2b8c4bb7deb07986c3b0a, type: 3}
       propertyPath: buttonText
       value: Now Playing
@@ -8717,7 +8717,7 @@ PrefabInstance:
     - target: {fileID: 114068173818473248, guid: 53832dbc08f2b8c4bb7deb07986c3b0a, type: 3}
       propertyPath: buttonIcon
       value: 
-      objectReference: {fileID: 21300000, guid: 9e9bd8d2df0c4be4fb54b69c479420a9, type: 3}
+      objectReference: {fileID: 21300000, guid: 87db582ae015ec842be8d14a32a39fbe, type: 3}
     - target: {fileID: 114068173818473248, guid: 53832dbc08f2b8c4bb7deb07986c3b0a, type: 3}
       propertyPath: buttonText
       value: Library
@@ -8777,7 +8777,7 @@ PrefabInstance:
     - target: {fileID: 114290906977880230, guid: 53832dbc08f2b8c4bb7deb07986c3b0a, type: 3}
       propertyPath: m_Sprite
       value: 
-      objectReference: {fileID: 21300000, guid: 9e9bd8d2df0c4be4fb54b69c479420a9, type: 3}
+      objectReference: {fileID: 21300000, guid: 87db582ae015ec842be8d14a32a39fbe, type: 3}
     - target: {fileID: 114620691439865558, guid: 53832dbc08f2b8c4bb7deb07986c3b0a, type: 3}
       propertyPath: m_text
       value: Library
@@ -8817,7 +8817,7 @@ PrefabInstance:
     - target: {fileID: 114937723529594964, guid: 53832dbc08f2b8c4bb7deb07986c3b0a, type: 3}
       propertyPath: m_Sprite
       value: 
-      objectReference: {fileID: 21300000, guid: 9e9bd8d2df0c4be4fb54b69c479420a9, type: 3}
+      objectReference: {fileID: 21300000, guid: 87db582ae015ec842be8d14a32a39fbe, type: 3}
     - target: {fileID: 114971944157007074, guid: 53832dbc08f2b8c4bb7deb07986c3b0a, type: 3}
       propertyPath: m_text
       value: Library
@@ -8945,11 +8945,11 @@ PrefabInstance:
     - target: {fileID: 280310015761071179, guid: 53832dbc08f2b8c4bb7deb07986c3b0a, type: 3}
       propertyPath: m_Sprite
       value: 
-      objectReference: {fileID: 21300000, guid: 9e9bd8d2df0c4be4fb54b69c479420a9, type: 3}
+      objectReference: {fileID: 21300000, guid: 87db582ae015ec842be8d14a32a39fbe, type: 3}
     - target: {fileID: 3314600910889901288, guid: 53832dbc08f2b8c4bb7deb07986c3b0a, type: 3}
       propertyPath: buttonIcon
       value: 
-      objectReference: {fileID: 21300000, guid: 9e9bd8d2df0c4be4fb54b69c479420a9, type: 3}
+      objectReference: {fileID: 21300000, guid: 87db582ae015ec842be8d14a32a39fbe, type: 3}
     - target: {fileID: 3314600910889901288, guid: 53832dbc08f2b8c4bb7deb07986c3b0a, type: 3}
       propertyPath: buttonText
       value: Library
@@ -9422,7 +9422,7 @@ PrefabInstance:
     - target: {fileID: 114068173818473248, guid: 53832dbc08f2b8c4bb7deb07986c3b0a, type: 3}
       propertyPath: buttonIcon
       value: 
-      objectReference: {fileID: 21300000, guid: 3d2a5e435bca08544a65cb4c9c00bf5b, type: 3}
+      objectReference: {fileID: 21300000, guid: 58ecc5a32f4d02844ac497fe564bc659, type: 3}
     - target: {fileID: 114068173818473248, guid: 53832dbc08f2b8c4bb7deb07986c3b0a, type: 3}
       propertyPath: buttonText
       value: Playlists
@@ -9486,7 +9486,7 @@ PrefabInstance:
     - target: {fileID: 114290906977880230, guid: 53832dbc08f2b8c4bb7deb07986c3b0a, type: 3}
       propertyPath: m_Sprite
       value: 
-      objectReference: {fileID: 21300000, guid: 3d2a5e435bca08544a65cb4c9c00bf5b, type: 3}
+      objectReference: {fileID: 21300000, guid: 58ecc5a32f4d02844ac497fe564bc659, type: 3}
     - target: {fileID: 114620691439865558, guid: 53832dbc08f2b8c4bb7deb07986c3b0a, type: 3}
       propertyPath: m_text
       value: Playlists
@@ -9530,7 +9530,7 @@ PrefabInstance:
     - target: {fileID: 114937723529594964, guid: 53832dbc08f2b8c4bb7deb07986c3b0a, type: 3}
       propertyPath: m_Sprite
       value: 
-      objectReference: {fileID: 21300000, guid: 3d2a5e435bca08544a65cb4c9c00bf5b, type: 3}
+      objectReference: {fileID: 21300000, guid: 58ecc5a32f4d02844ac497fe564bc659, type: 3}
     - target: {fileID: 114971944157007074, guid: 53832dbc08f2b8c4bb7deb07986c3b0a, type: 3}
       propertyPath: m_text
       value: Playlists
@@ -9662,11 +9662,11 @@ PrefabInstance:
     - target: {fileID: 280310015761071179, guid: 53832dbc08f2b8c4bb7deb07986c3b0a, type: 3}
       propertyPath: m_Sprite
       value: 
-      objectReference: {fileID: 21300000, guid: 3d2a5e435bca08544a65cb4c9c00bf5b, type: 3}
+      objectReference: {fileID: 21300000, guid: 58ecc5a32f4d02844ac497fe564bc659, type: 3}
     - target: {fileID: 3314600910889901288, guid: 53832dbc08f2b8c4bb7deb07986c3b0a, type: 3}
       propertyPath: buttonIcon
       value: 
-      objectReference: {fileID: 21300000, guid: 3d2a5e435bca08544a65cb4c9c00bf5b, type: 3}
+      objectReference: {fileID: 21300000, guid: 58ecc5a32f4d02844ac497fe564bc659, type: 3}
     - target: {fileID: 3314600910889901288, guid: 53832dbc08f2b8c4bb7deb07986c3b0a, type: 3}
       propertyPath: buttonText
       value: Playlists
@@ -9711,7 +9711,7 @@ PrefabInstance:
     - target: {fileID: 114529723780865840, guid: 748ed269b50faa84fa741b2ad92a4797, type: 3}
       propertyPath: m_Sprite
       value: 
-      objectReference: {fileID: 21300000, guid: ea9b284428fa6324494ffd90111c63cc, type: 3}
+      objectReference: {fileID: 21300000, guid: bb01616325542a3498bd499c8fe1690d, type: 3}
     - target: {fileID: 114726086120243720, guid: 748ed269b50faa84fa741b2ad92a4797, type: 3}
       propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_Target
       value: 
@@ -10026,7 +10026,7 @@ PrefabInstance:
     - target: {fileID: 7082084532601509192, guid: 73d36754218ed574889f20083edb101f, type: 3}
       propertyPath: m_Sprite
       value: 
-      objectReference: {fileID: 21300000, guid: 106a53a6c7877384c8e71db33acdca7e, type: 3}
+      objectReference: {fileID: 21300000, guid: f8d0379265778cf4a9906c18181fdce0, type: 3}
     m_RemovedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 73d36754218ed574889f20083edb101f, type: 3}
 --- !u!224 &6449080793490952866 stripped

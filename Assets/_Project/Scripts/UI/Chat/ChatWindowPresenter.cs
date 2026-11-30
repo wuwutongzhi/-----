@@ -61,7 +61,6 @@ namespace DesktopGame
         private void OnNetworkChanged()
         {
             bool online = _network.IsConnected;
-            View.SetOnline(online);
             if (online)
             {
                 View.BindService(_chatService);

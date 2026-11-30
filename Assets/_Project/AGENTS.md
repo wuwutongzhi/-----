@@ -1,14 +1,14 @@
 # 新游戏项目要求
 
-使用模板后，把已确认的游戏需求填进本文件。本文件适用于 `Assets/_Project` 下的业务实现。框架接入和资源约定见 [根目录 AGENTS.md](../../AGENTS.md)。
+本文件适用于 `Assets/_Project` 下的业务实现。新增功能前阅读 [桌宠新功能接入指南](.agent.md)。框架接入见 [WWFrame 接入指南](../Frame/README.md)。
 
-开始处理 UI 之前，必须阅读并遵循 [UI 开发约定](UI/AGENTS.md)，包括编辑界面 Prefab、界面脚本和场景中的 UI 接入。
+开始处理 UI 之前，必须阅读并遵循 [UI 开发约定](Prefabs/UI/AGENTS.md)，包括编辑界面 Prefab、界面脚本和场景中的 UI 接入。
 ## 项目目录
 
 - `Scenes` 放[启动与主菜单场景 Main.unity](Scenes/Main.unity)与[桌面玩法场景 Desktop.unity](Scenes/Desktop.unity)，`Config` 放 UI 设置、音频目录、`VContainerSettings` 和游戏配置，`Input` 放 Input Actions 资产。
 - 游戏 C# 全放在 `Scripts` 下。`Scripts/Bootstrap` 放全局跨场景根 Scope（`GameLifetimeScope`）与场景导航（`SceneNavigator`），`Scripts/MainMenu` 放主菜单场景 Scope，`Scripts/Gameplay` 按玩法功能组织（含 `DesktopLifetimeScope` 与 `DesktopSession`），`Scripts/UI` 放各页面的 View 和 Presenter。
 - `Art/Models`、`Art/Sprites`、`Art/Textures`、`Art/Materials`、`Art/VFX` 和 `Art/Fonts` 放美术资产。`Animation/Clips` 和 `Animation/Controllers` 放动画片段和 Animator Controller，`Audio/Music` 和 `Audio/SFX` 放音频。
-- `Prefabs/Characters`、`Prefabs/Environment` 和 `Prefabs/Interactables` 放对应的可复用场景物体。`UI` 按页面存放界面 Prefab 和专属界面资产，与 `Scripts/UI` 中的页面命名对应。
+- `Prefabs/Characters`、`Prefabs/Environment` 和 `Prefabs/Interactables` 放对应的可复用场景物体。`Prefabs/UI` 按页面存放界面 Prefab 和专属界面资产，与 `Scripts/UI` 中的页面命名对应。
 - 模板的空目录留给新项目使用。比如宝箱模型放进 `Art/Models`，开箱动画放进 `Animation/Clips`，组装好的宝箱放进 `Prefabs/Interactables`，场景里的宝箱实例归到 `Gameplay` 下的交互物分组。
 
 ## 场景层级

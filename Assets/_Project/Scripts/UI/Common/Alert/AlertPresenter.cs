@@ -29,6 +29,9 @@ namespace DesktopGame
         public static void Show(IUIManager ui, string title, string body, Action confirmed = null)
             => ui.Modal<AlertPresenter>().With(new Message(title, body, confirmed));
 
+        public static void ShowPopup(IUIManager ui, string title, string body, Action confirmed = null)
+            => ui.Popup<AlertPresenter>().With(new Message(title, body, confirmed));
+
         public void Configure(Message message) => _message = message;
 
         protected override void OnBeforeShow()

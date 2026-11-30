@@ -5,7 +5,6 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using WWFrame.Managers.UIManager;
-using WWSave;
 
 namespace DesktopGame
 {
@@ -56,13 +55,6 @@ namespace DesktopGame
         [SerializeField] private Sprite _fileIconSprite;
 
         [Header("OS-Style Manual Save Slot Picker")]
-        [SerializeField] private Button _saveSlotBackdrop;
-        [SerializeField] private GameObject _saveSlotPanel;
-        [SerializeField] private Button _saveSlotClose;
-        [SerializeField] private TMP_Text _saveSlotTitle;
-        [SerializeField] private TMP_Text _saveSlotModeHint;
-        [SerializeField] private RectTransform _saveSlotListContent;
-        [SerializeField] private GameObject _saveSlotItemTemplate;
 
         private const float GridOriginX = 27f;
         private const float GridOriginY = -28f;
@@ -72,7 +64,6 @@ namespace DesktopGame
         private const float GridStrideY = 118f;
         private const float TaskbarReserveHeight = 76f;
 
-        private readonly List<GameObject> _spawnedSaveRows = new();
         private readonly List<GameObject> _spawnedDesktopItems = new();
         private readonly Dictionary<(DesktopTaskKind Kind, int Id), (Button Button, TMP_Text Label)> _windowTasks = new();
 
@@ -85,8 +76,6 @@ namespace DesktopGame
         private float _nextClockUpdate;
         private float _petNoticeUntil;
 
-        private static readonly Color OsRowWhite = new(1f, 1f, 1f, 1f);
-        private static readonly Color OsRowEmpty = new(0.965f, 0.978f, 0.990f, 1f);
         private static readonly Color CorruptedIconTint = new(0.96f, 0.62f, 0.62f, 1f);
         private static readonly Color ArchiveIconTint = new(1.0f, 0.92f, 0.70f, 1f);
 
@@ -108,9 +97,6 @@ namespace DesktopGame
         public Button ComputerTask => _computerTask;
         public Button StageTask => _stageTask;
         public Button ChatTask => _chatTask;
-        public Button SaveSlotBackdrop => _saveSlotBackdrop;
-        public Button SaveSlotClose => _saveSlotClose;
-        public bool IsSaveSlotPanelOpen => _saveSlotPanel != null && _saveSlotPanel.activeSelf;
         public Sprite FolderIconSprite => _folderIconSprite;
         public Sprite FileIconSprite => _fileIconSprite;
 
@@ -134,7 +120,7 @@ namespace DesktopGame
             if (_theme == null)
                 return;
 
-            var wallpaperTransform = transform.Find("Wallpaper");
+            var wallpaperTransform = transform.Find("Container/Content/Wallpaper");
             if (wallpaperTransform != null)
             {
                 var rawImg = wallpaperTransform.GetComponent<RawImage>();
@@ -144,8 +130,6 @@ namespace DesktopGame
 
             if (_startMenu != null)
                 _theme.AttachSoftShadow(_startMenu.transform, spread: 16f, offset: new Vector2(0f, -3f), rounded: true, alphaScale: 0.9f);
-            if (_saveSlotPanel != null)
-                _theme.AttachSoftShadow(_saveSlotPanel.transform, spread: 18f, offset: new Vector2(0f, -5f), rounded: true, alphaScale: 0.95f);
         }
 
         public void EnsureDesktopFolderUi()
@@ -178,22 +162,19 @@ namespace DesktopGame
             foreach (var shortcut in _appShortcuts)
                 BindAppShortcut(shortcut);
 
+            var content = transform.Find("Container/Content");
             var layerGo = new GameObject("DesktopItemsLayer", typeof(RectTransform));
-            layerGo.transform.SetParent(transform, false);
+            layerGo.transform.SetParent(content, false);
             _desktopItemsLayer = layerGo.GetComponent<RectTransform>();
             _desktopItemsLayer.anchorMin = Vector2.zero;
             _desktopItemsLayer.anchorMax = Vector2.one;
             _desktopItemsLayer.offsetMin = Vector2.zero;
             _desktopItemsLayer.offsetMax = Vector2.zero;
 
-            int insertIndex = transform.childCount - 1;
-            var chrome = transform.Find("DesktopChrome");
+            int insertIndex = content.childCount - 1;
+            var chrome = content.Find("DesktopChrome");
             if (chrome != null)
                 insertIndex = Mathf.Min(insertIndex, chrome.GetSiblingIndex());
-            if (_saveSlotBackdrop != null)
-                insertIndex = Mathf.Min(insertIndex, _saveSlotBackdrop.transform.GetSiblingIndex());
-            if (_saveSlotPanel != null)
-                insertIndex = Mathf.Min(insertIndex, _saveSlotPanel.transform.GetSiblingIndex());
             _desktopItemsLayer.SetSiblingIndex(Mathf.Max(0, insertIndex));
         }
 
@@ -551,7 +532,6 @@ namespace DesktopGame
         {
             ClearDesktopItemSelection();
             CloseMenu();
-            HideSaveSlotPanel();
             if (_petNotice != null)
                 _petNotice.SetActive(false);
             SetComputerOpen(false);
@@ -729,95 +709,6 @@ namespace DesktopGame
             _broadbandIcon.color = !ready ? new Color(1f, 1f, 1f, 0.45f)
                 : connected ? new Color(0.69f, 0.95f, 0.80f)
                 : new Color(0.82f, 0.86f, 0.90f);
-        }
-
-        public void ShowSaveSlotPanel(bool loadingGame)
-        {
-            CloseMenu();
-            ClearSaveSlotRows();
-            _saveSlotTitle.text = loadingGame ? "读取存档" : "保存进度";
-            _saveSlotModeHint.text = "正在读取存档列表…";
-            if (_saveSlotBackdrop != null)
-                _saveSlotBackdrop.gameObject.SetActive(true);
-            if (_saveSlotPanel != null)
-                _saveSlotPanel.SetActive(true);
-        }
-
-        public void HideSaveSlotPanel()
-        {
-            if (_saveSlotPanel != null)
-                _saveSlotPanel.SetActive(false);
-            if (_saveSlotBackdrop != null)
-                _saveSlotBackdrop.gameObject.SetActive(false);
-        }
-
-        public void PopulateSaveSlots(IReadOnlyList<ManualSlotInfo> slots, bool isAutoSave, Action<int> save)
-        {
-            ClearSaveSlotRows();
-            _saveSlotModeHint.text = isAutoSave ? "可以将当前进度另外保存到任意手动槽位。" : "请选择要保存到的槽位。";
-
-            foreach (var slot in slots)
-            {
-                SpawnSaveSlotRow(slot.Title, slot.SavedSlot, slot.IsOccupied ? "覆盖保存" : "存入此槽",
-                    () => save(slot.Index), null);
-            }
-        }
-
-        public void PopulateLoadSlots(SaveSlot autoSlot, IReadOnlyList<ManualSlotInfo> slots,
-            Action<string> load, Action<string> delete)
-        {
-            ClearSaveSlotRows();
-            _saveSlotModeHint.text = "请选择要读取的存档。";
-            AddLoadSlot("自动存档", autoSlot);
-            foreach (var slot in slots)
-                AddLoadSlot(slot.Title, slot.SavedSlot);
-
-            void AddLoadSlot(string title, SaveSlot slot) =>
-                SpawnSaveSlotRow(title, slot, "读取",
-                    slot != null ? () => load(slot.Id) : null, slot != null ? () => delete(slot.Id) : null);
-        }
-
-        private void SpawnSaveSlotRow(string title, SaveSlot slot, string actionLabel, Action action, Action delete)
-        {
-            var item = Instantiate(_saveSlotItemTemplate, _saveSlotListContent);
-            item.name = slot?.Id ?? title;
-            item.GetComponent<Image>().color = slot != null ? OsRowWhite : OsRowEmpty;
-            item.transform.Find("Title").GetComponent<TMP_Text>().text = title;
-            item.transform.Find("Time").GetComponent<TMP_Text>().text = slot != null
-                ? $"上次保存：{slot.SavedAtUtc.ToLocalTime():yyyy-MM-dd HH:mm:ss}" : "空槽位";
-
-            var primary = item.transform.Find("SaveButton").GetComponent<Button>();
-            primary.gameObject.SetActive(action != null);
-            if (action != null)
-            {
-                primary.GetComponentInChildren<TMP_Text>(true).text = actionLabel;
-                primary.onClick.AddListener(() => action());
-            }
-
-            var deleteButton = item.transform.Find("DeleteButton").GetComponent<Button>();
-            deleteButton.gameObject.SetActive(delete != null);
-            if (delete != null)
-            {
-                var primaryRect = (RectTransform)primary.transform;
-                primaryRect.anchoredPosition += new Vector2(-primaryRect.sizeDelta.x - 8f, 0f);
-                deleteButton.onClick.AddListener(() => delete());
-            }
-
-            item.SetActive(true);
-            _spawnedSaveRows.Add(item);
-        }
-
-        public void ClearSaveSlotRows()
-        {
-            for (int i = 0; i < _spawnedSaveRows.Count; i++)
-            {
-                if (_spawnedSaveRows[i] != null)
-                {
-                    _spawnedSaveRows[i].SetActive(false);
-                    Destroy(_spawnedSaveRows[i]);
-                }
-            }
-            _spawnedSaveRows.Clear();
         }
 
         public void ShowToast(string message)

@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: c5354da0e2b34370b2fdb3d45d824317
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 100100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 253244
+  packageName: DreamOS - Modern OS UI
+  packageVersion: 3.2.3
+  assetPath: Assets/DreamOS - Complete OS UI/Prefabs/Messaging/Beginning Indicator.prefab
+  uploadId: 718228

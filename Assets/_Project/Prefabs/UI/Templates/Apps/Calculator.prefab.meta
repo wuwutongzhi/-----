@@ -1,0 +1,14 @@
+fileFormatVersion: 2
+guid: 3e8e105c192e4561810f0df51a43e335
+PrefabImporter:
+  externalObjects: {}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 253244
+  packageName: DreamOS - Modern OS UI
+  packageVersion: 3.2.3
+  assetPath: Assets/DreamOS - Complete OS UI/Prefabs/Apps/Calculator.prefab
+  uploadId: 718228

@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: bdcf627a84814367992ac19043aef6ee
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 100100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 253244
+  packageName: DreamOS - Modern OS UI
+  packageVersion: 3.2.3
+  assetPath: Assets/DreamOS - Complete OS UI/Prefabs/Notepad/Notepad Library Preset.prefab
+  uploadId: 718228

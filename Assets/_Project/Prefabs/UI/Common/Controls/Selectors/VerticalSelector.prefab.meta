@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: 6426c765249e47d58bcac785957aa349
+PrefabImporter:
+  externalObjects: {}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 253244
+  packageName: DreamOS - Modern OS UI
+  packageVersion: 3.2.3
+  assetPath: Assets/DreamOS - Complete OS UI/Prefabs/UI Elements/Selectors/Vertical
+    Selector.prefab
+  uploadId: 718228

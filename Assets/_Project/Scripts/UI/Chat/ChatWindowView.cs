@@ -10,9 +10,6 @@ namespace DesktopGame
     public sealed class ChatWindowView : DesktopWindowView
     {
         [SerializeField] private QQChatAppView _chatApp;
-        [SerializeField] private GameObject _offlinePanel;
-
-        public void SetOnline(bool online) => _offlinePanel.SetActive(!online);
 
         public QQChatAppView ChatApp => _chatApp;
 

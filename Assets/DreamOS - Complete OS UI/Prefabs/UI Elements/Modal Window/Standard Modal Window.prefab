@@ -416,7 +416,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 427fa65e1f60f5b42bc35b2c0b4384d9, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 17440e29ee25c2e4e88ec09809f54f6a, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -649,7 +649,7 @@ MonoBehaviour:
   cancelButton: {fileID: 4223396481316919397}
   mwAnimator: {fileID: 5907462257530316238}
   backgroundBlur: {fileID: 3225345356585611768}
-  icon: {fileID: 21300000, guid: 427fa65e1f60f5b42bc35b2c0b4384d9, type: 3}
+  icon: {fileID: 21300000, guid: 17440e29ee25c2e4e88ec09809f54f6a, type: 3}
   titleText: Title here
   descriptionText: Description here.
   titleKey: 
@@ -1330,7 +1330,7 @@ PrefabInstance:
     - target: {fileID: 114431056980118574, guid: 8e19db8236ee2904981588dc8921be11, type: 3}
       propertyPath: buttonIcon
       value: 
-      objectReference: {fileID: 21300000, guid: 1b96bfc2022657c4e964d433bab7c271, type: 3}
+      objectReference: {fileID: 21300000, guid: f38ca2a12633e1f4faa3e9e2fd43a544, type: 3}
     - target: {fileID: 114431056980118574, guid: 8e19db8236ee2904981588dc8921be11, type: 3}
       propertyPath: buttonText
       value: Confirm
@@ -1510,7 +1510,7 @@ PrefabInstance:
     - target: {fileID: 1392220488633255020, guid: 8e19db8236ee2904981588dc8921be11, type: 3}
       propertyPath: m_Sprite
       value: 
-      objectReference: {fileID: 21300000, guid: 1b96bfc2022657c4e964d433bab7c271, type: 3}
+      objectReference: {fileID: 21300000, guid: f38ca2a12633e1f4faa3e9e2fd43a544, type: 3}
     - target: {fileID: 1605209740627106573, guid: 8e19db8236ee2904981588dc8921be11, type: 3}
       propertyPath: m_AnchorMax.y
       value: 0
@@ -1578,11 +1578,11 @@ PrefabInstance:
     - target: {fileID: 4183050772642802331, guid: 8e19db8236ee2904981588dc8921be11, type: 3}
       propertyPath: m_Sprite
       value: 
-      objectReference: {fileID: 21300000, guid: 1b96bfc2022657c4e964d433bab7c271, type: 3}
+      objectReference: {fileID: 21300000, guid: f38ca2a12633e1f4faa3e9e2fd43a544, type: 3}
     - target: {fileID: 4764183550561383661, guid: 8e19db8236ee2904981588dc8921be11, type: 3}
       propertyPath: m_Sprite
       value: 
-      objectReference: {fileID: 21300000, guid: 1b96bfc2022657c4e964d433bab7c271, type: 3}
+      objectReference: {fileID: 21300000, guid: f38ca2a12633e1f4faa3e9e2fd43a544, type: 3}
     - target: {fileID: 6569009219912209934, guid: 8e19db8236ee2904981588dc8921be11, type: 3}
       propertyPath: m_AnchorMax.y
       value: 0
@@ -1675,7 +1675,7 @@ PrefabInstance:
     - target: {fileID: 114431056980118574, guid: 8e19db8236ee2904981588dc8921be11, type: 3}
       propertyPath: buttonIcon
       value: 
-      objectReference: {fileID: 21300000, guid: 65e166a3b7def81499945723b6f3ec9e, type: 3}
+      objectReference: {fileID: 21300000, guid: a176978cc52cf514a9943b32d6703416, type: 3}
     - target: {fileID: 114431056980118574, guid: 8e19db8236ee2904981588dc8921be11, type: 3}
       propertyPath: buttonText
       value: Cancel
@@ -1855,7 +1855,7 @@ PrefabInstance:
     - target: {fileID: 1392220488633255020, guid: 8e19db8236ee2904981588dc8921be11, type: 3}
       propertyPath: m_Sprite
       value: 
-      objectReference: {fileID: 21300000, guid: 65e166a3b7def81499945723b6f3ec9e, type: 3}
+      objectReference: {fileID: 21300000, guid: a176978cc52cf514a9943b32d6703416, type: 3}
     - target: {fileID: 1605209740627106573, guid: 8e19db8236ee2904981588dc8921be11, type: 3}
       propertyPath: m_AnchorMax.y
       value: 0
@@ -1923,11 +1923,11 @@ PrefabInstance:
     - target: {fileID: 4183050772642802331, guid: 8e19db8236ee2904981588dc8921be11, type: 3}
       propertyPath: m_Sprite
       value: 
-      objectReference: {fileID: 21300000, guid: 65e166a3b7def81499945723b6f3ec9e, type: 3}
+      objectReference: {fileID: 21300000, guid: a176978cc52cf514a9943b32d6703416, type: 3}
     - target: {fileID: 4764183550561383661, guid: 8e19db8236ee2904981588dc8921be11, type: 3}
       propertyPath: m_Sprite
       value: 
-      objectReference: {fileID: 21300000, guid: 65e166a3b7def81499945723b6f3ec9e, type: 3}
+      objectReference: {fileID: 21300000, guid: a176978cc52cf514a9943b32d6703416, type: 3}
     - target: {fileID: 6569009219912209934, guid: 8e19db8236ee2904981588dc8921be11, type: 3}
       propertyPath: m_AnchorMax.y
       value: 0

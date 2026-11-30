@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: 40f66ae22c054e61a701a6ed615dfb67
+PrefabImporter:
+  externalObjects: {}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 253244
+  packageName: DreamOS - Modern OS UI
+  packageVersion: 3.2.3
+  assetPath: Assets/DreamOS - Complete OS UI/Prefabs/UI Elements/Modal Window/Standard
+    Modal Window.prefab
+  uploadId: 718228

@@ -30,6 +30,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 70d391c0e4e555d429d0e671e6aed428
+    m_Address: Game/UI/SaveSlots
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 9303c4fbe2057e14d9ccb2d50b37fd03
     m_Address: Game/UI/MainMenu
     m_ReadOnly: 0
@@ -37,6 +42,11 @@ MonoBehaviour:
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 94c36f93c970f1747b51f743d0216579
     m_Address: Game/UI/Broadband
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 95b8f379da1a10b4984595534b2a4b0e
+    m_Address: Game/UI/DesktopDialog
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0

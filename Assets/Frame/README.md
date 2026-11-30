@@ -64,9 +64,9 @@ Scope 决定服务的生命周期。要跨场景共享服务时，应把它们�
 
 ## 2. UI 从 Prefab 接到界面流程
 
-1. 在 `Assets/_Project/UI/MainMenu/` 创建 `MainMenuUIView.prefab`。根节点挂载 `MainMenuUIView`，在 Prefab 内完成布局和 Inspector 绑定。
+1. 在 `Assets/_Project/Prefabs/UI/MainMenu/` 创建 `MainMenuUIView.prefab`。根节点挂载 `MainMenuUIView`，在 Prefab 内完成布局和 Inspector 绑定。
 2. 把 Prefab 加到 Addressables 的 `Game Local` 组，设 Address 为 `Game/UI/MainMenu`。在 `Assets/_Project/Scripts/UI/MainMenu/` 分别创建对应脚本。
-3. 在业务入口注入 `IUIManager`，调用 `Page<MainMenuPresenter>()`。窗口和弹窗按用途选择对应的 Presenter 和方法，具体规则见 [UI 开发约定](../_Project/UI/AGENTS.md)和 [UIManager 手册](Runtime/Managers/UIManager/README.md)。
+3. 在业务入口注入 `IUIManager`，调用 `Page<MainMenuPresenter>()`。窗口和弹窗按用途选择对应的 Presenter 和方法，具体规则见 [UI 开发约定](../_Project/Prefabs/UI/AGENTS.md)和 [UIManager 手册](Runtime/Managers/UIManager/README.md)。
 
 ```csharp
 using WWFrame.Managers.UIManager;

@@ -3,10 +3,14 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
+using WWFrame.Managers.UIManager;
 
 namespace DesktopGame
 {
+    internal enum ComputerFileShortcut { Copy, Cut, Paste, Rename }
+
     [Serializable]
     public struct ComputerImageBinding
     {
@@ -16,6 +20,9 @@ namespace DesktopGame
 
     public sealed class ComputerView : DesktopWindowView
     {
+        private const float TileIconSize = 58f;
+        private const float BreadcrumbFontSize = 18f;
+
         [SerializeField] private Button _home;
         [SerializeField] private Button _documents;
         [SerializeField] private Button _downloads;
@@ -36,8 +43,6 @@ namespace DesktopGame
         private static Color TextPrimary => AeroTheme.TextPrimary;
         private static Color TextCrumbLink => AeroTheme.TextPrimary;
         private static Color TextMuted => AeroTheme.TextSecondary;
-        private static readonly Color TileNormal = Color.clear;
-        private static Color TileSelected => AeroTheme.SelectionBg;
         private static Color TileDropHover => AeroTheme.AccentSoft;
         private static Color CrumbHover => AeroTheme.HoverBg;
         private static Color CrumbPressed => AeroTheme.PressedBg;
@@ -52,14 +57,14 @@ namespace DesktopGame
 
         private readonly List<GameObject> _spawnedBreadcrumbs = new();
         private readonly List<GameObject> _spawnedTiles = new();
-        private readonly Dictionary<string, Image> _tileBackgrounds = new(StringComparer.Ordinal);
 
         private bool _dynamicUiReady;
         private DesktopThemeConfig _theme;
         private TMP_FontAsset _font;
         private Sprite _folderSprite;
         private Sprite _fileSprite;
-        private string _selectedItemKey;
+        private (string Id, bool IsFile) _selectedItem;
+        private DesktopIconHighlight _selectedTile;
 
         private RectTransform _breadcrumbContent;
         private ScrollRect _breadcrumbScroll;
@@ -134,6 +139,35 @@ namespace DesktopGame
 
         public event Action EmptySpaceLeftClicked;
         public event Action<Vector2> EmptySpaceRightClicked;
+        internal event Action<ComputerFileShortcut> FileShortcutRequested;
+
+        internal string SelectedFileId => _selectedItem.IsFile ? _selectedItem.Id : null;
+        internal string SelectedFolderId => _selectedItem.IsFile ? null : _selectedItem.Id;
+
+        private void Update()
+        {
+            var keyboard = Keyboard.current;
+            if (keyboard == null || _dynamicGridRoot == null || !_dynamicGridRoot.activeInHierarchy || !IsForegroundWindow)
+                return;
+
+            var selected = EventSystem.current?.currentSelectedGameObject;
+            if (selected != null && selected.TryGetComponent<TMP_InputField>(out var input) && input.isFocused)
+                return;
+
+            if (keyboard.ctrlKey.isPressed)
+            {
+                if (keyboard.cKey.wasPressedThisFrame)
+                    FileShortcutRequested?.Invoke(ComputerFileShortcut.Copy);
+                else if (keyboard.xKey.wasPressedThisFrame)
+                    FileShortcutRequested?.Invoke(ComputerFileShortcut.Cut);
+                else if (keyboard.vKey.wasPressedThisFrame)
+                    FileShortcutRequested?.Invoke(ComputerFileShortcut.Paste);
+            }
+            else if (keyboard.f2Key.wasPressedThisFrame)
+            {
+                FileShortcutRequested?.Invoke(ComputerFileShortcut.Rename);
+            }
+        }
 
         public void SetTheme(DesktopThemeConfig theme) => _theme = theme;
 
@@ -189,7 +223,7 @@ namespace DesktopGame
             Func<ComputerFileEntry, DesktopFileVisualStyle> resolveFileVisualStyle = null)
         {
             EnsureDynamicUi();
-            _selectedItemKey = null;
+            ClearSelection();
 
             if (_filePage != null) _filePage.SetActive(false);
             if (_viewerRoot != null) _viewerRoot.SetActive(false);
@@ -223,7 +257,7 @@ namespace DesktopGame
             Func<string, Sprite> externalImageResolver = null)
         {
             EnsureDynamicUi();
-            _selectedItemKey = null;
+            ClearSelection();
 
             if (_dynamicGridRoot != null) _dynamicGridRoot.SetActive(false);
             if (_filePage != null) _filePage.SetActive(false);
@@ -309,15 +343,14 @@ namespace DesktopGame
 
         public void ClearSelection()
         {
-            SetSelectedItem(null);
+            SetSelectedItem(default, null);
         }
 
         public void ClearDynamicContent()
         {
-            _selectedItemKey = null;
+            ClearSelection();
             _activeTextSaveCallback = null;
             _activeRenameCallback = null;
-            _tileBackgrounds.Clear();
             ClearList(_spawnedBreadcrumbs);
             ClearList(_spawnedTiles);
         }
@@ -335,15 +368,19 @@ namespace DesktopGame
             return null;
         }
 
-        private void SetSelectedItem(string key)
+        private void SetSelectedItem((string Id, bool IsFile) item, DesktopIconHighlight tile)
         {
-            if (_selectedItemKey != null && _tileBackgrounds.TryGetValue(_selectedItemKey, out var prevImg) && prevImg != null)
-                prevImg.color = TileNormal;
+            if (_selectedTile != null && _selectedTile != tile)
+                _selectedTile.SetSelected(false);
 
-            _selectedItemKey = key;
+            _selectedItem = item;
+            _selectedTile = tile;
 
-            if (_selectedItemKey != null && _tileBackgrounds.TryGetValue(_selectedItemKey, out var nextImg) && nextImg != null)
-                nextImg.color = TileSelected;
+            if (tile != null)
+            {
+                tile.SetSelected(true);
+                GetComponent<UIWindowFocus>()?.Focus();
+            }
         }
 
         private void CacheVisualTemplates()
@@ -372,6 +409,9 @@ namespace DesktopGame
         {
             if (_home == null)
                 return;
+
+            if (_home.transform.Find("Icon") is RectTransform homeIcon)
+                homeIcon.sizeDelta = new Vector2(30f, 30f);
 
             var homeImg = _home.GetComponent<Image>();
             var homeDrop = _home.gameObject.GetComponent<FolderDropTarget>() ?? _home.gameObject.AddComponent<FolderDropTarget>();
@@ -430,7 +470,7 @@ namespace DesktopGame
 
             var hlg = contentGo.GetComponent<HorizontalLayoutGroup>();
             hlg.padding = new RectOffset(8, 8, 0, 0);
-            hlg.spacing = 4f;
+            hlg.spacing = 2f;
             hlg.childAlignment = TextAnchor.MiddleLeft;
             hlg.childControlWidth = true;
             hlg.childControlHeight = true;
@@ -440,6 +480,16 @@ namespace DesktopGame
             var fitter = contentGo.GetComponent<ContentSizeFitter>();
             fitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
             fitter.verticalFit = ContentSizeFitter.FitMode.Unconstrained;
+
+            var iconGo = new GameObject("LocationIcon", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            iconGo.transform.SetParent(_breadcrumbContent, false);
+            var locationIcon = iconGo.GetComponent<Image>();
+            locationIcon.sprite = ExtractIconSprite(_home) ?? _folderSprite;
+            locationIcon.preserveAspect = true;
+            locationIcon.raycastTarget = false;
+            var iconLayout = iconGo.GetComponent<LayoutElement>();
+            iconLayout.preferredWidth = 18f;
+            iconLayout.preferredHeight = 18f;
 
             _breadcrumbScroll = barGo.GetComponent<ScrollRect>();
             _breadcrumbScroll.content = _breadcrumbContent;
@@ -495,8 +545,8 @@ namespace DesktopGame
             _gridContent.sizeDelta = new Vector2(0f, 0f);
 
             var glg = gridContentGo.GetComponent<GridLayoutGroup>();
-            glg.cellSize = new Vector2(174f, 66f);
-            glg.spacing = new Vector2(10f, 8f);
+            glg.cellSize = new Vector2(182f, 76f);
+            glg.spacing = new Vector2(8f, 8f);
             glg.padding = new RectOffset(2, 2, 4, 12);
             glg.startCorner = GridLayoutGroup.Corner.UpperLeft;
             glg.startAxis = GridLayoutGroup.Axis.Horizontal;
@@ -895,19 +945,16 @@ namespace DesktopGame
 
             for (int i = 0; i < segments.Count; i++)
             {
-                if (i > 0)
-                {
-                    var sepGo = new GameObject($"Sep_{i}", typeof(RectTransform), typeof(TextMeshProUGUI), typeof(LayoutElement));
-                    sepGo.transform.SetParent(_breadcrumbContent, false);
-                    var sepTmp = sepGo.GetComponent<TextMeshProUGUI>();
-                    ApplyFont(sepTmp, 21f, TextMuted, TextAlignmentOptions.Center);
-                    sepTmp.text = "/";
-                    sepTmp.raycastTarget = false;
-                    var sepLayout = sepGo.GetComponent<LayoutElement>();
-                    sepLayout.preferredWidth = 18f;
-                    sepLayout.preferredHeight = 36f;
-                    _spawnedBreadcrumbs.Add(sepGo);
-                }
+                var sepGo = new GameObject($"Sep_{i}", typeof(RectTransform), typeof(TextMeshProUGUI), typeof(LayoutElement));
+                sepGo.transform.SetParent(_breadcrumbContent, false);
+                var sepTmp = sepGo.GetComponent<TextMeshProUGUI>();
+                ApplyFont(sepTmp, BreadcrumbFontSize, TextMuted, TextAlignmentOptions.Center);
+                sepTmp.text = "›";
+                sepTmp.raycastTarget = false;
+                var sepLayout = sepGo.GetComponent<LayoutElement>();
+                sepLayout.preferredWidth = 10f;
+                sepLayout.preferredHeight = 30f;
+                _spawnedBreadcrumbs.Add(sepGo);
 
                 var seg = segments[i];
                 if (seg.IsClickable && !string.IsNullOrEmpty(seg.Id))
@@ -936,17 +983,17 @@ namespace DesktopGame
                     }
 
                     var hlg = curGo.GetComponent<HorizontalLayoutGroup>();
-                    hlg.padding = new RectOffset(6, 6, 2, 2);
+                    hlg.padding = new RectOffset(3, 3, 2, 2);
                     hlg.childAlignment = TextAnchor.MiddleCenter;
                     hlg.childControlWidth = true;
                     hlg.childControlHeight = true;
                     var layout = curGo.GetComponent<LayoutElement>();
-                    layout.preferredHeight = 34f;
+                    layout.preferredHeight = 30f;
 
                     var labelGo = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
                     labelGo.transform.SetParent(curGo.transform, false);
                     var tmp = labelGo.GetComponent<TextMeshProUGUI>();
-                    ApplyFont(tmp, 21f, TextPrimary, TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
+                    ApplyFont(tmp, BreadcrumbFontSize, TextPrimary, TextAlignmentOptions.MidlineLeft);
                     tmp.text = seg.Label;
                     tmp.raycastTarget = false;
 
@@ -956,7 +1003,10 @@ namespace DesktopGame
 
             LayoutRebuilder.ForceRebuildLayoutImmediate(_breadcrumbContent);
             if (_breadcrumbScroll != null)
+            {
+                _breadcrumbScroll.StopMovement();
                 _breadcrumbScroll.horizontalNormalizedPosition = 1f;
+            }
         }
 
         private Button CreateCrumbButton(string name, string text, out Image bgImage)
@@ -984,7 +1034,7 @@ namespace DesktopGame
             };
 
             var hlg = go.GetComponent<HorizontalLayoutGroup>();
-            hlg.padding = new RectOffset(8, 8, 2, 2);
+            hlg.padding = new RectOffset(3, 3, 2, 2);
             hlg.childAlignment = TextAnchor.MiddleCenter;
             hlg.childControlWidth = true;
             hlg.childControlHeight = true;
@@ -992,14 +1042,15 @@ namespace DesktopGame
             hlg.childForceExpandHeight = false;
 
             var layout = go.GetComponent<LayoutElement>();
-            layout.preferredHeight = 34f;
+            layout.preferredHeight = 30f;
 
             var labelGo = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
             labelGo.transform.SetParent(go.transform, false);
             var tmp = labelGo.GetComponent<TextMeshProUGUI>();
-            ApplyFont(tmp, 21f, TextCrumbLink, TextAlignmentOptions.Center);
+            ApplyFont(tmp, BreadcrumbFontSize, TextCrumbLink, TextAlignmentOptions.Center);
             tmp.text = text;
             tmp.raycastTarget = false;
+            layout.preferredWidth = Mathf.Ceil(tmp.GetPreferredValues(text).x) + hlg.padding.horizontal;
 
             return btn;
         }
@@ -1019,7 +1070,6 @@ namespace DesktopGame
             Action<PointerEventData> onFileDragEnd,
             Func<ComputerFileEntry, DesktopFileVisualStyle> resolveFileVisualStyle = null)
         {
-            _tileBackgrounds.Clear();
             ClearList(_spawnedTiles);
             if (_gridContent == null)
                 return;
@@ -1056,29 +1106,28 @@ namespace DesktopGame
             Action<PointerEventData> onDrag,
             Action<PointerEventData> onDragEnd)
         {
-            string key = "folder:" + folder.Id;
-            var tileGo = CreateIconTileBase($"FolderTile_{folder.Id}", folder.Name, _folderSprite, Color.white, null, Color.clear, out var bgImg, out var pointer);
-            _tileBackgrounds[key] = bgImg;
+            var key = (folder.Id, IsFile: false);
+            var tileGo = CreateIconTileBase($"FolderTile_{folder.Id}", folder.Name, _folderSprite, Color.white, null, Color.clear, out var highlight, out var pointer);
 
             var captured = folder;
             pointer.CanDrag = !folder.IsBuiltIn;
-            pointer.LeftClicked += () => SetSelectedItem(key);
+            pointer.LeftClicked += () => SetSelectedItem(key, highlight);
             pointer.DoubleClicked += () => onDoubleClicked?.Invoke(captured.Id);
             pointer.RightClicked += pos =>
             {
-                SetSelectedItem(key);
+                SetSelectedItem(key, highlight);
                 onRightClicked?.Invoke(captured, pos);
             };
             pointer.DragStarted += evt =>
             {
-                SetSelectedItem(key);
+                SetSelectedItem(key, highlight);
                 onDragBegin?.Invoke(captured, _folderSprite, evt);
             };
             pointer.Dragged += evt => onDrag?.Invoke(evt);
             pointer.DragEnded += evt => onDragEnd?.Invoke(evt);
 
             var dropTarget = tileGo.AddComponent<FolderDropTarget>();
-            dropTarget.Configure(FolderDropKind.Folder, folder.Id, bgImg, TileNormal, TileDropHover);
+            dropTarget.Configure(FolderDropKind.Folder, folder.Id, iconHighlight: highlight);
 
             _spawnedTiles.Add(tileGo);
         }
@@ -1092,7 +1141,7 @@ namespace DesktopGame
             Action<PointerEventData> onDragEnd,
             Func<ComputerFileEntry, DesktopFileVisualStyle> resolveFileVisualStyle = null)
         {
-            string key = "file:" + file.Id;
+            var key = (file.Id, IsFile: true);
             Color iconTint = file.Kind == ComputerFileKind.Corrupted
                 ? CorruptedIconTint
                 : (file.Kind == ComputerFileKind.Archive ? ArchiveIconTint : Color.white);
@@ -1126,24 +1175,22 @@ namespace DesktopGame
                 iconTint,
                 badgeText,
                 badgeColor,
-                out var bgImg,
+                out var highlight,
                 out var pointer,
                 enableGlow,
                 glowColor);
-            _tileBackgrounds[key] = bgImg;
-
             var captured = file;
             pointer.CanDrag = true;
-            pointer.LeftClicked += () => SetSelectedItem(key);
+            pointer.LeftClicked += () => SetSelectedItem(key, highlight);
             pointer.DoubleClicked += () => onDoubleClicked?.Invoke(captured.Id);
             pointer.RightClicked += pos =>
             {
-                SetSelectedItem(key);
+                SetSelectedItem(key, highlight);
                 onRightClicked?.Invoke(captured, pos);
             };
             pointer.DragStarted += evt =>
             {
-                SetSelectedItem(key);
+                SetSelectedItem(key, highlight);
                 onDragBegin?.Invoke(captured, _fileSprite, evt);
             };
             pointer.Dragged += evt => onDrag?.Invoke(evt);
@@ -1159,17 +1206,18 @@ namespace DesktopGame
             Color iconTint,
             string badgeText,
             Color badgeBgColor,
-            out Image bgImg,
+            out DesktopIconHighlight highlight,
             out FolderIconPointerHandler pointer,
             bool enableGlowOutline = false,
             Color glowOutlineColor = default)
         {
-            var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(FolderIconPointerHandler));
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(FolderIconPointerHandler), typeof(DesktopIconHighlight));
             go.transform.SetParent(_gridContent, false);
 
-            bgImg = go.GetComponent<Image>();
-            bgImg.color = TileNormal;
+            var bgImg = go.GetComponent<Image>();
             bgImg.raycastTarget = true;
+            highlight = go.GetComponent<DesktopIconHighlight>();
+            highlight.Configure(bgImg, onLightSurface: true);
 
             pointer = go.GetComponent<FolderIconPointerHandler>();
 
@@ -1180,7 +1228,7 @@ namespace DesktopGame
             iconRect.anchorMax = iconRect.anchorMin;
             iconRect.pivot = new Vector2(0f, 0.5f);
             iconRect.anchoredPosition = new Vector2(8f, 2f);
-            iconRect.sizeDelta = new Vector2(42f, 42f);
+            iconRect.sizeDelta = new Vector2(TileIconSize, TileIconSize);
 
             var iconImg = iconGo.GetComponent<Image>();
             iconImg.sprite = iconSprite;
@@ -1198,7 +1246,7 @@ namespace DesktopGame
                 hRect.anchorMax = iconRect.anchorMax;
                 hRect.pivot = iconRect.pivot;
                 hRect.anchoredPosition = new Vector2(5f, 2f);
-                hRect.sizeDelta = new Vector2(48f, 48f);
+                hRect.sizeDelta = new Vector2(TileIconSize + 6f, TileIconSize + 6f);
                 var hImg = haloGo.GetComponent<Image>();
                 hImg.color = new Color(glowOutlineColor.r, glowOutlineColor.g, glowOutlineColor.b, 0.24f);
                 hImg.raycastTarget = false;
@@ -1239,7 +1287,7 @@ namespace DesktopGame
             var labelRect = labelGo.GetComponent<RectTransform>();
             labelRect.anchorMin = Vector2.zero;
             labelRect.anchorMax = Vector2.one;
-            labelRect.offsetMin = new Vector2(58f, 4f);
+            labelRect.offsetMin = new Vector2(TileIconSize + 16f, 4f);
             labelRect.offsetMax = new Vector2(-6f, -4f);
 
             var label = labelGo.GetComponent<TextMeshProUGUI>();
@@ -1270,7 +1318,10 @@ namespace DesktopGame
             for (int i = 0; i < list.Count; i++)
             {
                 if (list[i] != null)
+                {
+                    list[i].SetActive(false);
                     Destroy(list[i]);
+                }
             }
             list.Clear();
         }

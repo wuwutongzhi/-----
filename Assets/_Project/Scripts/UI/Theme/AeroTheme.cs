@@ -69,15 +69,14 @@ namespace DesktopGame
                 text.color = accent ? TextOnAccent : TextPrimary;
         }
 
-        public static void ApplyWindowChrome(GameObject container, DesktopThemeConfig theme)
+        public static void ApplyWindowChrome(GameObject container, Transform titleBar, DesktopThemeConfig theme)
         {
-            var titleBar = container.transform.Find("TitleBar");
             if (titleBar == null)
                 return;
 
             SetSurface(container.GetComponent<Image>(), WindowBody);
             SetSurface(titleBar.GetComponent<Image>(), WindowBody);
-            SetSurface(container.transform.Find("Body")?.GetComponent<Image>(), WindowBody);
+            SetSurface(container.transform.Find("Content")?.GetComponent<Image>(), WindowBody);
 
             if (container.TryGetComponent<Shadow>(out var legacyShadow))
                 legacyShadow.enabled = false;
@@ -88,6 +87,16 @@ namespace DesktopGame
                     StyleCaptionButton(button, theme);
                 else if (child.TryGetComponent<TMP_Text>(out var text))
                     text.color = TextPrimary;
+            }
+
+            var captionButtons = titleBar.Find("CaptionButtons");
+            if (captionButtons != null)
+            {
+                foreach (Transform child in captionButtons)
+                {
+                    if (child.TryGetComponent<Button>(out var button))
+                        StyleCaptionButton(button, theme);
+                }
             }
         }
 
@@ -111,7 +120,7 @@ namespace DesktopGame
                 "Maximize" => theme?.WindowMaximizeIcon,
                 _ => null
             };
-            var icon = button.transform.Find("CaptionIcon")?.GetComponent<Image>();
+            var icon = button.transform.Find("Icon")?.GetComponent<Image>();
             if (icon == null)
             {
                 foreach (var image in button.GetComponentsInChildren<Image>(true))
@@ -125,16 +134,17 @@ namespace DesktopGame
             }
             if (icon == null && sprite != null)
             {
-                var graphic = new GameObject("CaptionIcon", typeof(RectTransform), typeof(Image));
+                var graphic = new GameObject("Icon", typeof(RectTransform), typeof(Image));
                 graphic.layer = button.gameObject.layer;
                 var rect = (RectTransform)graphic.transform;
                 rect.SetParent(button.transform, false);
                 rect.sizeDelta = new Vector2(14f, 14f);
                 icon = graphic.GetComponent<Image>();
-                icon.sprite = sprite;
                 icon.preserveAspect = true;
                 icon.raycastTarget = false;
             }
+            if (icon != null && sprite != null)
+                icon.sprite = sprite;
 
             foreach (var graphic in button.GetComponentsInChildren<Graphic>(true))
             {

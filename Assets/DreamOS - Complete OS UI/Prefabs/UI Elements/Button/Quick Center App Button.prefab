@@ -256,7 +256,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 72432917bdd2df14e8c63e0302835a2f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  buttonIcon: {fileID: 21300000, guid: de3018f1c9a832445b0a2e4afd405e06, type: 3}
+  buttonIcon: {fileID: 21300000, guid: 881bf1f8f4fd1de4da14249243946a4c, type: 3}
   buttonText: App Name
   iconScale: 1
   textSize: 24
@@ -764,7 +764,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: de3018f1c9a832445b0a2e4afd405e06, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 881bf1f8f4fd1de4da14249243946a4c, type: 3}
   m_Type: 0
   m_PreserveAspect: 1
   m_FillCenter: 1
@@ -884,7 +884,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: de3018f1c9a832445b0a2e4afd405e06, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 881bf1f8f4fd1de4da14249243946a4c, type: 3}
   m_Type: 0
   m_PreserveAspect: 1
   m_FillCenter: 1

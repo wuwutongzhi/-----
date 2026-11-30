@@ -677,7 +677,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 856a1263d180d4d489a735e300ed113b, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 9f795d6a8d0d55c4781656197c4c852a, type: 3}
   m_Type: 0
   m_PreserveAspect: 1
   m_FillCenter: 1
@@ -1614,7 +1614,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 72432917bdd2df14e8c63e0302835a2f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  buttonIcon: {fileID: 21300000, guid: 49b10e50f0ff4ea40b61717e01f74de4, type: 3}
+  buttonIcon: {fileID: 21300000, guid: 578219a8a28b6af44a9728fba057421f, type: 3}
   buttonText: App name
   iconScale: 1
   textSize: 17.5
@@ -2060,7 +2060,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 49b10e50f0ff4ea40b61717e01f74de4, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 578219a8a28b6af44a9728fba057421f, type: 3}
   m_Type: 0
   m_PreserveAspect: 1
   m_FillCenter: 1
@@ -2599,7 +2599,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 49b10e50f0ff4ea40b61717e01f74de4, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 578219a8a28b6af44a9728fba057421f, type: 3}
   m_Type: 0
   m_PreserveAspect: 1
   m_FillCenter: 1
@@ -3104,7 +3104,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 49b10e50f0ff4ea40b61717e01f74de4, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 578219a8a28b6af44a9728fba057421f, type: 3}
   m_Type: 0
   m_PreserveAspect: 1
   m_FillCenter: 1
@@ -3429,7 +3429,7 @@ PrefabInstance:
     - target: {fileID: 114210783931618234, guid: 13a0eee452e5e0e49882f1380f6fe9c5, type: 3}
       propertyPath: m_Sprite
       value: 
-      objectReference: {fileID: 21300000, guid: 9644f74578ae28a49ae18d6e81541083, type: 3}
+      objectReference: {fileID: 21300000, guid: 0ba1e00a0ded67144a18236be685f950, type: 3}
     - target: {fileID: 224536112326465740, guid: 13a0eee452e5e0e49882f1380f6fe9c5, type: 3}
       propertyPath: m_Pivot.x
       value: 0.5
@@ -3529,7 +3529,7 @@ PrefabInstance:
     - target: {fileID: 3802948437403223720, guid: 13a0eee452e5e0e49882f1380f6fe9c5, type: 3}
       propertyPath: m_Sprite
       value: 
-      objectReference: {fileID: 21300000, guid: 9644f74578ae28a49ae18d6e81541083, type: 3}
+      objectReference: {fileID: 21300000, guid: 0ba1e00a0ded67144a18236be685f950, type: 3}
     - target: {fileID: 5531162898208629141, guid: 13a0eee452e5e0e49882f1380f6fe9c5, type: 3}
       propertyPath: textSize
       value: 17.5
@@ -3537,7 +3537,7 @@ PrefabInstance:
     - target: {fileID: 5531162898208629141, guid: 13a0eee452e5e0e49882f1380f6fe9c5, type: 3}
       propertyPath: buttonIcon
       value: 
-      objectReference: {fileID: 21300000, guid: 9644f74578ae28a49ae18d6e81541083, type: 3}
+      objectReference: {fileID: 21300000, guid: 0ba1e00a0ded67144a18236be685f950, type: 3}
     - target: {fileID: 5531162898208629141, guid: 13a0eee452e5e0e49882f1380f6fe9c5, type: 3}
       propertyPath: buttonText
       value: Pin to taskbar
@@ -3565,11 +3565,11 @@ PrefabInstance:
     - target: {fileID: 6139182052084101859, guid: 13a0eee452e5e0e49882f1380f6fe9c5, type: 3}
       propertyPath: m_Sprite
       value: 
-      objectReference: {fileID: 21300000, guid: 9644f74578ae28a49ae18d6e81541083, type: 3}
+      objectReference: {fileID: 21300000, guid: 0ba1e00a0ded67144a18236be685f950, type: 3}
     - target: {fileID: 9055182744789880939, guid: 13a0eee452e5e0e49882f1380f6fe9c5, type: 3}
       propertyPath: m_Sprite
       value: 
-      objectReference: {fileID: 21300000, guid: 9644f74578ae28a49ae18d6e81541083, type: 3}
+      objectReference: {fileID: 21300000, guid: 0ba1e00a0ded67144a18236be685f950, type: 3}
     m_RemovedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 13a0eee452e5e0e49882f1380f6fe9c5, type: 3}
 --- !u!224 &720254399226690282 stripped
@@ -3649,7 +3649,7 @@ PrefabInstance:
     - target: {fileID: 114210783931618234, guid: 13a0eee452e5e0e49882f1380f6fe9c5, type: 3}
       propertyPath: m_Sprite
       value: 
-      objectReference: {fileID: 21300000, guid: 164cd1ae791e4ac4694a6ecf1857a20b, type: 3}
+      objectReference: {fileID: 21300000, guid: 122437177b3c0b64e936771cb595808d, type: 3}
     - target: {fileID: 224536112326465740, guid: 13a0eee452e5e0e49882f1380f6fe9c5, type: 3}
       propertyPath: m_Pivot.x
       value: 0.5
@@ -3749,7 +3749,7 @@ PrefabInstance:
     - target: {fileID: 3802948437403223720, guid: 13a0eee452e5e0e49882f1380f6fe9c5, type: 3}
       propertyPath: m_Sprite
       value: 
-      objectReference: {fileID: 21300000, guid: 164cd1ae791e4ac4694a6ecf1857a20b, type: 3}
+      objectReference: {fileID: 21300000, guid: 122437177b3c0b64e936771cb595808d, type: 3}
     - target: {fileID: 5531162898208629141, guid: 13a0eee452e5e0e49882f1380f6fe9c5, type: 3}
       propertyPath: textSize
       value: 17.5
@@ -3757,7 +3757,7 @@ PrefabInstance:
     - target: {fileID: 5531162898208629141, guid: 13a0eee452e5e0e49882f1380f6fe9c5, type: 3}
       propertyPath: buttonIcon
       value: 
-      objectReference: {fileID: 21300000, guid: 164cd1ae791e4ac4694a6ecf1857a20b, type: 3}
+      objectReference: {fileID: 21300000, guid: 122437177b3c0b64e936771cb595808d, type: 3}
     - target: {fileID: 5531162898208629141, guid: 13a0eee452e5e0e49882f1380f6fe9c5, type: 3}
       propertyPath: buttonText
       value: Unpin from taskbar
@@ -3785,11 +3785,11 @@ PrefabInstance:
     - target: {fileID: 6139182052084101859, guid: 13a0eee452e5e0e49882f1380f6fe9c5, type: 3}
       propertyPath: m_Sprite
       value: 
-      objectReference: {fileID: 21300000, guid: 164cd1ae791e4ac4694a6ecf1857a20b, type: 3}
+      objectReference: {fileID: 21300000, guid: 122437177b3c0b64e936771cb595808d, type: 3}
     - target: {fileID: 9055182744789880939, guid: 13a0eee452e5e0e49882f1380f6fe9c5, type: 3}
       propertyPath: m_Sprite
       value: 
-      objectReference: {fileID: 21300000, guid: 164cd1ae791e4ac4694a6ecf1857a20b, type: 3}
+      objectReference: {fileID: 21300000, guid: 122437177b3c0b64e936771cb595808d, type: 3}
     m_RemovedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 13a0eee452e5e0e49882f1380f6fe9c5, type: 3}
 --- !u!1 &2037182965210303236 stripped
@@ -3865,7 +3865,7 @@ PrefabInstance:
     - target: {fileID: 114210783931618234, guid: 13a0eee452e5e0e49882f1380f6fe9c5, type: 3}
       propertyPath: m_Sprite
       value: 
-      objectReference: {fileID: 21300000, guid: fe4dd52dfe2c3184caa86121a8bbe5a6, type: 3}
+      objectReference: {fileID: 21300000, guid: 1fea0da7e7a1d194dac5f2b7584005a1, type: 3}
     - target: {fileID: 224536112326465740, guid: 13a0eee452e5e0e49882f1380f6fe9c5, type: 3}
       propertyPath: m_Pivot.x
       value: 0.5
@@ -3965,7 +3965,7 @@ PrefabInstance:
     - target: {fileID: 3802948437403223720, guid: 13a0eee452e5e0e49882f1380f6fe9c5, type: 3}
       propertyPath: m_Sprite
       value: 
-      objectReference: {fileID: 21300000, guid: fe4dd52dfe2c3184caa86121a8bbe5a6, type: 3}
+      objectReference: {fileID: 21300000, guid: 1fea0da7e7a1d194dac5f2b7584005a1, type: 3}
     - target: {fileID: 5531162898208629141, guid: 13a0eee452e5e0e49882f1380f6fe9c5, type: 3}
       propertyPath: textSize
       value: 17.5
@@ -3973,7 +3973,7 @@ PrefabInstance:
     - target: {fileID: 5531162898208629141, guid: 13a0eee452e5e0e49882f1380f6fe9c5, type: 3}
       propertyPath: buttonIcon
       value: 
-      objectReference: {fileID: 21300000, guid: fe4dd52dfe2c3184caa86121a8bbe5a6, type: 3}
+      objectReference: {fileID: 21300000, guid: 1fea0da7e7a1d194dac5f2b7584005a1, type: 3}
     - target: {fileID: 5531162898208629141, guid: 13a0eee452e5e0e49882f1380f6fe9c5, type: 3}
       propertyPath: buttonText
       value: Close window
@@ -4001,11 +4001,11 @@ PrefabInstance:
     - target: {fileID: 6139182052084101859, guid: 13a0eee452e5e0e49882f1380f6fe9c5, type: 3}
       propertyPath: m_Sprite
       value: 
-      objectReference: {fileID: 21300000, guid: fe4dd52dfe2c3184caa86121a8bbe5a6, type: 3}
+      objectReference: {fileID: 21300000, guid: 1fea0da7e7a1d194dac5f2b7584005a1, type: 3}
     - target: {fileID: 9055182744789880939, guid: 13a0eee452e5e0e49882f1380f6fe9c5, type: 3}
       propertyPath: m_Sprite
       value: 
-      objectReference: {fileID: 21300000, guid: fe4dd52dfe2c3184caa86121a8bbe5a6, type: 3}
+      objectReference: {fileID: 21300000, guid: 1fea0da7e7a1d194dac5f2b7584005a1, type: 3}
     m_RemovedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 13a0eee452e5e0e49882f1380f6fe9c5, type: 3}
 --- !u!114 &1951686461540509117 stripped

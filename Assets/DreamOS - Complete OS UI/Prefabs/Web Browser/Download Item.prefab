@@ -1023,7 +1023,7 @@ MonoBehaviour:
   fileSizeObject: {fileID: 3247937251873192443}
   downloadBar: {fileID: 6543938016059091238}
   downloadStatus: {fileID: 4388064407406592885}
-  notificationIcon: {fileID: 21300000, guid: 44b998a4218833e469521c1449a4d33b, type: 3}
+  notificationIcon: {fileID: 21300000, guid: ef464c63d030b244e9f50efaea7b36dd, type: 3}
   notificationDescription: Download completed
   manager: {fileID: 0}
   fileIcon: {fileID: 0}
@@ -1143,7 +1143,7 @@ MonoBehaviour:
   menuItems:
   - itemText: Delete
     localizationKey: LabelDelete
-    itemIcon: {fileID: 21300000, guid: e5786f174fb3c1a4cbc5cca4e86eed34, type: 3}
+    itemIcon: {fileID: 21300000, guid: dbe9567303e67b14381a317c1e12ced2, type: 3}
     contextItemType: 0
     onClick:
       m_PersistentCalls:
@@ -1226,7 +1226,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 44b998a4218833e469521c1449a4d33b, type: 3}
+  m_Sprite: {fileID: 21300000, guid: ef464c63d030b244e9f50efaea7b36dd, type: 3}
   m_Type: 0
   m_PreserveAspect: 1
   m_FillCenter: 1

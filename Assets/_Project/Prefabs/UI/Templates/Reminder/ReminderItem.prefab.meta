@@ -1,0 +1,14 @@
+fileFormatVersion: 2
+guid: 0e42ea9e88ec4cd6abd8aa831dcb2fbb
+PrefabImporter:
+  externalObjects: {}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 253244
+  packageName: DreamOS - Modern OS UI
+  packageVersion: 3.2.3
+  assetPath: Assets/DreamOS - Complete OS UI/Prefabs/Reminder/Reminder Item.prefab
+  uploadId: 718228

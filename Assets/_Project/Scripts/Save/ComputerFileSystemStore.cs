@@ -6,6 +6,7 @@ using WWSave;
 namespace DesktopGame
 {
     public enum ComputerRenameResult { Success, InvalidName, Unavailable, SaveFailed }
+    internal enum ComputerFilePasteResult { Success, Unavailable, SaveFailed }
 
     public enum ComputerFileKind
     {
@@ -292,6 +293,8 @@ namespace DesktopGame
         private readonly IDisposable _registration;
         private readonly List<ComputerFolderRecord> _userFolders = new();
         private readonly List<ComputerFileRecord> _files = new();
+        private string _clipboardFileId;
+        private bool _clipboardCut;
 
         public string SaveId => "computer_fs";
         public int DataVersion => 1;
@@ -1078,6 +1081,58 @@ namespace DesktopGame
             return await _saveManager.CommitChangeAsync("edit file text");
         }
 
+        internal void SetFileClipboard(string fileId, bool cut)
+        {
+            if (FindFileRecord(fileId) == null)
+                return;
+
+            _clipboardFileId = fileId;
+            _clipboardCut = cut;
+        }
+
+        internal bool CanPasteFile(string targetFolderId) => GetPasteSource(targetFolderId) != null;
+
+        internal async UniTask<ComputerFilePasteResult> PasteFileAsync(string targetFolderId)
+        {
+            var source = GetPasteSource(targetFolderId);
+            if (source == null)
+                return ComputerFilePasteResult.Unavailable;
+
+            bool saved;
+            if (_clipboardCut)
+            {
+                // MoveFileAsync updates the current game before attempting to save.
+                _clipboardFileId = null;
+                _clipboardCut = false;
+                saved = await MoveFileAsync(source.Id, targetFolderId);
+            }
+            else
+            {
+                var copy = CloneFileRecord(source);
+                copy.Id = Guid.NewGuid().ToString("N");
+                copy.ParentId = targetFolderId;
+                copy.BaseName = MakeUniqueFileBaseName(targetFolderId, source.BaseName, source.Extension, excludeFileId: null);
+                copy.IsBuiltIn = false;
+                (copy.DesktopColumn, copy.DesktopRow) = targetFolderId == DesktopId
+                    ? FindNearestFreeDesktopCell(1, 0, 12, 7)
+                    : (-1, -1);
+                _files.Add(copy);
+                Changed?.Invoke();
+                saved = await _saveManager.CommitChangeAsync("copy file");
+            }
+
+            return saved ? ComputerFilePasteResult.Success : ComputerFilePasteResult.SaveFailed;
+        }
+
+        private ComputerFileRecord GetPasteSource(string targetFolderId)
+        {
+            if (_clipboardFileId == null || !FolderExists(targetFolderId))
+                return null;
+
+            var source = FindFileRecord(_clipboardFileId);
+            return _clipboardCut && source?.ParentId == targetFolderId ? null : source;
+        }
+
         public async UniTask<bool> MoveFileAsync(
             string fileId,
             string targetParentId,
@@ -1309,6 +1364,8 @@ namespace DesktopGame
 
         public void RestoreState(ComputerFileSystemSaveState state)
         {
+            _clipboardFileId = null;
+            _clipboardCut = false;
             _userFolders.Clear();
             _files.Clear();
 

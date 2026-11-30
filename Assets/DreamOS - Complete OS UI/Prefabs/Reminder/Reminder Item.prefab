@@ -1512,7 +1512,7 @@ MonoBehaviour:
   itemParent: {fileID: 0}
   menuItems:
   - itemText: Delete
-    itemIcon: {fileID: 21300000, guid: e5786f174fb3c1a4cbc5cca4e86eed34, type: 3}
+    itemIcon: {fileID: 21300000, guid: dbe9567303e67b14381a317c1e12ced2, type: 3}
     contextItemType: 0
     onClick:
       m_PersistentCalls:
@@ -1760,7 +1760,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: d04aba743a625d54c924b45fb2f1e5e8, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 870a987463aec30429abf03fd4a7754a, type: 3}
   m_Type: 0
   m_PreserveAspect: 1
   m_FillCenter: 1

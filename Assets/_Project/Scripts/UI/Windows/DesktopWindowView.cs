@@ -9,6 +9,7 @@ namespace DesktopGame
         private const float TaskbarReserveHeight = 64f;
 
         [SerializeField] private GameObject _container;
+        [SerializeField] private RectTransform _titleBar;
         [SerializeField] private Button _minimize;
         [SerializeField] private Button _maximize;
         [SerializeField] private Button _close;
@@ -51,6 +52,7 @@ namespace DesktopGame
         public Button Maximize => _maximize;
         public Button Close => _close;
         public bool IsMaximized => _isMaximized;
+        private Transform TitleBar => _titleBar != null ? _titleBar : _container.transform.Find("TitleBar");
         public bool IsWindowVisible => isActiveAndEnabled && (_container == null || _container.activeInHierarchy);
         public bool IsForegroundWindow
         {
@@ -79,10 +81,10 @@ namespace DesktopGame
             if (_container == null)
                 return;
 
-            AeroTheme.ApplyWindowChrome(_container, theme);
+            AeroTheme.ApplyWindowChrome(_container, TitleBar, theme);
             if (_maximize != null)
             {
-                _maximizeImage = _maximize.transform.Find("CaptionIcon")?.GetComponent<Image>();
+                _maximizeImage = _maximize.transform.Find("Icon")?.GetComponent<Image>();
                 _maximizeSprite = theme != null && theme.WindowMaximizeIcon != null
                     ? theme.WindowMaximizeIcon : _maximizeImage != null ? _maximizeImage.sprite : null;
                 _restoreSprite = theme != null ? theme.WindowRestoreIcon : null;
@@ -180,7 +182,7 @@ namespace DesktopGame
                 return;
 
             if (_titleDrag == null && _container != null)
-                _titleDrag = _container.transform.Find("TitleBar")?.GetComponent<UIDraggable>();
+                _titleDrag = TitleBar?.GetComponent<UIDraggable>();
             if (_titleDrag != null)
                 _titleDrag.enabled = !_isMaximized;
             if (_maximizeImage != null)

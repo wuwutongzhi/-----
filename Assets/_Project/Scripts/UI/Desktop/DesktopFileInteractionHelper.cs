@@ -2,6 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using WWFrame.Managers.UIManager;
 
 namespace DesktopGame
 {
@@ -51,6 +52,8 @@ namespace DesktopGame
             else if (_highlightGraphic != null && _hasColorConfig)
                 _highlightGraphic.color = active ? _highlightColor : _idleColor;
         }
+
+        private void OnDisable() => SetDropHighlight(false);
     }
 
     public sealed class FolderIconPointerHandler : MonoBehaviour,
@@ -74,7 +77,7 @@ namespace DesktopGame
         public void OnPointerDown(PointerEventData eventData)
         {
             if (eventData.button == PointerEventData.InputButton.Left)
-                LeftClicked?.Invoke();
+                GetComponentInParent<UIWindowFocus>()?.Focus();
         }
 
         public void OnPointerClick(PointerEventData eventData)
@@ -88,7 +91,11 @@ namespace DesktopGame
                 return;
             }
 
-            if (eventData.button == PointerEventData.InputButton.Left && eventData.clickCount >= 2)
+            if (eventData.button != PointerEventData.InputButton.Left)
+                return;
+
+            LeftClicked?.Invoke();
+            if (eventData.clickCount >= 2)
                 DoubleClicked?.Invoke();
         }
 

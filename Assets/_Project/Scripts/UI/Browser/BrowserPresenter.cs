@@ -258,15 +258,18 @@ namespace DesktopGame
                 RememberScroll();
                 View.ReleaseWindowSelection();
                 View.Surface.SetPageActive(false);
+                View.SetWindowTitle("浏览器（离线）");
             }
 
-            View.SetOnline(online);
             if (online)
             {
                 if (_session.Current == null)
                     Render(string.IsNullOrWhiteSpace(_initialTarget) ? _session.OpenHome() : _session.Navigate(_initialTarget));
                 else
+                {
+                    View.SetWindowTitle(_session.Current.Title);
                     View.Surface.SetPageActive(!_minimized && !View.Browser.ShowingList);
+                }
             }
             View.RefreshFocusTargets();
         }

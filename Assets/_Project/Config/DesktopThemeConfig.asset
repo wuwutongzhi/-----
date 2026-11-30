@@ -20,7 +20,7 @@ MonoBehaviour:
   _roundedOutlineSprite: {fileID: 21300000, guid: e97cc61d2169bcb42b8ec3eab54a42ed, type: 3}
   _roundedShadowSprite: {fileID: 21300000, guid: e05b079e8b5c99440b8bce8ea8d4bdb9, type: 3}
   _squareShadowSprite: {fileID: 21300000, guid: 8ae1fddb5ec4a1447a021d8515adee2c, type: 3}
-  _windowCloseIcon: {fileID: 21300000, guid: fe4dd52dfe2c3184caa86121a8bbe5a6, type: 3}
+  _windowCloseIcon: {fileID: 21300000, guid: 1fea0da7e7a1d194dac5f2b7584005a1, type: 3}
   _windowMinimizeIcon: {fileID: 21300000, guid: 6b7353cd6ac899b4d9131ecc73e31472, type: 3}
   _windowMaximizeIcon: {fileID: 21300000, guid: f55c56224f5242b6b409e045d9bb4a39, type: 3}
   _windowRestoreIcon: {fileID: 21300000, guid: b767b1e4debb4ed4b3b789a0e64a732f, type: 3}

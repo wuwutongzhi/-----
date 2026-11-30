@@ -14,7 +14,9 @@ namespace DesktopGame
         [SerializeField] private TMP_Text _statusText;
         [SerializeField] private TMP_Text _playingLabel;
         [SerializeField] private Button _fullscreen;
-        [SerializeField] private TMP_Text _fullscreenLabel;
+        [SerializeField] private Image _fullscreenIcon;
+        [SerializeField] private Sprite _enterFullscreen;
+        [SerializeField] private Sprite _exitFullscreen;
         [SerializeField] private Button _toggleClipList;
         [SerializeField] private Button _playAllClips;
         [SerializeField] private TMP_Text _playAllLabel;
@@ -118,8 +120,8 @@ namespace DesktopGame
             }
 
             _isFullscreen = fullscreen;
-            if (_fullscreenLabel != null)
-                _fullscreenLabel.text = fullscreen ? "退出全屏" : "全屏";
+            if (_fullscreenIcon != null)
+                _fullscreenIcon.sprite = fullscreen ? _exitFullscreen : _enterFullscreen;
 
             Canvas.ForceUpdateCanvases();
         }

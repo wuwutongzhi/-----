@@ -1,0 +1,14 @@
+fileFormatVersion: 2
+guid: 538d701e78d04ae8be33724d6a17831a
+PrefabImporter:
+  externalObjects: {}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 253244
+  packageName: DreamOS - Modern OS UI
+  packageVersion: 3.2.3
+  assetPath: Assets/DreamOS - Complete OS UI/Prefabs/Apps/Messaging.prefab
+  uploadId: 718228

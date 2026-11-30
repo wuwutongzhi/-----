@@ -33,6 +33,7 @@ namespace DesktopGame
         private IAudioService _audio;
         private DesktopThemeConfig _theme;
         private int _lastChatUnreadCount;
+        private SaveSlotPresenter _slotPicker;
         private int _slotListRequest;
         private bool _slotActionInProgress;
 
@@ -100,10 +101,6 @@ namespace DesktopGame
             _network.Changed += RefreshNetworkStatus;
             RefreshNetworkStatus();
             _network.InitializeAsync().Forget();
-            if (View.SaveSlotClose != null)
-                View.SaveSlotClose.onClick.AddListener(OnSaveSlotPanelClosed);
-            if (View.SaveSlotBackdrop != null)
-                View.SaveSlotBackdrop.onClick.AddListener(OnSaveSlotPanelClosed);
             View.Shutdown.onClick.AddListener(Shutdown);
             View.ComputerTask.onClick.AddListener(OpenComputer);
             View.WindowTaskClicked += OnWindowTaskClicked;
@@ -177,7 +174,7 @@ namespace DesktopGame
                 return;
 
             View.InputEnabled = true;
-            View.ClearSaveSlotRows();
+            CloseSlotPicker();
             View.ClearDesktopItems();
             View.ClearWindowTasks();
             View.Background.onClick.RemoveListener(OnDesktopBackgroundLeftClicked);
@@ -203,10 +200,6 @@ namespace DesktopGame
                 View.Save.onClick.RemoveListener(OpenSaveSlotPicker);
             View.Load.onClick.RemoveListener(OpenLoadSlotPicker);
             View.Broadband.onClick.RemoveListener(OpenBroadband);
-            if (View.SaveSlotClose != null)
-                View.SaveSlotClose.onClick.RemoveListener(OnSaveSlotPanelClosed);
-            if (View.SaveSlotBackdrop != null)
-                View.SaveSlotBackdrop.onClick.RemoveListener(OnSaveSlotPanelClosed);
             View.Shutdown.onClick.RemoveListener(Shutdown);
             View.ComputerTask.onClick.RemoveListener(OpenComputer);
             View.WindowTaskClicked -= OnWindowTaskClicked;
@@ -388,24 +381,46 @@ namespace DesktopGame
                 View.UpdateSaveButtonState(_saveManager.IsAutoSave, _saveManager.HasUnsavedChanges);
         }
 
-        private void OpenSaveSlotPicker() => OpenSlotPickerAsync(false).Forget();
-        private void OpenLoadSlotPicker() => OpenSlotPickerAsync(true).Forget();
+        private void OpenSaveSlotPicker() => OpenSlotPicker(false);
+        private void OpenLoadSlotPicker() => OpenSlotPicker(true);
 
-        private async UniTask OpenSlotPickerAsync(bool loadMode)
+        private void OpenSlotPicker(bool loadMode)
         {
-            if (_saveManager == null || View == null)
+            if (_saveManager == null || View == null || _slotPicker != null)
                 return;
 
+            View.CloseMenu();
+            _slotPicker = _ui.Modal<SaveSlotPresenter>()
+                .With(new SaveSlotPresenter.Options(loadMode, _theme))
+                .OnAfterShow(picker => RefreshSlotsAsync(picker, loadMode).Forget())
+                .OnAfterHide(OnSlotPickerClosed)
+                .OnShowFailed(OnSlotPickerClosed);
+        }
+
+        private async UniTask RefreshSlotsAsync(SaveSlotPresenter picker, bool loadMode)
+        {
             int request = ++_slotListRequest;
-            View.ShowSaveSlotPanel(loadMode);
             var (autoSlot, slots) = await _saveManager.GetSlotOverviewAsync();
-            if (View == null || !View.IsSaveSlotPanelOpen || request != _slotListRequest)
+            if (_slotPicker != picker || request != _slotListRequest)
                 return;
 
             if (loadMode)
-                View.PopulateLoadSlots(autoSlot, slots, OnLoadSlotSelected, OnDeleteSlotSelected);
+                picker.PopulateLoadSlots(autoSlot, slots, OnLoadSlotSelected, OnDeleteSlotSelected);
             else
-                View.PopulateSaveSlots(slots, _saveManager.IsAutoSave, OnManualSlotSelected);
+                picker.PopulateSaveSlots(slots, _saveManager.IsAutoSave, OnManualSlotSelected);
+        }
+
+        private void OnSlotPickerClosed(SaveSlotPresenter picker)
+        {
+            if (_slotPicker == picker)
+                _slotPicker = null;
+        }
+
+        private void CloseSlotPicker()
+        {
+            var picker = _slotPicker;
+            _slotPicker = null;
+            picker?.Hide();
         }
 
         private void OnLoadSlotSelected(string slotId)
@@ -415,7 +430,7 @@ namespace DesktopGame
 
             if (_saveManager.HasUnsavedChanges)
             {
-                AlertPresenter.Show(_ui, "读取存档", "当前进度有未保存的改动。确定读取该存档？",
+                AlertPresenter.ShowPopup(_ui, "读取存档", "当前进度有未保存的改动。确定读取该存档？",
                     () => LoadSlotAsync(slotId).Forget());
                 return;
             }
@@ -430,49 +445,49 @@ namespace DesktopGame
 
             _slotActionInProgress = true;
             _session.IsRestoringSave = true;
-            View.InputEnabled = false;
             try
             {
                 if (await _saveManager.LoadSlotAsync(slotId))
+                {
+                    CloseSlotPicker();
                     await _scenes.LoadDesktopAsync();
+                }
                 else
-                    AlertPresenter.Show(_ui, "读档失败", "无法读取该存档。");
+                    AlertPresenter.ShowPopup(_ui, "读档失败", "无法读取该存档。");
             }
             catch (Exception exception)
             {
                 Debug.LogException(exception);
                 if (View != null)
-                    AlertPresenter.Show(_ui, "读档失败", "无法进入所选存档。");
+                    AlertPresenter.ShowPopup(_ui, "读档失败", "无法进入所选存档。");
             }
             finally
             {
                 _session.IsRestoringSave = false;
                 _slotActionInProgress = false;
-                if (View != null)
-                    View.InputEnabled = true;
             }
         }
 
         private void OnDeleteSlotSelected(string slotId)
         {
             if (!_slotActionInProgress)
-                AlertPresenter.Show(_ui, "删除存档", "确定删除该存档？删除后无法恢复。",
+                AlertPresenter.ShowPopup(_ui, "删除存档", "确定删除该存档？删除后无法恢复。",
                     () => DeleteSlotAsync(slotId).Forget());
         }
 
         private async UniTaskVoid DeleteSlotAsync(string slotId)
         {
-            if (_slotActionInProgress || View == null || !View.IsSaveSlotPanelOpen)
+            var picker = _slotPicker;
+            if (_slotActionInProgress || picker == null)
                 return;
 
             _slotActionInProgress = true;
-            int request = _slotListRequest;
             try
             {
                 if (!await _saveManager.DeleteSlotAsync(slotId))
-                    AlertPresenter.Show(_ui, "删除失败", "无法删除该存档，请重试。");
-                if (View != null && View.IsSaveSlotPanelOpen && request == _slotListRequest)
-                    await OpenSlotPickerAsync(true);
+                    AlertPresenter.ShowPopup(_ui, "删除失败", "无法删除该存档，请重试。");
+                if (_slotPicker == picker)
+                    await RefreshSlotsAsync(picker, true);
             }
             finally
             {
@@ -487,6 +502,7 @@ namespace DesktopGame
             if (_saveManager == null || _slotActionInProgress)
                 return;
 
+            var picker = _slotPicker;
             _slotActionInProgress = true;
             SaveResult<SaveSlot> result;
             try
@@ -503,7 +519,8 @@ namespace DesktopGame
             RefreshSaveButton();
             if (result.Success)
             {
-                View.HideSaveSlotPanel();
+                if (_slotPicker == picker)
+                    CloseSlotPicker();
                 if (_osOverlay != null)
                     _osOverlay.Notify("存档完成", $"已保存至 {GameSaveManager.GetManualSlotTitle(slotIndex)} ✓", DesktopNotificationKind.Success);
                 else
@@ -741,13 +758,6 @@ namespace DesktopGame
             View?.ToggleMenu();
         }
 
-        private void OnSaveSlotPanelClosed()
-        {
-            _slotListRequest++;
-            _audio?.Play(DesktopAudioKeys.UiClick);
-            View?.HideSaveSlotPanel();
-        }
-
         private void OpenBroadband()
         {
             View.CloseMenu();
@@ -892,7 +902,7 @@ namespace DesktopGame
                 return;
 
             View.CloseMenu();
-            View.HideSaveSlotPanel();
+            CloseSlotPicker();
             View.InputEnabled = false;
             _browserWindows.CloseAll();
             _pet?.Hide();
@@ -930,7 +940,7 @@ namespace DesktopGame
                 return;
 
             View.CloseMenu();
-            View.HideSaveSlotPanel();
+            CloseSlotPicker();
             View.InputEnabled = false;
             _browserWindows.CloseAll();
             _pet?.Hide();

@@ -15,21 +15,21 @@ MonoBehaviour:
   homePage:
     pageTitle: Home Page
     pageURL: :home
-    pageIcon: {fileID: 21300000, guid: 5a3c41d9b21911a4e88e133546304c88, type: 3}
+    pageIcon: {fileID: 21300000, guid: 0866ac547e429e646b7c986af860557d, type: 3}
     pageContent: {fileID: 1986372816519924, guid: cd863dcefd89fee49812c9169a0d9647, type: 3}
     pageSize: 10
     titleKey: HomePageTitle
   notFoundPage:
     pageTitle: Page Not Found
     pageURL: :pagenotfound
-    pageIcon: {fileID: 21300000, guid: 5227b89c785c84243a1e77989219cd65, type: 3}
+    pageIcon: {fileID: 21300000, guid: 1790089f80dcfa04da1fd3c4d59a60f1, type: 3}
     pageContent: {fileID: 1958891694494868, guid: eebead5c92de2b54880de6a7dfbf7eda, type: 3}
     pageSize: 10
     titleKey: NotFoundTitle
   noConnectionPage:
     pageTitle: No Connection
     pageURL: :noconnection
-    pageIcon: {fileID: 21300000, guid: 9266e8a21f099224e916da764381c9c4, type: 3}
+    pageIcon: {fileID: 21300000, guid: 8f14b59750a3a9f4193951657a84d96b, type: 3}
     pageContent: {fileID: 1958891694494868, guid: e1413e08fdf715e43beb5bb795f66cc4, type: 3}
     pageSize: 10
     titleKey: NoConnectionTitle
@@ -70,7 +70,7 @@ MonoBehaviour:
     videoReference: {fileID: 0}
     noteReference: 
   - fileName: SecretNote.txt
-    fileIcon: {fileID: 21300000, guid: 1a46c73762a2e3748bdc199558a73d0c, type: 3}
+    fileIcon: {fileID: 21300000, guid: 49421e7ce51f21c4d896cce65f75517b, type: 3}
     fileSize: 0.1
     fileType: 2
     musicReference: {fileID: 0}
@@ -83,7 +83,7 @@ MonoBehaviour:
       can add your own downloadable content as well! Just click on the <b>Tools >
       DreamOS > Show Web Library</b> button and start adding new items!'
   - fileName: Downloadable Video
-    fileIcon: {fileID: 21300000, guid: 6885369c3e9c1c046946e7e3400c75a8, type: 3}
+    fileIcon: {fileID: 21300000, guid: 7ae0012375e544a4f9242b3ecea4a235, type: 3}
     fileSize: 68
     fileType: 4
     musicReference: {fileID: 0}
