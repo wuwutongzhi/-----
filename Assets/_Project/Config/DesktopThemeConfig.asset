@@ -20,21 +20,25 @@ MonoBehaviour:
   _roundedOutlineSprite: {fileID: 21300000, guid: e97cc61d2169bcb42b8ec3eab54a42ed, type: 3}
   _roundedShadowSprite: {fileID: 21300000, guid: e05b079e8b5c99440b8bce8ea8d4bdb9, type: 3}
   _squareShadowSprite: {fileID: 21300000, guid: 8ae1fddb5ec4a1447a021d8515adee2c, type: 3}
+  _windowCloseIcon: {fileID: 21300000, guid: fe4dd52dfe2c3184caa86121a8bbe5a6, type: 3}
+  _windowMinimizeIcon: {fileID: 21300000, guid: 6b7353cd6ac899b4d9131ecc73e31472, type: 3}
+  _windowMaximizeIcon: {fileID: 21300000, guid: f55c56224f5242b6b409e045d9bb4a39, type: 3}
+  _windowRestoreIcon: {fileID: 21300000, guid: b767b1e4debb4ed4b3b789a0e64a732f, type: 3}
   _panelCornerMultiplier: 5.5
   _buttonCornerMultiplier: 7.5
   _badgeCornerMultiplier: 10
-  _surfacePanel: {r: 0.992, g: 0.996, b: 1, a: 0.98}
-  _surfaceHeader: {r: 0.935, g: 0.962, b: 0.985, a: 1}
-  _surfaceAccent: {r: 0.925, g: 0.957, b: 0.98, a: 1}
-  _surfaceHover: {r: 0.89, g: 0.945, b: 0.984, a: 1}
-  _surfacePressed: {r: 0.8, g: 0.894, b: 0.957, a: 1}
-  _borderColor: {r: 0.71, g: 0.8, b: 0.875, a: 0.92}
-  _shadowColor: {r: 0.04, g: 0.1, b: 0.18, a: 0.28}
-  _backdropDimColor: {r: 0.06, g: 0.12, b: 0.19, a: 0.34}
-  _textPrimary: {r: 0.09, g: 0.188, b: 0.29, a: 1}
-  _textMuted: {r: 0.45, g: 0.55, b: 0.65, a: 1}
-  _accentNavy: {r: 0.102, g: 0.188, b: 0.294, a: 1}
-  _accentNavyHover: {r: 0.165, g: 0.29, b: 0.435, a: 1}
+  _surfacePanel: {r: 1, g: 1, b: 1, a: 1}
+  _surfaceHeader: {r: 0.961, g: 0.961, b: 0.961, a: 1}
+  _surfaceAccent: {r: 0.902, g: 0.945, b: 0.98, a: 1}
+  _surfaceHover: {r: 0.918, g: 0.918, b: 0.918, a: 1}
+  _surfacePressed: {r: 0.871, g: 0.871, b: 0.871, a: 1}
+  _borderColor: {r: 0.855, g: 0.855, b: 0.855, a: 1}
+  _shadowColor: {r: 0, g: 0, b: 0, a: 0.28}
+  _backdropDimColor: {r: 0, g: 0, b: 0, a: 0.34}
+  _textPrimary: {r: 0.145, g: 0.145, b: 0.145, a: 1}
+  _textMuted: {r: 0.443, g: 0.435, b: 0.427, a: 1}
+  _accentNavy: {r: 0, g: 0.404, b: 0.753, a: 1}
+  _accentNavyHover: {r: 0, g: 0.357, b: 0.663, a: 1}
   _dangerText: {r: 0.74, g: 0.165, b: 0.18, a: 1}
   _dangerHover: {r: 0.988, g: 0.915, b: 0.915, a: 1}
   _notificationBg: {r: 0.988, g: 0.994, b: 1, a: 0.97}

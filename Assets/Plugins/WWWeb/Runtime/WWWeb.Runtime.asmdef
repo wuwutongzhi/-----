@@ -1,0 +1,8 @@
+{
+    "name": "WWWeb.Runtime",
+    "rootNamespace": "WWWeb",
+    "references": [
+        "UnityEngine.UI",
+        "Unity.TextMeshPro"
+    ]
+}

@@ -27,7 +27,9 @@ namespace WWChat.Editor
             ChatEffectKind.SetStat,
             ChatEffectKind.SetFlag,
             ChatEffectKind.UnlockStamp,
-            ChatEffectKind.EmitSignal
+            ChatEffectKind.EmitSignal,
+            ChatEffectKind.SetContactOnline,
+            ChatEffectKind.SetContactOffline
         };
 
         // Live In-Editor Preview state
@@ -199,6 +201,7 @@ namespace WWChat.Editor
                 DrawLeftAssets();
             }));
 
+            _detailsScroll.Add(TextEditor("账号号码", contact.AccountNumber, v => Edit(contact, "_accountNumber", p => p.stringValue = v.Trim())));
             _detailsScroll.Add(TextEditor("个性签名", contact.Bio, v => Edit(contact, "_bio", p => p.stringValue = v)));
 
             var isPlayer = new Toggle("这是玩家本人 (右侧气泡)");
@@ -707,6 +710,12 @@ namespace WWChat.Editor
                             card.Add(TextEditor("信号键 (Signal)", e.Key, v => Edit(asset, $"{p}._key", prop => prop.stringValue = v)));
                             card.Add(TextEditor("附带参数", e.StringValue, v => Edit(asset, $"{p}._stringValue", prop => prop.stringValue = v)));
                             break;
+                        case ChatEffectKind.SetContactOnline:
+                        case ChatEffectKind.SetContactOffline:
+                            card.Add(ContactPicker("联系人", "请选择联系人", _database.FindContactById(e.Key),
+                                contact => Edit(asset, $"{p}._key", prop => prop.stringValue = contact != null ? contact.Id : string.Empty),
+                                includePlayer: false));
+                            break;
                     }
                     _detailsScroll.Add(card);
                 }
@@ -1021,10 +1030,11 @@ namespace WWChat.Editor
 
         // ==================== PICKER HELPERS ====================
 
-        private PopupField<ChatContact> ContactPicker(string label, string empty, ChatContact current, Action<ChatContact> changed)
+        private PopupField<ChatContact> ContactPicker(string label, string empty, ChatContact current, Action<ChatContact> changed,
+            bool includePlayer = true)
         {
             var list = new List<ChatContact> { null };
-            list.AddRange(_database.Contacts.Where(c => c).Distinct());
+            list.AddRange(_database.Contacts.Where(c => c && (includePlayer || !c.IsPlayer)).Distinct());
             int idx = current ? Mathf.Max(0, list.IndexOf(current)) : 0;
             string Fmt(ChatContact c) => c ? (c.DisplayName + (c.IsPlayer ? " (我)" : "")) : empty;
             var picker = new PopupField<ChatContact>(label, list, idx, Fmt, Fmt);
@@ -1126,6 +1136,8 @@ namespace WWChat.Editor
             ChatEffectKind.SetFlag => "写入 Flag",
             ChatEffectKind.UnlockStamp => "解锁表情",
             ChatEffectKind.EmitSignal => "发送外部信号",
+            ChatEffectKind.SetContactOnline => "联系人上线",
+            ChatEffectKind.SetContactOffline => "联系人下线",
             _ => k.ToString()
         };
     }

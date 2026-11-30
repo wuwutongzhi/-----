@@ -21,14 +21,17 @@ namespace DesktopGame
         [SerializeField] private Image _highlightGraphic;
         private Color _idleColor;
         private Color _highlightColor;
+        private DesktopIconHighlight _iconHighlight;
         private bool _hasColorConfig;
         private bool _highlighted;
 
-        public void Configure(FolderDropKind kind, string targetFolderId, Image highlightGraphic = null, Color? idleColor = null, Color? highlightColor = null)
+        public void Configure(FolderDropKind kind, string targetFolderId, Image highlightGraphic = null, Color? idleColor = null,
+            Color? highlightColor = null, DesktopIconHighlight iconHighlight = null)
         {
             Kind = kind;
             TargetFolderId = targetFolderId;
             _highlightGraphic = highlightGraphic;
+            _iconHighlight = iconHighlight;
             if (highlightGraphic != null && idleColor.HasValue && highlightColor.HasValue)
             {
                 _idleColor = idleColor.Value;
@@ -43,7 +46,9 @@ namespace DesktopGame
                 return;
 
             _highlighted = active;
-            if (_highlightGraphic != null && _hasColorConfig)
+            if (_iconHighlight != null)
+                _iconHighlight.SetDropTarget(active);
+            else if (_highlightGraphic != null && _hasColorConfig)
                 _highlightGraphic.color = active ? _highlightColor : _idleColor;
         }
     }

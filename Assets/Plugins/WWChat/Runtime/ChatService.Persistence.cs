@@ -11,6 +11,7 @@ namespace WWChat
             var save = new ChatSaveData
             {
                 UnlockedChannelIds = _unlockedChannelIds.ToList(),
+                OfflineContactIds = _offlineContactIds.ToList(),
                 UnlockedStampIds = _unlockedStampIds.ToList(),
                 AutoDeliveredThreadIds = _autoDeliveredWhileEligible.ToList()
             };
@@ -81,6 +82,7 @@ namespace WWChat
         public void RestoreState(ChatSaveData save)
         {
             InitializeFromDatabase();
+            _offlineContactIds.Clear();
             _threadCompletionCounts.Clear();
             _lastReactionByChannel.Clear();
             _autoDeliveredWhileEligible.Clear();
@@ -94,6 +96,9 @@ namespace WWChat
                 foreach (var id in save.UnlockedChannelIds)
                     if (!string.IsNullOrWhiteSpace(id))
                         _unlockedChannelIds.Add(id);
+
+            if (save?.OfflineContactIds != null)
+                _offlineContactIds.UnionWith(save.OfflineContactIds);
 
             if (save?.UnlockedStampIds != null)
                 foreach (var id in save.UnlockedStampIds)

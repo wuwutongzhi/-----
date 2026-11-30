@@ -36,16 +36,16 @@ namespace DesktopGame
             }
         }
 
-        private static readonly Color TextPrimary = new(0.090f, 0.188f, 0.290f, 1f);
-        private static readonly Color TextMuted = new(0.450f, 0.550f, 0.650f, 1f);
-        private static readonly Color MenuHover = new(0.890f, 0.945f, 0.984f, 1f);
-        private static readonly Color MenuPressed = new(0.800f, 0.894f, 0.957f, 1f);
+        private static readonly Color TextPrimary = AeroTheme.TextPrimary;
+        private static readonly Color TextMuted = AeroTheme.TextMuted;
+        private static readonly Color MenuHover = AeroTheme.HoverBg;
+        private static readonly Color MenuPressed = AeroTheme.PressedBg;
         private static readonly Color DangerText = new(0.700f, 0.165f, 0.165f, 1f);
         private static readonly Color DangerHover = new(0.988f, 0.915f, 0.915f, 1f);
-        private static readonly Color BorderColor = new(0.710f, 0.800f, 0.875f, 1f);
-        private static readonly Color AccentBg = new(0.925f, 0.957f, 0.980f, 1f);
-        private static readonly Color AccentHover = new(0.824f, 0.906f, 0.957f, 1f);
-        private static readonly Color NavyBg = new(0.102f, 0.188f, 0.294f, 1f);
+        private static readonly Color BorderColor = AeroTheme.Divider;
+        private static readonly Color AccentBg = AeroTheme.AccentSoft;
+        private static readonly Color AccentHover = AeroTheme.SelectionBorder;
+        private static readonly Color NavyBg = AeroTheme.Accent;
 
         private readonly ComputerFileSystemStore _fileSystem;
         private readonly CraftDatabase _craftDatabase;
@@ -53,10 +53,12 @@ namespace DesktopGame
         private readonly DesktopThemeConfig _theme;
         private readonly IAudioService _audio;
         private readonly DesktopMediaCatalog _mediaCatalog;
+        private readonly IUIManager _ui;
         private readonly List<RaycastResult> _raycastBuffer = new();
         private readonly List<GameObject> _menuButtons = new();
 
         private Canvas _rootCanvas;
+        private DesktopView _desktopView;
         private RectTransform _overlayRoot;
         private DesktopNotificationStack _notificationStack;
         private TMP_FontAsset _font;
@@ -125,6 +127,7 @@ namespace DesktopGame
 
         public DesktopOsOverlayHost(
             ComputerFileSystemStore fileSystem,
+            IUIManager ui,
             CraftDatabase craftDatabase = null,
             CraftService craftService = null,
             DesktopThemeConfig theme = null,
@@ -132,6 +135,7 @@ namespace DesktopGame
             DesktopMediaCatalog mediaCatalog = null)
         {
             _fileSystem = fileSystem;
+            _ui = ui;
             _craftDatabase = craftDatabase;
             _craftService = craftService ?? (craftDatabase != null ? new CraftService(craftDatabase) : null);
             _theme = theme;
@@ -150,8 +154,12 @@ namespace DesktopGame
                 _folderSprite = folderSprite;
             if (fileSprite != null)
                 _fileSprite = fileSprite;
-            if (_rootCanvas == null && canvasHint != null)
-                _rootCanvas = canvasHint.GetComponentInParent<Canvas>()?.rootCanvas;
+            if (canvasHint != null)
+            {
+                _rootCanvas ??= canvasHint.GetComponentInParent<Canvas>()?.rootCanvas;
+                if (canvasHint.TryGetComponent<DesktopView>(out var desktopView))
+                    _desktopView = desktopView;
+            }
         }
 
         public void RegisterDesktopGridMapper(Func<Vector2, (int col, int row, int maxCols, int maxRows)> mapper)
@@ -400,13 +408,13 @@ namespace DesktopGame
             var childFiles = _fileSystem.GetChildFiles(folder.Id);
             if (_craftService == null || _craftDatabase == null)
             {
-                Notify("打包失败", $"无法打包「{folder.Name}」：未配置 WWCraft 合成库 (CraftDatabase)。", DesktopNotificationKind.Error);
+                AlertPresenter.Show(_ui, "压缩失败", "当前没有可用的压缩配方。");
                 return;
             }
 
             if (childFiles == null || childFiles.Count == 0)
             {
-                Notify("打包失败", $"无法打包「{folder.Name}」：文件夹为空，请放入所需素材。", DesktopNotificationKind.Error);
+                AlertPresenter.Show(_ui, "不满足压缩条件", $"「{folder.Name}」是空文件夹，请先放入所需素材。");
                 return;
             }
 
@@ -417,7 +425,8 @@ namespace DesktopGame
             var exec = _craftService.TryCraftManual(entries);
             if (!exec.Success || exec.Recipe == null)
             {
-                Notify("打包失败", $"无法打包「{folder.Name}」：{exec.FailureReason}", DesktopNotificationKind.Error);
+                string reason = string.IsNullOrWhiteSpace(exec.FailureReason) ? "请检查文件夹中的素材。" : exec.FailureReason;
+                AlertPresenter.Show(_ui, "不满足压缩条件", $"无法压缩「{folder.Name}」。{reason}");
                 return;
             }
 
@@ -487,6 +496,8 @@ namespace DesktopGame
 
             if (created != null)
                 Notify("打包完成", $"已打包为「{created.FullName}」，可拖给桌宠薇薇安！", DesktopNotificationKind.Success);
+            else
+                AlertPresenter.Show(_ui, "压缩失败", "无法创建压缩包，请重试。");
         }
 
         public void Dispose()
@@ -578,7 +589,29 @@ namespace DesktopGame
                 _contextPanel.gameObject.SetActive(false);
         }
 
-        public void ShowRenameDialog(
+        public void RequestFolderRename(string folderId, string name) =>
+            ShowRenameDialog("重命名文件夹", name,
+                value => RenameAsync(_fileSystem.RenameFolderAsync(folderId, value)).Forget());
+
+        public void RequestFileRename(ComputerFileEntry file, string hint) =>
+            ShowRenameDialog("重命名文件（可修改后缀）", file.Name,
+                value => RenameAsync(_fileSystem.RenameFileAsync(file.Id, value)).Forget(),
+                selectBeforeExtension: true, hintText: hint);
+
+        private async UniTaskVoid RenameAsync(UniTask<ComputerRenameResult> operation)
+        {
+            string message = await operation switch
+            {
+                ComputerRenameResult.InvalidName => "名称不能为空，也不能使用非法字符或以句点结尾。",
+                ComputerRenameResult.Unavailable => "无法更改此文件或文件夹。",
+                ComputerRenameResult.SaveFailed => "名称已更改，但自动存档失败。可以通过开始菜单手动保存。",
+                _ => null
+            };
+            if (message != null)
+                AlertPresenter.Show(_ui, "重命名警告", message);
+        }
+
+        private void ShowRenameDialog(
             string title,
             string currentName,
             Action<string> onConfirmed,
@@ -967,7 +1000,8 @@ namespace DesktopGame
                 return false;
 
             var rootGo = new GameObject("[DesktopOsOverlay]", typeof(RectTransform), typeof(EscapeWatcher));
-            rootGo.transform.SetParent(_rootCanvas.transform, false);
+            var canvasRoot = _rootCanvas.GetComponent<UIRoot>();
+            rootGo.transform.SetParent(canvasRoot != null ? canvasRoot.AboveOverlayLayer : _rootCanvas.transform, false);
             _overlayRoot = rootGo.GetComponent<RectTransform>();
             _overlayRoot.anchorMin = Vector2.zero;
             _overlayRoot.anchorMax = Vector2.one;
@@ -977,6 +1011,8 @@ namespace DesktopGame
             var watcher = rootGo.GetComponent<EscapeWatcher>();
             watcher.EscapePressed = () =>
             {
+                if (_desktopView != null && !_desktopView.InputEnabled)
+                    return;
                 HideContextMenu();
                 HideRenameDialog();
                 HideFolderPicker();
@@ -1261,6 +1297,7 @@ namespace DesktopGame
             ApplyFont(txtTmp, 21f, TextPrimary, TextAlignmentOptions.MidlineLeft);
 
             _renameInput = inputGo.GetComponent<TMP_InputField>();
+            inputGo.AddComponent<DesktopTextInput>();
             _renameInput.targetGraphic = inputBg;
             _renameInput.textViewport = vpRect;
             _renameInput.textComponent = txtTmp;
@@ -1362,7 +1399,9 @@ namespace DesktopGame
             bdRect.anchorMax = Vector2.one;
             bdRect.offsetMin = Vector2.zero;
             bdRect.offsetMax = Vector2.zero;
-            _folderPickerBackdrop.GetComponent<Image>().color = new Color(0.04f, 0.08f, 0.14f, 0.48f);
+            _folderPickerBackdrop.GetComponent<Image>().color = _theme != null
+                ? _theme.BackdropDimColor
+                : new Color(0f, 0f, 0f, 0.34f);
 
             var bdBtn = _folderPickerBackdrop.GetComponent<Button>();
             bdBtn.transition = Selectable.Transition.None;
@@ -1375,16 +1414,8 @@ namespace DesktopGame
             borderRect.anchorMax = new Vector2(0.5f, 0.5f);
             borderRect.pivot = new Vector2(0.5f, 0.5f);
             borderRect.sizeDelta = new Vector2(460f, 420f);
-            var borderImg = borderGo.GetComponent<Image>();
-            if (_theme != null)
-            {
-                _theme.ApplyRoundedFill(borderImg, new Color(0.24f, 0.30f, 0.40f, 0.95f), _theme.PanelCornerMultiplier);
-                _theme.AttachSoftShadow(borderGo.transform, spread: 20f, offset: new Vector2(0f, -6f), rounded: true, alphaScale: 1f);
-            }
-            else
-            {
-                borderImg.color = new Color(0.24f, 0.30f, 0.40f, 0.95f);
-            }
+            borderGo.GetComponent<Image>().color = BorderColor;
+            _theme?.AttachSoftShadow(borderGo.transform, spread: 12f, offset: new Vector2(0f, -3f), rounded: false);
 
             var cardGo = new GameObject("FolderPickerCard", typeof(RectTransform), typeof(Image));
             cardGo.transform.SetParent(borderGo.transform, false);
@@ -1393,12 +1424,7 @@ namespace DesktopGame
             cardRect.anchorMax = Vector2.one;
             cardRect.offsetMin = new Vector2(1.5f, 1.5f);
             cardRect.offsetMax = new Vector2(-1.5f, -1.5f);
-            var cardImg = cardGo.GetComponent<Image>();
-            Color darkSurface = new(0.098f, 0.122f, 0.165f, 0.99f);
-            if (_theme != null)
-                _theme.ApplyRoundedFill(cardImg, darkSurface, _theme.PanelCornerMultiplier);
-            else
-                cardImg.color = darkSurface;
+            cardGo.GetComponent<Image>().color = AeroTheme.WindowBody;
 
             // Header
             var headerGo = new GameObject("Header", typeof(RectTransform), typeof(Image));
@@ -1408,7 +1434,7 @@ namespace DesktopGame
             hRect.anchorMax = new Vector2(1f, 1f);
             hRect.pivot = new Vector2(0.5f, 1f);
             hRect.sizeDelta = new Vector2(0f, 48f);
-            headerGo.GetComponent<Image>().color = new Color(0.125f, 0.155f, 0.210f, 1f);
+            headerGo.GetComponent<Image>().color = AeroTheme.WindowBody;
 
             var titleGo = new GameObject("Title", typeof(RectTransform), typeof(TextMeshProUGUI));
             titleGo.transform.SetParent(headerGo.transform, false);
@@ -1418,7 +1444,7 @@ namespace DesktopGame
             tRect.offsetMin = new Vector2(18f, 0f);
             tRect.offsetMax = new Vector2(-18f, 0f);
             _folderPickerTitle = titleGo.GetComponent<TextMeshProUGUI>();
-            ApplyFont(_folderPickerTitle, 18f, new Color(0.94f, 0.96f, 0.99f, 1f), TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
+            ApplyFont(_folderPickerTitle, 18f, TextPrimary, TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
             _folderPickerTitle.overflowMode = TextOverflowModes.Truncate;
             _folderPickerTitle.text = "选择文件夹";
 
@@ -1431,11 +1457,7 @@ namespace DesktopGame
             pRect.pivot = new Vector2(0.5f, 1f);
             pRect.anchoredPosition = new Vector2(0f, -56f);
             pRect.sizeDelta = new Vector2(-28f, 34f);
-            var pImg = pathBar.GetComponent<Image>();
-            if (_theme != null)
-                _theme.ApplyRoundedFill(pImg, new Color(0.068f, 0.088f, 0.122f, 1f), _theme.ButtonCornerMultiplier);
-            else
-                pImg.color = new Color(0.068f, 0.088f, 0.122f, 1f);
+            pathBar.GetComponent<Image>().color = AeroTheme.PanelBg;
 
             var pathTxtGo = new GameObject("PathText", typeof(RectTransform), typeof(TextMeshProUGUI));
             pathTxtGo.transform.SetParent(pathBar.transform, false);
@@ -1445,7 +1467,7 @@ namespace DesktopGame
             ptRect.offsetMin = new Vector2(12f, 0f);
             ptRect.offsetMax = new Vector2(-12f, 0f);
             _folderPickerPathText = pathTxtGo.GetComponent<TextMeshProUGUI>();
-            ApplyFont(_folderPickerPathText, 14f, new Color(0.70f, 0.78f, 0.88f, 1f), TextAlignmentOptions.MidlineLeft);
+            ApplyFont(_folderPickerPathText, 14f, TextMuted, TextAlignmentOptions.MidlineLeft);
             _folderPickerPathText.overflowMode = TextOverflowModes.Truncate;
             _folderPickerPathText.raycastTarget = false;
 
@@ -1457,11 +1479,7 @@ namespace DesktopGame
             scRect.anchorMax = Vector2.one;
             scRect.offsetMin = new Vector2(14f, 64f);
             scRect.offsetMax = new Vector2(-14f, -100f);
-            var scBg = scrollGo.GetComponent<Image>();
-            if (_theme != null)
-                _theme.ApplyRoundedFill(scBg, new Color(0.072f, 0.092f, 0.126f, 1f), _theme.ButtonCornerMultiplier);
-            else
-                scBg.color = new Color(0.072f, 0.092f, 0.126f, 1f);
+            scrollGo.GetComponent<Image>().color = AeroTheme.PanelBg;
 
             var contentGo = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
             contentGo.transform.SetParent(scrollGo.transform, false);
@@ -1498,9 +1516,9 @@ namespace DesktopGame
                 cardGo.transform,
                 "CancelBtn",
                 "取消",
-                new Color(0.84f, 0.89f, 0.95f, 1f),
-                new Color(0.16f, 0.20f, 0.27f, 1f),
-                new Color(0.22f, 0.27f, 0.36f, 1f));
+                TextPrimary,
+                AeroTheme.ButtonBottom,
+                AeroTheme.PressedBg);
             var cancelRect = cancelBtn.GetComponent<RectTransform>();
             cancelRect.anchorMin = new Vector2(1f, 0f);
             cancelRect.anchorMax = new Vector2(1f, 0f);
@@ -1514,8 +1532,8 @@ namespace DesktopGame
                 "ConfirmBtn",
                 "选择此文件夹",
                 Color.white,
-                new Color(0.20f, 0.49f, 0.82f, 1f),
-                new Color(0.26f, 0.56f, 0.89f, 1f));
+                AeroTheme.Accent,
+                AeroTheme.AccentHover);
             var confirmRect = confirmBtn.GetComponent<RectTransform>();
             confirmRect.anchorMin = new Vector2(1f, 0f);
             confirmRect.anchorMax = new Vector2(1f, 0f);
@@ -1545,10 +1563,7 @@ namespace DesktopGame
                 le.preferredHeight = 36f;
 
                 var bg = rowGo.GetComponent<Image>();
-                if (_theme != null)
-                    _theme.ApplyRoundedFill(bg, new Color(1f, 1f, 1f, 0f), _theme.ButtonCornerMultiplier);
-                else
-                    bg.color = new Color(1f, 1f, 1f, 0f);
+                bg.color = Color.clear;
 
                 _folderPickerRowBgs[folder.Id] = bg;
 
@@ -1578,7 +1593,7 @@ namespace DesktopGame
                 lRect.offsetMin = new Vector2(indent + 28f, 0f);
                 lRect.offsetMax = new Vector2(-12f, 0f);
                 var lTmp = labelGo.GetComponent<TextMeshProUGUI>();
-                ApplyFont(lTmp, 15.5f, new Color(0.92f, 0.95f, 0.99f, 1f), TextAlignmentOptions.MidlineLeft);
+                ApplyFont(lTmp, 15.5f, TextPrimary, TextAlignmentOptions.MidlineLeft);
                 lTmp.overflowMode = TextOverflowModes.Truncate;
                 lTmp.text = folder.Name;
                 lTmp.raycastTarget = false;
@@ -1606,13 +1621,10 @@ namespace DesktopGame
         private void SelectFolderPickerItem(string folderId)
         {
             _folderPickerSelectedId = folderId;
-            Color normalCol = new(1f, 1f, 1f, 0f);
-            Color selectedCol = new(0.20f, 0.48f, 0.80f, 0.42f);
-
             foreach (var kv in _folderPickerRowBgs)
             {
                 if (kv.Value != null)
-                    kv.Value.color = string.Equals(kv.Key, folderId, StringComparison.Ordinal) ? selectedCol : normalCol;
+                    kv.Value.color = string.Equals(kv.Key, folderId, StringComparison.Ordinal) ? AeroTheme.SelectionBg : Color.clear;
             }
 
             if (_folderPickerPathText != null && _fileSystem != null)

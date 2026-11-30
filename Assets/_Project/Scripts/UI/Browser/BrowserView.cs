@@ -1,65 +1,40 @@
-using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
+using UnityEngine.EventSystems;
+using WWFrame.Managers.UIManager;
+using WWWeb;
 
 namespace DesktopGame
 {
     public sealed class BrowserView : DesktopWindowView
     {
-        [SerializeField] private Button _switchPage;
-        [SerializeField] private TMP_Text _switchLabel;
-        [SerializeField] private GameObject _searchPage;
-        [SerializeField] private GameObject _historyPage;
-        [SerializeField] private TMP_InputField _input;
-        [SerializeField] private Button _search;
-        [SerializeField] private GameObject _result;
-        [SerializeField] private TMP_Text _resultTitle;
-        [SerializeField] private TMP_Text _resultText;
-        [SerializeField] private TMP_Text _emptyHistory;
-        [SerializeField] private Button[] _historyButtons;
-        [SerializeField] private TMP_Text[] _historyLabels;
+        [SerializeField] private WebBrowserChrome _browser;
+        [SerializeField] private WebBrowserSurface _surface;
+        [SerializeField] private TMP_Text _windowTitle;
+        [SerializeField] private GameObject _offlinePanel;
 
-        public Button SwitchPage => _switchPage;
-        public TMP_InputField Input => _input;
-        public Button Search => _search;
-        public IReadOnlyList<Button> HistoryButtons => _historyButtons;
-        public bool ShowingHistory => _historyPage.activeSelf;
+        public WebBrowserChrome Browser => _browser;
+        public WebBrowserSurface Surface => _surface;
 
-        public void ResetBrowser()
+        public void SetWindowTitle(string title) => _windowTitle.text = title;
+
+        public void SetOnline(bool online)
         {
-            _input.SetTextWithoutNotify(string.Empty);
-            _result.SetActive(false);
-            ShowSearch();
+            _browser.gameObject.SetActive(online);
+            _offlinePanel.SetActive(!online);
         }
 
-        public void ShowSearch()
+        public void ReleaseWindowSelection()
         {
-            _switchLabel.text = "搜索历史";
-            _historyPage.SetActive(false);
-            _searchPage.SetActive(true);
+            var events = EventSystem.current;
+            var selection = events != null ? events.currentSelectedGameObject : null;
+            if (selection != null && selection.transform.IsChildOf(transform))
+                events.SetSelectedGameObject(null);
         }
 
-        public void ShowHistory(IReadOnlyList<string> history)
+        public void RefreshFocusTargets()
         {
-            _switchLabel.text = "Google";
-            _searchPage.SetActive(false);
-            _historyPage.SetActive(true);
-            _emptyHistory.gameObject.SetActive(history.Count == 0);
-            for (int i = 0; i < _historyButtons.Length; i++)
-            {
-                bool present = i < history.Count;
-                _historyButtons[i].gameObject.SetActive(present);
-                if (present)
-                    _historyLabels[i].text = history[i];
-            }
-        }
-
-        public void ShowResult(string title, string description)
-        {
-            _resultTitle.text = title;
-            _resultText.text = description;
-            _result.SetActive(true);
+            GetComponent<UIWindowFocus>()?.Initialize(RectTransform);
         }
     }
 }

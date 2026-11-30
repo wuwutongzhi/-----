@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 using WWDialogue;
@@ -61,6 +62,7 @@ namespace DesktopGame
         private string _activeOutfitId = VivianOutfitIds.Default;
         private List<DialogueProgressRecord> _dialogueProgress = new();
         private bool _settingsLoaded;
+        private Task<SaveResult<IReadOnlyList<SaveSlot>>> _slotListing;
 
         public string SaveId => "pet_radial_wheel";
         public bool IsAutoSave { get; private set; } = true;
@@ -95,6 +97,12 @@ namespace DesktopGame
 
         public IDisposable Register<T>(ISaveable<T> participant) => _saveSystem.Register(participant);
 
+        internal UniTask<T> GetSettingAsync<T>(string key, T fallback) =>
+            _saveSystem.Settings.GetAsync(key, fallback).AsUniTask();
+
+        internal UniTask SetSettingAsync<T>(string key, T value) =>
+            _saveSystem.Settings.SetAsync(key, value).AsUniTask();
+
         public async UniTask<bool> CommitChangeAsync(string context = null)
         {
             await EnsureSettingsLoadedAsync();
@@ -109,6 +117,7 @@ namespace DesktopGame
                     SetDirty(true);
                     return false;
                 }
+                _slotListing = null;
                 SetDirty(false);
                 return true;
             }
@@ -158,40 +167,30 @@ namespace DesktopGame
 
         public async UniTask<IReadOnlyList<SaveSlot>> ListValidSlotsAsync()
         {
-            var result = await _saveSystem.ListSlotsAsync().AsUniTask();
+            var listing = _slotListing ??= _saveSystem.ListSlotsAsync();
+            var result = await listing.AsUniTask();
+            if (!result.Success && _slotListing == listing)
+                _slotListing = null;
             if (!result.Success || result.Value == null)
                 return Array.Empty<SaveSlot>();
 
             return result.Value.Where(s => s != null && s.Error == SaveError.None).ToArray();
         }
 
-        public async UniTask<ManualSlotInfo[]> GetManualSlotsStatusAsync()
+        public async UniTask<(SaveSlot latestAutoSlot, ManualSlotInfo[] manualSlots)> GetSlotOverviewAsync()
         {
             var all = await ListValidSlotsAsync();
-            var byId = new Dictionary<string, SaveSlot>(StringComparer.Ordinal);
-            for (int i = 0; i < all.Count; i++)
-                byId[all[i].Id] = all[i];
-
             var list = new ManualSlotInfo[ManualSlotCount];
             for (int i = 0; i < ManualSlotCount; i++)
             {
                 string id = GetManualSlotId(i);
-                byId.TryGetValue(id, out var existing);
+                var existing = all.FirstOrDefault(slot => slot.Id == id);
                 list[i] = new ManualSlotInfo(i, id, GetManualSlotTitle(i), existing);
             }
-            return list;
+            return (all.FirstOrDefault(slot => slot.IsAutomatic), list);
         }
 
-        public async UniTask<SaveSlot> GetLatestAutoSlotAsync()
-        {
-            var all = await ListValidSlotsAsync();
-            for (int i = 0; i < all.Count; i++)
-            {
-                if (all[i].IsAutomatic)
-                    return all[i];
-            }
-            return null;
-        }
+        public void PreloadSlotList() => ListValidSlotsAsync().Forget();
 
         public async UniTask<bool> StartNewGameAsync()
         {
@@ -222,6 +221,7 @@ namespace DesktopGame
         public async UniTask<bool> DeleteSlotAsync(string slotId)
         {
             var result = await _saveSystem.DeleteAsync(slotId).AsUniTask();
+            _slotListing = null;
             return result.Success;
         }
 
@@ -245,7 +245,10 @@ namespace DesktopGame
             string displayName = GetManualSlotTitle(clamped);
             var result = await _saveSystem.SaveAsync(slotId, displayName).AsUniTask();
             if (result.Success)
+            {
+                _slotListing = null;
                 SetDirty(false);
+            }
             else
                 Debug.LogError($"[GameSaveManager] SaveToManualSlot({slotId}) failed: {result.Error} - {result.Message}");
             return result;

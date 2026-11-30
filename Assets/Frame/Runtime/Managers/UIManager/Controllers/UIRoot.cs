@@ -33,6 +33,7 @@ namespace WWFrame.Managers.UIManager
             }
         }
         internal RectTransform AboveOverlayWindowLayer => _aboveOverlayWindowLayer;
+        public Transform AboveOverlayLayer => _aboveOverlayWindowLayer.parent;
         internal RectTransform ModalLayer => _modalLayer;
         internal RectTransform PopupLayer => _popupLayer;
         internal RectTransform TooltipLayer => _tooltipLayer;

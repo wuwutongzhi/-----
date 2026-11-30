@@ -13,8 +13,10 @@ namespace DesktopGame
         [Inject] private ISceneNavigator _scenes;
         [Inject] private GameSaveManager _saveManager;
         [Inject] private IObjectResolver _resolver;
+        [Inject] private IUIManager _ui;
 
         private IAudioService _audio;
+        private bool _slotActionInProgress;
 
         protected override void OnBeforeShow()
         {
@@ -34,6 +36,7 @@ namespace DesktopGame
             if (View.ManualSaveButton != null) View.ManualSaveButton.onClick.AddListener(SelectManualSave);
 
             InitializeMenuStateAsync().Forget();
+            _saveManager.PreloadSlotList();
         }
 
         protected override void OnAfterHide()
@@ -87,9 +90,8 @@ namespace DesktopGame
             if (_saveManager == null || View == null)
                 return;
 
-            var autoSlot = await _saveManager.GetLatestAutoSlotAsync();
-            var manualSlots = await _saveManager.GetManualSlotsStatusAsync();
-            if (View != null)
+            var (autoSlot, manualSlots) = await _saveManager.GetSlotOverviewAsync();
+            if (View != null && View.IsLoadOpen)
                 View.PopulateLoadSlots(autoSlot, manualSlots, OnLoadSlotClicked, OnDeleteSlotClicked);
         }
 
@@ -116,15 +118,29 @@ namespace DesktopGame
         }
 
         private void OnLoadSlotClicked(string slotId) => LoadSlotAndEnterAsync(slotId).Forget();
-        private void OnDeleteSlotClicked(string slotId) => DeleteSlotAsync(slotId).Forget();
+        private void OnDeleteSlotClicked(string slotId)
+        {
+            if (!_slotActionInProgress)
+                AlertPresenter.Show(_ui, "删除存档", "确定删除该存档？删除后无法恢复。",
+                    () => DeleteSlotAsync(slotId).Forget());
+        }
 
         private async UniTaskVoid DeleteSlotAsync(string slotId)
         {
-            if (_saveManager == null)
+            if (_slotActionInProgress || View == null || !View.IsLoadOpen)
                 return;
 
-            await _saveManager.DeleteSlotAsync(slotId);
-            await RefreshLoadListAsync();
+            _slotActionInProgress = true;
+            try
+            {
+                if (!await _saveManager.DeleteSlotAsync(slotId))
+                    AlertPresenter.Show(_ui, "删除失败", "无法删除该存档，请重试。");
+                await RefreshLoadListAsync();
+            }
+            finally
+            {
+                _slotActionInProgress = false;
+            }
         }
 
         private void StartNewGame()
@@ -135,24 +151,25 @@ namespace DesktopGame
 
         private async UniTaskVoid EnterNewGameAsync()
         {
-            if (_scenes.IsLoading)
+            if (_scenes.IsLoading || _slotActionInProgress)
                 return;
 
+            _slotActionInProgress = true;
             View.SetButtonsInteractable(false);
             try
             {
-                if (_saveManager != null)
-                {
-                    await _saveManager.EnsureSettingsLoadedAsync();
-                    // In AutoSave mode, if an auto-save already exists and user clicks "New Game",
-                    // still start a clean new game (user can load previous auto-save from "读取").
-                    await _saveManager.StartNewGameAsync();
-                }
-                await _scenes.LoadDesktopAsync();
+                if (await _saveManager.StartNewGameAsync())
+                    await _scenes.LoadDesktopAsync();
+                else if (View != null)
+                    AlertPresenter.Show(_ui, "新游戏启动失败", "无法创建新游戏，请重试。");
             }
             catch (Exception exception)
             {
                 Debug.LogException(exception);
+            }
+            finally
+            {
+                _slotActionInProgress = false;
                 if (View != null)
                     View.SetButtonsInteractable(true);
             }
@@ -160,9 +177,10 @@ namespace DesktopGame
 
         private async UniTaskVoid LoadSlotAndEnterAsync(string slotId)
         {
-            if (_scenes.IsLoading)
+            if (_scenes.IsLoading || _slotActionInProgress)
                 return;
 
+            _slotActionInProgress = true;
             View.SetButtonsInteractable(false);
             try
             {
@@ -170,11 +188,15 @@ namespace DesktopGame
                 if (loaded)
                     await _scenes.LoadDesktopAsync();
                 else if (View != null)
-                    View.SetButtonsInteractable(true);
+                    AlertPresenter.Show(_ui, "读档失败", "无法读取该存档。");
             }
             catch (Exception exception)
             {
                 Debug.LogException(exception);
+            }
+            finally
+            {
+                _slotActionInProgress = false;
                 if (View != null)
                     View.SetButtonsInteractable(true);
             }

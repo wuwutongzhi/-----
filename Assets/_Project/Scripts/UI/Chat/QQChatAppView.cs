@@ -25,14 +25,13 @@ namespace DesktopGame
         [Header("Font")]
         [SerializeField] private TMP_FontAsset _font;
 
-        [Header("DreamOS Real PNG Sprites")]
+        [Header("Chat Sprites")]
         [SerializeField] private Sprite _roundedSprite;            // Rounded Filled 256px
         [SerializeField] private Sprite _chatBubbleSprite;         // Rounded Filled 256px (Chat Message)
         [SerializeField] private Sprite _panelIndicatorSprite;     // Panel Indicator (rotZ=90 left, 270 right)
         [SerializeField] private Sprite _roundedShadowSprite;      // Rounded Outline Shadow
         [SerializeField] private Sprite _circleMaskSprite;         // Radial Filled 1024px
         [SerializeField] private Sprite _statusOnlineSprite;       // Radial Filled 64px
-        [SerializeField] private Sprite _statusOfflineSprite;      // Radial Outline 64px - 10x
         [SerializeField] private Sprite _badgeCircleSprite;        // Radial Filled 32px
         [SerializeField] private Sprite _photoIconSprite;          // Photo.png (32x)
         [SerializeField] private Sprite _downloadIconSprite;       // Modern_Icon_Download.png
@@ -94,11 +93,13 @@ namespace DesktopGame
         private string _lastShownTimestamp;
         private GameObject _loadMoreButtonGo;
         private GameObject _headerAvatarGo;
+        private Image _headerPresenceDot;
         private bool _refreshPending;
         private int _scrollToBottomFrames;
         private bool _forceScrollNextRefresh;
         private bool _lastFooterShowTray;
         private bool _lastFooterShowReply;
+        private object _lastChoiceSignature;
 
         private GameObject _contextMenuBackdrop;
         private GameObject _lightboxBackdrop;
@@ -107,24 +108,24 @@ namespace DesktopGame
         private float _toastTimer;
         private Action<Sprite, string, Action<string>> _downloadImageHandler;
         private Action _openDownloadsFolderHandler;
+        private Action<string> _openLinkHandler;
+        private Action<ChatChannel> _addFriendHandler;
 
         private ChatService ActiveService => _boundService ?? _controller?.Service;
         private RectTransform OverlayHost => _windowRootRect != null ? _windowRootRect : transform as RectTransform;
 
-        // Exact DreamOS Messaging Palette
-        private static readonly Color DreamAccentBlue    = new(0.00f, 0.59f, 1.00f, 1.00f);
-        private static readonly Color DreamBubbleOther   = new(1.00f, 1.00f, 1.00f, 0.04f);
-        private static readonly Color DreamBubbleSelf    = new(0.00f, 0.59f, 1.00f, 0.39f);
-        private static readonly Color DreamCardNormal    = new(1.00f, 1.00f, 1.00f, 0.02f);
-        private static readonly Color DreamCardSelected  = new(1.00f, 1.00f, 1.00f, 0.06f);
-        private static readonly Color DreamBtnNormal     = new(1.00f, 1.00f, 1.00f, 0.045f);
-        private static readonly Color DreamBtnBlue       = new(0.00f, 0.59f, 1.00f, 0.55f);
-        private static readonly Color DreamPopupBg       = new(0.08f, 0.12f, 0.16f, 0.97f);
-        private static readonly Color DreamTextPrimary   = new(1.00f, 1.00f, 1.00f, 0.96f);
-        private static readonly Color DreamTextPreview   = new(1.00f, 1.00f, 1.00f, 0.49f);
-        private static readonly Color DreamTextTime      = new(1.00f, 1.00f, 1.00f, 0.39f);
-        private static readonly Color DreamStatusOffline = new(1.00f, 1.00f, 1.00f, 0.29f);
-        private static readonly Color UnreadRed          = new(0.95f, 0.26f, 0.31f, 1.00f);
+        private static Color ChatAccent => AeroTheme.Accent;
+        private static Color OtherBubble => AeroTheme.PanelBg;
+        private static Color OwnBubble => AeroTheme.BubbleSelf;
+        private static Color RowBackground => AeroTheme.WindowBody;
+        private static Color SelectedRow => AeroTheme.SelectionBg;
+        private static Color ControlBackground => AeroTheme.ButtonBottom;
+        private static Color PopupBackground => AeroTheme.WindowBody;
+        private static Color MainText => AeroTheme.TextPrimary;
+        private static Color SecondaryText => AeroTheme.TextSecondary;
+        private static Color OnlineColor => AeroTheme.Hex(0x21864B);
+        private static Color OfflineColor => AeroTheme.Hex(0x777777);
+        private static Color UnreadColor => AeroTheme.Hex(0xC82B36);
 
         private sealed class RightClickTrigger : MonoBehaviour, IPointerClickHandler
         {
@@ -143,6 +144,31 @@ namespace DesktopGame
                     _onRightClick?.Invoke(eventData.position);
                 else if (eventData.button == PointerEventData.InputButton.Left)
                     _onLeftClick?.Invoke();
+            }
+        }
+
+        private sealed class MessageLinkClickHandler : MonoBehaviour, IPointerClickHandler
+        {
+            private TMP_Text _text;
+            private IReadOnlyList<string> _destinations;
+            private Action<string> _onClick;
+
+            public void Bind(TMP_Text text, IReadOnlyList<string> destinations, Action<string> onClick)
+            {
+                _text = text;
+                _destinations = destinations;
+                _onClick = onClick;
+            }
+
+            public void OnPointerClick(PointerEventData eventData)
+            {
+                if (eventData.button != PointerEventData.InputButton.Left)
+                    return;
+
+                int link = TMP_TextUtilities.FindIntersectingLink(_text, eventData.position, eventData.pressEventCamera);
+                if (link >= 0 && int.TryParse(_text.textInfo.linkInfo[link].GetLinkID(), out int destination) &&
+                    destination >= 0 && destination < _destinations.Count)
+                    _onClick(_destinations[destination]);
             }
         }
 
@@ -171,6 +197,22 @@ namespace DesktopGame
             {
                 _messageInputField.onValueChanged.AddListener(OnInputValueChanged);
                 _messageInputField.onSubmit.AddListener(OnInputSubmit);
+                _messageInputField.onSelect.AddListener(OnInputSelected);
+            }
+        }
+
+        private void OnInputSelected(string _)
+        {
+            var service = ActiveService;
+            var open = service?.OpenChannelState;
+            if (open == null || !service.IsChannelAvailable(open.Channel) || _replyPopupOpen) return;
+            if (open.WaitMode == ChatWaitMode.WaitingForChoice && open.ActiveChoices.Count > 0)
+            {
+                _stampTrayOpen = false;
+                _replyPopupOpen = true;
+                bool wasNearBottom = IsNearBottom();
+                if (RefreshFooter(open) && wasNearBottom)
+                    _scrollToBottomFrames = 2;
             }
         }
 
@@ -179,6 +221,10 @@ namespace DesktopGame
             _downloadImageHandler = onDownloadImage;
             _openDownloadsFolderHandler = onOpenDownloadsFolder;
         }
+
+        public void SetLinkHandler(Action<string> onOpenLink) => _openLinkHandler = onOpenLink;
+
+        public void SetAddFriendHandler(Action<ChatChannel> onAddFriend) => _addFriendHandler = onAddFriend;
 
         public void BindService(ChatService service)
         {
@@ -257,6 +303,7 @@ namespace DesktopGame
             {
                 _messageInputField.onValueChanged.RemoveListener(OnInputValueChanged);
                 _messageInputField.onSubmit.RemoveListener(OnInputSubmit);
+                _messageInputField.onSelect.RemoveListener(OnInputSelected);
             }
         }
 
@@ -270,6 +317,8 @@ namespace DesktopGame
 
         private void ShowSearchTab()
         {
+            if (_leftMode != LeftMode.Search && _searchInputField != null)
+                _searchInputField.SetTextWithoutNotify(string.Empty);
             ApplyLeftMode(LeftMode.Search);
             RefreshSearchList();
             if (_searchInputField != null)
@@ -283,9 +332,9 @@ namespace DesktopGame
             if (_searchPanelRoot != null) _searchPanelRoot.SetActive(mode == LeftMode.Search);
 
             if (_navChatsIcon != null)
-                _navChatsIcon.color = mode == LeftMode.Chats ? DreamAccentBlue : new Color(1f, 1f, 1f, 0.78f);
+                _navChatsIcon.color = mode == LeftMode.Chats ? ChatAccent : SecondaryText;
             if (_navSearchIcon != null)
-                _navSearchIcon.color = mode == LeftMode.Search ? DreamAccentBlue : new Color(1f, 1f, 1f, 0.78f);
+                _navSearchIcon.color = mode == LeftMode.Search ? ChatAccent : SecondaryText;
 
             if (_navIndicator != null)
             {
@@ -307,76 +356,48 @@ namespace DesktopGame
             if (service == null || _searchResultsContent == null) return;
 
             string query = _searchInputField != null ? _searchInputField.text : string.Empty;
-            var matches = service.SearchChannels(query, includeAlreadyAdded: true);
+            var channel = service.FindDirectChannelByAccountNumber(query);
+            if (channel == null) return;
 
-            if (matches.Count == 0)
-            {
-                var empty = CreateTmp("NoResult", _searchResultsContent, "未找到匹配的好友", 13.5f, DreamTextPreview, FontStyles.Normal, TextAlignmentOptions.Center);
-                empty.gameObject.AddComponent<LayoutElement>().preferredHeight = 40f;
-                _spawnedSearchItems.Add(empty.gameObject);
-                return;
-            }
+            bool added = service.IsChannelUnlocked(channel);
+            var rowGo = new GameObject($"SearchItem_{channel.DisplayTitle}", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            rowGo.transform.SetParent(_searchResultsContent, false);
+            var le = rowGo.GetComponent<LayoutElement>();
+            le.preferredHeight = 72f;
+            le.minHeight = 72f;
+            ApplySliced(rowGo.GetComponent<Image>(), _roundedSprite, RowBackground, 5f);
 
-            // Show not-yet-added friends first so discovering new friends is immediate!
-            matches.Sort((a, b) => service.IsChannelUnlocked(a).CompareTo(service.IsChannelUnlocked(b)));
+            CreateAvatarWidget(rowGo.transform, channel, 46f, new Vector2(14f, 0f));
 
-            for (int i = 0; i < matches.Count; i++)
-            {
-                var ch = matches[i];
-                bool added = service.IsChannelUnlocked(ch);
+            var nameTmp = CreateTmp("Name", rowGo.transform, service.ResolveChannelTitle(channel), 15f, MainText, FontStyles.Bold, TextAlignmentOptions.MidlineLeft);
+            SetAnchors(nameTmp.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 1f), new Vector2(72f, 0f), new Vector2(-86f, -8f));
+            nameTmp.overflowMode = TextOverflowModes.Ellipsis;
+            nameTmp.textWrappingMode = TextWrappingModes.NoWrap;
 
-                var rowGo = new GameObject($"SearchItem_{ch.DisplayTitle}", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
-                rowGo.transform.SetParent(_searchResultsContent, false);
-                var le = rowGo.GetComponent<LayoutElement>();
-                le.preferredHeight = 72f;
-                le.minHeight = 72f;
-                ApplySliced(rowGo.GetComponent<Image>(), _roundedSprite, DreamCardNormal, 5f);
+            var numberTmp = CreateTmp("Sub", rowGo.transform, channel.PrimaryContact.AccountNumber, 12.5f, SecondaryText, FontStyles.Normal, TextAlignmentOptions.MidlineLeft);
+            SetAnchors(numberTmp.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0.5f), new Vector2(72f, 8f), new Vector2(-86f, 0f));
+            numberTmp.overflowMode = TextOverflowModes.Ellipsis;
+            numberTmp.textWrappingMode = TextWrappingModes.NoWrap;
 
-                var av = CreateAvatarWidget(rowGo.transform, ch, 46f, new Vector2(14f, 0f));
-                av.anchoredPosition = new Vector2(14f, 0f);
+            var actionGo = new GameObject("ActionBtn", typeof(RectTransform), typeof(Image), typeof(Button));
+            actionGo.transform.SetParent(rowGo.transform, false);
+            var aRt = actionGo.GetComponent<RectTransform>();
+            aRt.anchorMin = new Vector2(1f, 0.5f);
+            aRt.anchorMax = new Vector2(1f, 0.5f);
+            aRt.pivot = new Vector2(1f, 0.5f);
+            aRt.anchoredPosition = new Vector2(-12f, 0f);
+            aRt.sizeDelta = new Vector2(68f, 30f);
+            ApplySliced(actionGo.GetComponent<Image>(), _roundedSprite, added ? ControlBackground : ChatAccent, 10f);
+            var btn = actionGo.GetComponent<Button>();
+            ConfigureHoverTint(btn);
+            btn.interactable = !added && _addFriendHandler != null;
+            if (!added)
+                btn.onClick.AddListener(() => _addFriendHandler?.Invoke(channel));
 
-                var nameTmp = CreateTmp("Name", rowGo.transform, service.ResolveChannelTitle(ch), 15f, DreamTextPrimary, FontStyles.Bold, TextAlignmentOptions.MidlineLeft);
-                SetAnchors(nameTmp.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 1f), new Vector2(72f, 0f), new Vector2(-86f, -8f));
-                nameTmp.overflowMode = TextOverflowModes.Ellipsis;
-                nameTmp.textWrappingMode = TextWrappingModes.NoWrap;
+            var actionLabel = CreateTmp("Label", actionGo.transform, added ? "已添加" : "添加", 12.5f, added ? MainText : AeroTheme.TextOnAccent, FontStyles.Bold, TextAlignmentOptions.Center);
+            Stretch(actionLabel.rectTransform, 4f, 2f);
 
-                string sub = ch.Kind == ChatChannelKind.Group
-                    ? $"群聊 · {ch.Members.Count} 人"
-                    : (ch.PrimaryContact != null && !string.IsNullOrWhiteSpace(ch.PrimaryContact.Bio) ? ch.PrimaryContact.Bio : (added ? "已是好友" : "可添加好友"));
-                var subTmp = CreateTmp("Sub", rowGo.transform, sub, 12.5f, DreamTextPreview, FontStyles.Normal, TextAlignmentOptions.MidlineLeft);
-                SetAnchors(subTmp.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0.5f), new Vector2(72f, 8f), new Vector2(-86f, 0f));
-                subTmp.overflowMode = TextOverflowModes.Ellipsis;
-                subTmp.textWrappingMode = TextWrappingModes.NoWrap;
-
-                var capturedCh = ch;
-                var actionGo = new GameObject("ActionBtn", typeof(RectTransform), typeof(Image), typeof(Button));
-                actionGo.transform.SetParent(rowGo.transform, false);
-                var aRt = actionGo.GetComponent<RectTransform>();
-                aRt.anchorMin = new Vector2(1f, 0.5f);
-                aRt.anchorMax = new Vector2(1f, 0.5f);
-                aRt.pivot = new Vector2(1f, 0.5f);
-                aRt.anchoredPosition = new Vector2(-12f, 0f);
-                aRt.sizeDelta = new Vector2(68f, 30f);
-                ApplySliced(actionGo.GetComponent<Image>(), _roundedSprite, added ? DreamBtnNormal : DreamBtnBlue, 10f);
-                var btn = actionGo.GetComponent<Button>();
-                ConfigureHoverTint(btn, 1.35f);
-                btn.onClick.AddListener(() =>
-                {
-                    if (!added)
-                    {
-                        if (service.TryAddChannel(capturedCh))
-                            ShowToast($"已添加好友：{service.ResolveChannelTitle(capturedCh)}");
-                    }
-                    ApplyLeftMode(LeftMode.Chats);
-                    _forceScrollNextRefresh = true;
-                    service.OpenChannel(capturedCh.Id);
-                });
-
-                var aLbl = CreateTmp("Label", actionGo.transform, added ? "发消息" : "+ 添加", 12.5f, DreamTextPrimary, FontStyles.Bold, TextAlignmentOptions.Center);
-                Stretch(aLbl.rectTransform, 4f, 2f);
-
-                _spawnedSearchItems.Add(rowGo);
-            }
+            _spawnedSearchItems.Add(rowGo);
         }
 
         // ==================== INPUT BAR (/reply & /replay, NO RIGHT ARROW) ====================
@@ -385,8 +406,12 @@ namespace DesktopGame
         {
             bool wasNearBottom = IsNearBottom();
             _stampTrayOpen = !_stampTrayOpen;
-            if (_stampTrayOpen) _replyPopupOpen = false;
-            bool footerChanged = RefreshFooter(ActiveService?.OpenChannelState);
+            var openState = ActiveService?.OpenChannelState;
+            if (_stampTrayOpen)
+                _replyPopupOpen = false;
+            else if (openState != null && openState.WaitMode == ChatWaitMode.WaitingForChoice && openState.ActiveChoices.Count > 0)
+                _replyPopupOpen = true; // closing the tray brings the pending choices back
+            bool footerChanged = RefreshFooter(openState);
             if (wasNearBottom && footerChanged)
                 _scrollToBottomFrames = 2;
         }
@@ -407,8 +432,9 @@ namespace DesktopGame
 
         private void OnInputValueChanged(string value)
         {
-            var open = ActiveService?.OpenChannelState;
-            if (open == null) return;
+            var service = ActiveService;
+            var open = service?.OpenChannelState;
+            if (open == null || !service.IsChannelAvailable(open.Channel)) return;
 
             if (IsReplySlashCommand(value))
             {
@@ -427,7 +453,7 @@ namespace DesktopGame
         {
             var service = ActiveService;
             var open = service?.OpenChannelState;
-            if (open == null) return;
+            if (open == null || !service.IsChannelAvailable(open.Channel)) return;
 
             string text = _messageInputField != null ? _messageInputField.text.Trim() : string.Empty;
 
@@ -470,11 +496,13 @@ namespace DesktopGame
                         return;
                     }
                 }
-                ShowToast("请输入 /reply 弹出可选回复");
+                _replyPopupOpen = true;
+                RefreshFooter(open);
+                ShowToast("请从弹出的回复中选择一条");
             }
             else
             {
-                ShowToast("可点击左侧表情图标发送表情互动");
+                ShowToast("点击输入框左侧的表情按钮发送表情");
             }
         }
 
@@ -550,10 +578,10 @@ namespace DesktopGame
                 le.minHeight = 78f;
 
                 var bg = rowGo.GetComponent<Image>();
-                ApplySliced(bg, _roundedSprite, selected ? DreamCardSelected : DreamCardNormal, 5f);
+                ApplySliced(bg, _roundedSprite, selected ? SelectedRow : RowBackground, 5f);
 
                 var btn = rowGo.GetComponent<Button>();
-                ConfigureHoverTint(btn, 1.75f);
+                ConfigureHoverTint(btn);
 
                 string channelId = ch.Id;
                 btn.onClick.AddListener(() =>
@@ -566,59 +594,47 @@ namespace DesktopGame
                 });
 
                 var avContainer = CreateAvatarWidget(rowGo.transform, ch, 52f, new Vector2(15f, 0f));
-                avContainer.anchoredPosition = new Vector2(15f, 0f);
+                if (ch.Kind == ChatChannelKind.Direct && ch.PrimaryContact != null)
+                    CreatePresenceDot(avContainer).color = service.IsChannelAvailable(ch) ? OnlineColor : OfflineColor;
 
-                if (state.UnreadCount > 0)
-                {
-                    var badgeGo = new GameObject("UnreadBadge", typeof(RectTransform), typeof(Image));
-                    badgeGo.transform.SetParent(rowGo.transform, false);
-                    var bRect = badgeGo.GetComponent<RectTransform>();
-                    bRect.anchorMin = new Vector2(0f, 0.5f);
-                    bRect.anchorMax = new Vector2(0f, 0.5f);
-                    bRect.pivot = new Vector2(0.5f, 0.5f);
-                    bRect.anchoredPosition = new Vector2(61f, 20f);
-                    bRect.sizeDelta = new Vector2(state.UnreadCount > 9 ? 24f : 20f, 20f);
-                    var bImg = badgeGo.GetComponent<Image>();
-                    bImg.sprite = _badgeCircleSprite;
-                    bImg.color = UnreadRed;
-                    bImg.raycastTarget = false;
+                if (state.UnreadCount > 0 && !selected)
+                    CreateUnreadBadge(rowGo.transform, state.UnreadCount);
 
-                    var cntTmp = CreateTmp("Count", badgeGo.transform, state.UnreadCount > 99 ? "99+" : state.UnreadCount.ToString(),
-                        11f, Color.white, FontStyles.Bold, TextAlignmentOptions.Center);
-                    Stretch(cntTmp.rectTransform);
-                }
-
-                bool isOnline = state.UnreadCount > 0 || state.LastMessage != null || selected;
-                var dotGo = new GameObject("StatusDot", typeof(RectTransform), typeof(Image));
-                dotGo.transform.SetParent(rowGo.transform, false);
-                var dotRt = dotGo.GetComponent<RectTransform>();
-                dotRt.anchorMin = new Vector2(0f, 0.5f);
-                dotRt.anchorMax = new Vector2(0f, 0.5f);
-                dotRt.pivot = new Vector2(0f, 0.5f);
-                dotRt.anchoredPosition = new Vector2(82f, 12f);
-                dotRt.sizeDelta = new Vector2(10f, 10f);
-                var dotImg = dotGo.GetComponent<Image>();
-                dotImg.sprite = isOnline ? _statusOnlineSprite : _statusOfflineSprite;
-                dotImg.color = isOnline ? DreamAccentBlue : DreamStatusOffline;
-                dotImg.raycastTarget = false;
-
-                var nameTmp = CreateTmp("From", rowGo.transform, service.ResolveChannelTitle(ch), 15.5f, DreamTextPrimary, FontStyles.Bold, TextAlignmentOptions.MidlineLeft);
-                SetAnchors(nameTmp.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 1f), new Vector2(98f, 0f), new Vector2(-68f, -10f));
+                var nameTmp = CreateTmp("From", rowGo.transform, service.ResolveChannelTitle(ch), 15.5f, MainText, FontStyles.Bold, TextAlignmentOptions.MidlineLeft);
+                SetAnchors(nameTmp.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 1f), new Vector2(82f, 0f), new Vector2(-68f, -10f));
                 nameTmp.overflowMode = TextOverflowModes.Ellipsis;
                 nameTmp.textWrappingMode = TextWrappingModes.NoWrap;
 
                 string timeText = !string.IsNullOrEmpty(state.LastTimestampText) ? state.LastTimestampText : string.Empty;
-                var timeTmp = CreateTmp("Time", rowGo.transform, timeText, 13f, new Color(1f, 1f, 1f, 0.85f), FontStyles.Normal, TextAlignmentOptions.MidlineRight);
+                var timeTmp = CreateTmp("Time", rowGo.transform, timeText, 13f, SecondaryText, FontStyles.Normal, TextAlignmentOptions.MidlineRight);
                 SetAnchors(timeTmp.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-66f, 0f), new Vector2(-14f, 0f));
 
                 string preview = state.LastMessage != null ? state.LastMessage.PreviewSummary : "暂无消息";
-                var prevTmp = CreateTmp("Message", rowGo.transform, preview, 13.5f, DreamTextPreview, FontStyles.Normal, TextAlignmentOptions.MidlineLeft);
+                var prevTmp = CreateTmp("Message", rowGo.transform, preview, 13.5f, SecondaryText, FontStyles.Normal, TextAlignmentOptions.MidlineLeft);
                 SetAnchors(prevTmp.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0.5f), new Vector2(82f, 10f), new Vector2(-66f, 0f));
                 prevTmp.overflowMode = TextOverflowModes.Ellipsis;
                 prevTmp.textWrappingMode = TextWrappingModes.NoWrap;
 
                 _spawnedChannels.Add(rowGo);
             }
+        }
+
+        private void CreateUnreadBadge(Transform row, int count)
+        {
+            var badge = new GameObject("UnreadBadge", typeof(RectTransform), typeof(Image));
+            badge.transform.SetParent(row, false);
+            var rect = badge.GetComponent<RectTransform>();
+            rect.anchorMin = rect.anchorMax = new Vector2(1f, 0.5f);
+            rect.pivot = new Vector2(1f, 0.5f);
+            rect.anchoredPosition = new Vector2(-14f, -20f);
+            rect.sizeDelta = new Vector2(count > 99 ? 30f : count > 9 ? 24f : 18f, 18f);
+            var background = badge.GetComponent<Image>();
+            ApplySliced(background, count > 9 ? _roundedSprite : _badgeCircleSprite, UnreadColor, 10f);
+            background.raycastTarget = false;
+
+            string text = count > 99 ? "99+" : count.ToString();
+            var label = CreateTmp("Count", badge.transform, text, 11f, Color.white, FontStyles.Bold, TextAlignmentOptions.Center);
+            Stretch(label.rectTransform);
         }
 
         // ==================== RIGHT CHAT VIEWER (EXACT DREAMOS SPACING & BUBBLES) ====================
@@ -634,6 +650,7 @@ namespace DesktopGame
 
             bool follow = switched || _forceScrollNextRefresh || _scrollToBottomFrames > 0 || IsNearBottom();
             _forceScrollNextRefresh = false;
+            if (switched) _lastChoiceSignature = null;
 
             if (switched || trimmedOrCleared)
             {
@@ -652,7 +669,7 @@ namespace DesktopGame
 
             if (!hasOpen)
             {
-                if (_headerAvatarGo != null) { Destroy(_headerAvatarGo); _headerAvatarGo = null; }
+                ClearHeaderAvatar();
                 if (_chatTitleText != null) _chatTitleText.text = string.Empty;
                 if (_chatStatusText != null) _chatStatusText.text = string.Empty;
                 return;
@@ -661,20 +678,27 @@ namespace DesktopGame
             var ch = state.Channel;
             if (switched && _headerAvatarSlot != null)
             {
-                if (_headerAvatarGo != null) Destroy(_headerAvatarGo);
+                ClearHeaderAvatar();
                 var av = CreateAvatarWidget(_headerAvatarSlot, ch, 36f, Vector2.zero);
                 av.anchorMin = new Vector2(0.5f, 0.5f);
                 av.anchorMax = new Vector2(0.5f, 0.5f);
                 av.pivot = new Vector2(0.5f, 0.5f);
                 av.anchoredPosition = Vector2.zero;
                 _headerAvatarGo = av.gameObject;
+                if (ch.Kind == ChatChannelKind.Direct && ch.PrimaryContact != null)
+                    _headerPresenceDot = CreatePresenceDot(av);
             }
+
+            bool available = service.IsChannelAvailable(ch);
+            if (_headerPresenceDot != null)
+                _headerPresenceDot.color = available ? OnlineColor : OfflineColor;
 
             string title = service != null ? service.ResolveChannelTitle(ch) : ch.DisplayTitle;
             if (_chatTitleText != null)
                 _chatTitleText.text = ch.Kind == ChatChannelKind.Group ? $"{title} ({ch.Members.Count})" : title;
             if (_chatStatusText != null)
-                _chatStatusText.text = ch.Kind == ChatChannelKind.Direct && state.TypingContact != null ? "正在输入..." : string.Empty;
+                _chatStatusText.text = ch.Kind == ChatChannelKind.Group ? string.Empty
+                    : !available ? "暂时离线" : state.TypingContact != null ? "正在输入..." : "在线";
 
             UpdateLoadMoreButton(state);
 
@@ -745,9 +769,9 @@ namespace DesktopGame
                 var le = go.GetComponent<LayoutElement>();
                 le.preferredHeight = 28f;
                 le.minHeight = 28f;
-                ApplySliced(go.GetComponent<Image>(), _roundedSprite, DreamBtnNormal, 10f);
+                ApplySliced(go.GetComponent<Image>(), _roundedSprite, ControlBackground, 10f);
                 go.GetComponent<Button>().onClick.AddListener(() => LoadEarlierMessages(state));
-                var lbl = CreateTmp("Label", go.transform, string.Empty, 12.5f, DreamTextPreview, FontStyles.Normal, TextAlignmentOptions.Center);
+                var lbl = CreateTmp("Label", go.transform, string.Empty, 12.5f, SecondaryText, FontStyles.Normal, TextAlignmentOptions.Center);
                 Stretch(lbl.rectTransform, 12f, 2f);
                 _loadMoreButtonGo = go;
             }
@@ -823,7 +847,7 @@ namespace DesktopGame
             var le = go.GetComponent<LayoutElement>();
             le.preferredHeight = 22f;
             le.minHeight = 22f;
-            var tmp = CreateTmp("Text", go.transform, text, 12f, DreamTextTime, FontStyles.Normal, TextAlignmentOptions.Center);
+            var tmp = CreateTmp("Text", go.transform, text, 12f, SecondaryText, FontStyles.Normal, TextAlignmentOptions.Center);
             Stretch(tmp.rectTransform);
             return go;
         }
@@ -835,7 +859,7 @@ namespace DesktopGame
 
             var service = ActiveService;
             bool isSelf = msg.IsFromPlayer;
-            Color bubbleColor = isSelf ? DreamBubbleSelf : DreamBubbleOther;
+            Color bubbleColor = isSelf ? OwnBubble : OtherBubble;
 
             var row = new GameObject(isSelf ? "MsgSent" : "MsgReceived", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(ContentSizeFitter));
             row.transform.SetParent(_messageListContent, false);
@@ -871,7 +895,7 @@ namespace DesktopGame
             if (!isSelf && channel.Kind == ChatChannelKind.Group && msg.Sender != null)
             {
                 string senderName = service != null ? service.ResolveContactName(msg.Sender) : msg.Sender.DisplayName;
-                var nameTmp = CreateTmp("SenderName", col.transform, senderName, 12f, DreamTextPreview, FontStyles.Bold, TextAlignmentOptions.MidlineLeft);
+                var nameTmp = CreateTmp("SenderName", col.transform, senderName, 12f, SecondaryText, FontStyles.Bold, TextAlignmentOptions.MidlineLeft);
                 nameTmp.gameObject.AddComponent<LayoutElement>().preferredHeight = 16f;
             }
 
@@ -896,7 +920,7 @@ namespace DesktopGame
             }
             else if (msg.Kind == ChatMessageKind.Image && msg.Image != null)
             {
-                // Exact DreamOS Image Message Card (ppuMul = 1.5, rotated tail, properly sized 16x14 Photo icon!)
+                // Image message card and preview action.
                 var cardGo = new GameObject("ImageBubble", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
                 cardGo.transform.SetParent(col.transform, false);
                 ApplySliced(cardGo.GetComponent<Image>(), _chatBubbleSprite, bubbleColor, 1.5f);
@@ -929,16 +953,16 @@ namespace DesktopGame
                     onRightClick: pos => ShowImageContextMenu(capturedImg, imgTitle, pos),
                     onLeftClick: () => ShowImageLightbox(capturedImg, imgTitle));
 
-                // DreamOS View Button (ppuMul=10f crisp small corners + exact 16x14 Photo icon!)
+                // Preview action.
                 var viewBtnGo = new GameObject("ViewButton", typeof(RectTransform), typeof(Image), typeof(Button), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
                 viewBtnGo.transform.SetParent(cardGo.transform, false);
                 var vLe = viewBtnGo.GetComponent<LayoutElement>();
                 vLe.preferredHeight = 34f;
                 vLe.minHeight = 34f;
-                ApplySliced(viewBtnGo.GetComponent<Image>(), _roundedSprite, isSelf ? new Color(1f, 1f, 1f, 0.14f) : DreamBtnNormal, 10f);
+                ApplySliced(viewBtnGo.GetComponent<Image>(), _roundedSprite, isSelf ? AeroTheme.WindowBody : ControlBackground, 10f);
                 AttachSoftShadow(viewBtnGo.transform, 14f, 0.25f);
                 var vBtn = viewBtnGo.GetComponent<Button>();
-                ConfigureHoverTint(vBtn, 1.55f);
+                ConfigureHoverTint(vBtn);
                 vBtn.onClick.AddListener(() => ShowImageLightbox(capturedImg, imgTitle));
 
                 var vHlg = viewBtnGo.GetComponent<HorizontalLayoutGroup>();
@@ -955,15 +979,15 @@ namespace DesktopGame
                     var icImg = ic.GetComponent<Image>();
                     icImg.sprite = _photoIconSprite;
                     icImg.preserveAspect = true;
-                    icImg.color = DreamTextPrimary;
+                    icImg.color = MainText;
                     icImg.raycastTarget = false;
                 }
-                var vLbl = CreateTmp("ViewLabel", viewBtnGo.transform, "查看", 14f, DreamTextPrimary, FontStyles.Normal, TextAlignmentOptions.Center);
+                var vLbl = CreateTmp("ViewLabel", viewBtnGo.transform, "查看", 14f, MainText, FontStyles.Normal, TextAlignmentOptions.Center);
                 vLbl.rectTransform.sizeDelta = new Vector2(36f, 22f);
             }
             else
             {
-                // Exact DreamOS Text Bubble: ppuMul=1.5, pad=(15,15,9,9), rotated Panel Indicator!
+                // Text message bubble.
                 var bubbleGo = new GameObject("Content", typeof(RectTransform), typeof(Image), typeof(HorizontalLayoutGroup), typeof(ContentSizeFitter));
                 bubbleGo.transform.SetParent(col.transform, false);
                 ApplySliced(bubbleGo.GetComponent<Image>(), _chatBubbleSprite, bubbleColor, 1.5f);
@@ -979,9 +1003,16 @@ namespace DesktopGame
                 bFit.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
                 bFit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
-                var txt = CreateTmp("Text", bubbleGo.transform, msg.Text, 15f, DreamTextPrimary, FontStyles.Normal, TextAlignmentOptions.MidlineLeft);
+                var txt = CreateTmp("Text", bubbleGo.transform, msg.Text, 15f, MainText, FontStyles.Normal, TextAlignmentOptions.MidlineLeft);
                 txt.textWrappingMode = TextWrappingModes.Normal;
-                var preferred = txt.GetPreferredValues(msg.Text, 360f, 0f);
+                if (_openLinkHandler != null && WebLinkText.TryCreateChatMarkup(msg.Text, out string markup, out var destinations))
+                {
+                    txt.text = markup;
+                    txt.raycastTarget = true;
+                    txt.gameObject.AddComponent<MessageLinkClickHandler>().Bind(txt, destinations, OpenLink);
+                }
+
+                var preferred = txt.GetPreferredValues(txt.text, 360f, 0f);
                 txt.gameObject.AddComponent<LayoutElement>().preferredWidth = Mathf.Min(360f, Mathf.Max(24f, preferred.x + 6f));
             }
 
@@ -990,6 +1021,8 @@ namespace DesktopGame
 
             return row;
         }
+
+        private void OpenLink(string target) => _openLinkHandler?.Invoke(target);
 
         private void AttachBubbleTail(Transform bubbleTransform, bool isSelf, Color color)
         {
@@ -1004,7 +1037,7 @@ namespace DesktopGame
             rt.pivot = new Vector2(0.5f, 0.5f);
             rt.sizeDelta = new Vector2(13f, 13f);
             rt.anchoredPosition = new Vector2(isSelf ? 5.5f : -5.5f, 0f);
-            // DreamOS exact tail rotations: 90 deg = pointing left, 270 deg = pointing right!
+            // Rotate the shared bubble-tail sprite toward the sender.
             rt.localEulerAngles = new Vector3(0f, 0f, isSelf ? 270f : 90f);
 
             var img = tailGo.GetComponent<Image>();
@@ -1037,7 +1070,7 @@ namespace DesktopGame
                 : (msg.TimestampText ?? string.Empty);
             if (string.IsNullOrEmpty(meta)) return;
 
-            var tmp = CreateTmp("Time", parent, meta, 12f, DreamTextTime, FontStyles.Normal,
+            var tmp = CreateTmp("Time", parent, meta, 12f, SecondaryText, FontStyles.Normal,
                 alignRight ? TextAlignmentOptions.MidlineRight : TextAlignmentOptions.MidlineLeft);
             tmp.rectTransform.sizeDelta = new Vector2(msg.IsFromPlayer && msg.IsRead ? 66f : 44f, 20f);
             var le = tmp.gameObject.AddComponent<LayoutElement>();
@@ -1063,7 +1096,26 @@ namespace DesktopGame
                 return changed;
             }
 
-            bool hasChoices = state.WaitMode == ChatWaitMode.WaitingForChoice && state.ActiveChoices.Count > 0;
+            bool available = service.IsChannelAvailable(state.Channel);
+            if (_messageInputField != null)
+                _messageInputField.interactable = available;
+            if (!available)
+            {
+                _replyPopupOpen = false;
+                _stampTrayOpen = false;
+            }
+
+            bool hasChoices = available && state.WaitMode == ChatWaitMode.WaitingForChoice && state.ActiveChoices.Count > 0;
+
+            // No more "/reply" gate: when a new set of choices arrives, pop them up automatically.
+            object choiceSignature = hasChoices ? state.ActiveChoices[0] : null;
+            if (!ReferenceEquals(choiceSignature, _lastChoiceSignature))
+            {
+                _lastChoiceSignature = choiceSignature;
+                if (hasChoices && !_stampTrayOpen)
+                    _replyPopupOpen = true;
+            }
+
             bool showReplyPopup = hasChoices && _replyPopupOpen;
             if (_replyPopupRoot != null) _replyPopupRoot.SetActive(showReplyPopup);
 
@@ -1080,9 +1132,9 @@ namespace DesktopGame
                     le.preferredHeight = 36f;
                     le.minHeight = 36f;
 
-                    ApplySliced(btnGo.GetComponent<Image>(), _roundedSprite, DreamBtnNormal, 10f);
+                    ApplySliced(btnGo.GetComponent<Image>(), _roundedSprite, ControlBackground, 10f);
                     var btn = btnGo.GetComponent<Button>();
-                    ConfigureHoverTint(btn, 1.9f);
+                    ConfigureHoverTint(btn);
                     btn.onClick.AddListener(() =>
                     {
                         _replyPopupOpen = false;
@@ -1091,15 +1143,14 @@ namespace DesktopGame
                         service.SubmitChoice(state.Channel.Id, optId);
                     });
 
-                    var lbl = CreateTmp("Text", btnGo.transform, service.ResolveChoiceLabel(state, opt), 14f, DreamTextPrimary, FontStyles.Normal, TextAlignmentOptions.MidlineLeft);
+                    var lbl = CreateTmp("Text", btnGo.transform, service.ResolveChoiceLabel(state, opt), 14f, MainText, FontStyles.Normal, TextAlignmentOptions.MidlineLeft);
                     Stretch(lbl.rectTransform, 14f, 4f);
                     _spawnedChoices.Add(btnGo);
                 }
             }
 
             bool waitingStamp = state.WaitMode == ChatWaitMode.WaitingForStamp;
-            bool canFreeStamp = !state.HasActiveThread && !state.IsBusySending && state.Channel.AllowFreeStamp;
-            bool allowStamp = waitingStamp || canFreeStamp;
+            bool allowStamp = service.CanSubmitStamp(state);
             bool showTray = allowStamp && (waitingStamp || _stampTrayOpen);
 
             if (_stampTrayRoot != null) _stampTrayRoot.SetActive(showTray);
@@ -1107,9 +1158,9 @@ namespace DesktopGame
 
             if (_inputPlaceholderText != null)
             {
-                _inputPlaceholderText.text = hasChoices
-                    ? "输入 /reply 弹出可选回复…"
-                    : waitingStamp ? "请点击左侧表情图标回复表情…" : "Type something...";
+                _inputPlaceholderText.text = !available ? "对方暂时离线" : hasChoices
+                    ? (showReplyPopup ? "从上方选择一个回复，或点击表情发送…" : "点击这里选择回复…")
+                    : waitingStamp ? "对方在等你回个表情…" : "发个表情吧…";
             }
 
             if (showTray && _stampTrayContent != null)
@@ -1120,16 +1171,20 @@ namespace DesktopGame
                     var stamp = stamps[i];
                     var sGo = new GameObject($"Stamp_{stamp.Label}", typeof(RectTransform), typeof(Image), typeof(Button));
                     sGo.transform.SetParent(_stampTrayContent, false);
-                    ApplySliced(sGo.GetComponent<Image>(), _roundedSprite, DreamCardNormal, 6f);
+                    ApplySliced(sGo.GetComponent<Image>(), _roundedSprite, RowBackground, 6f);
                     var btn = sGo.GetComponent<Button>();
-                    ConfigureHoverTint(btn, 2.0f);
+                    ConfigureHoverTint(btn);
 
                     var captured = stamp;
                     btn.onClick.AddListener(() =>
                     {
                         _stampTrayOpen = false;
                         _forceScrollNextRefresh = true;
-                        service.SubmitStamp(state.Channel.Id, captured);
+                        if (!service.SubmitStamp(state.Channel.Id, captured))
+                        {
+                            ShowToast("现在还不能发送这个表情");
+                            RefreshFooter(state);
+                        }
                     });
 
                     var iconGo = new GameObject("Icon", typeof(RectTransform), typeof(Image));
@@ -1139,7 +1194,7 @@ namespace DesktopGame
                     iImg.sprite = stamp.Sprite;
                     iImg.preserveAspect = true;
 
-                    var sLbl = CreateTmp("Label", sGo.transform, service.ResolveStampLabel(stamp), 12f, DreamTextPrimary, FontStyles.Normal, TextAlignmentOptions.Center);
+                    var sLbl = CreateTmp("Label", sGo.transform, service.ResolveStampLabel(stamp), 12f, MainText, FontStyles.Normal, TextAlignmentOptions.Center);
                     SetAnchors(sLbl.rectTransform, Vector2.zero, new Vector2(1f, 0.28f), Vector2.zero, Vector2.zero);
                     _spawnedStamps.Add(sGo);
                 }
@@ -1164,14 +1219,14 @@ namespace DesktopGame
             _lightboxBackdrop.transform.SetAsLastSibling();
             Stretch(_lightboxBackdrop.GetComponent<RectTransform>());
             var bg = _lightboxBackdrop.GetComponent<Image>();
-            bg.color = new Color(0.03f, 0.05f, 0.08f, 0.86f);
+            bg.color = new Color(0f, 0f, 0f, 0.64f);
             bg.raycastTarget = true;
             _lightboxBackdrop.AddComponent<BackdropDismissTrigger>().Init(DismissLightbox);
 
             var frameGo = new GameObject("LightboxFrame", typeof(RectTransform), typeof(Image));
             frameGo.transform.SetParent(_lightboxBackdrop.transform, false);
             SetAnchors(frameGo.GetComponent<RectTransform>(), new Vector2(0.08f, 0.08f), new Vector2(0.92f, 0.92f), Vector2.zero, Vector2.zero);
-            ApplySliced(frameGo.GetComponent<Image>(), _roundedSprite, DreamPopupBg, 6f);
+            ApplySliced(frameGo.GetComponent<Image>(), _roundedSprite, PopupBackground, 6f);
             AttachSoftShadow(frameGo.transform, 24f, 0.55f);
 
             var imgGo = new GameObject("LargeImage", typeof(RectTransform), typeof(Image));
@@ -1190,9 +1245,9 @@ namespace DesktopGame
             cRt.pivot = Vector2.one;
             cRt.anchoredPosition = new Vector2(-12f, -12f);
             cRt.sizeDelta = new Vector2(32f, 32f);
-            ApplySliced(closeGo.GetComponent<Image>(), _roundedSprite, DreamBtnNormal, 10f);
+            ApplySliced(closeGo.GetComponent<Image>(), _roundedSprite, ControlBackground, 10f);
             var cBtn = closeGo.GetComponent<Button>();
-            ConfigureHoverTint(cBtn, 1.8f);
+            ConfigureHoverTint(cBtn);
             cBtn.onClick.AddListener(DismissLightbox);
             if (_closeIconSprite != null)
             {
@@ -1202,7 +1257,7 @@ namespace DesktopGame
                 var icImg = ic.GetComponent<Image>();
                 icImg.sprite = _closeIconSprite;
                 icImg.preserveAspect = true;
-                icImg.color = DreamTextPrimary;
+                icImg.color = MainText;
                 icImg.raycastTarget = false;
             }
 
@@ -1222,7 +1277,7 @@ namespace DesktopGame
 
             GameObject openFolderBtnGo = null;
 
-            CreateActionButton(barGo.transform, "DownloadBtn", "下载到「下载」", _downloadIconSprite, DreamBtnBlue, 156f, () =>
+            CreateActionButton(barGo.transform, "DownloadBtn", "下载到「下载」", _downloadIconSprite, ChatAccent, 156f, () =>
             {
                 DownloadImageToInGameDownloads(sprite, nameHint, savedFileName =>
                 {
@@ -1231,7 +1286,7 @@ namespace DesktopGame
                 });
             });
 
-            openFolderBtnGo = CreateActionButton(barGo.transform, "OpenFolderBtn", "打开下载目录", null, DreamBtnNormal, 126f, () =>
+            openFolderBtnGo = CreateActionButton(barGo.transform, "OpenFolderBtn", "打开下载目录", null, ControlBackground, 126f, () =>
             {
                 DismissLightbox();
                 _openDownloadsFolderHandler?.Invoke();
@@ -1271,8 +1326,9 @@ namespace DesktopGame
             go.GetComponent<RectTransform>().sizeDelta = new Vector2(width, 36f);
             ApplySliced(go.GetComponent<Image>(), _roundedSprite, bgColor, 10f);
             var btn = go.GetComponent<Button>();
-            ConfigureHoverTint(btn, 1.35f);
+            ConfigureHoverTint(btn);
             btn.onClick.AddListener(() => onClick?.Invoke());
+            var foreground = bgColor == ChatAccent ? AeroTheme.TextOnAccent : MainText;
 
             var hlg = go.GetComponent<HorizontalLayoutGroup>();
             hlg.childAlignment = TextAnchor.MiddleCenter;
@@ -1288,11 +1344,11 @@ namespace DesktopGame
                 var icImg = ic.GetComponent<Image>();
                 icImg.sprite = icon;
                 icImg.preserveAspect = true;
-                icImg.color = DreamTextPrimary;
+                icImg.color = foreground;
                 icImg.raycastTarget = false;
             }
 
-            var lbl = CreateTmp("Label", go.transform, text, 14f, DreamTextPrimary, FontStyles.Bold, TextAlignmentOptions.Center);
+            var lbl = CreateTmp("Label", go.transform, text, 14f, foreground, FontStyles.Bold, TextAlignmentOptions.Center);
             lbl.rectTransform.sizeDelta = new Vector2(width - (icon != null ? 36f : 16f), 24f);
             return go;
         }
@@ -1366,7 +1422,7 @@ namespace DesktopGame
                 menuRect.anchoredPosition = new Vector2(clampedX, clampedY);
             }
 
-            ApplySliced(menuGo.GetComponent<Image>(), _roundedSprite, DreamPopupBg, 10f);
+            ApplySliced(menuGo.GetComponent<Image>(), _roundedSprite, PopupBackground, 10f);
             AttachSoftShadow(menuGo.transform, 16f, 0.45f);
             var vlg = menuGo.GetComponent<VerticalLayoutGroup>();
             vlg.padding = new RectOffset(6, 6, 6, 6);
@@ -1386,9 +1442,9 @@ namespace DesktopGame
                 var le = itemGo.GetComponent<LayoutElement>();
                 le.minWidth = 142f;
                 le.preferredHeight = 32f;
-                ApplySliced(itemGo.GetComponent<Image>(), _roundedSprite, DreamBtnNormal, 10f);
+                ApplySliced(itemGo.GetComponent<Image>(), _roundedSprite, ControlBackground, 10f);
                 var btn = itemGo.GetComponent<Button>();
-                ConfigureHoverTint(btn, 1.8f);
+                ConfigureHoverTint(btn);
                 btn.interactable = captured.enabled;
                 btn.onClick.AddListener(() =>
                 {
@@ -1397,7 +1453,7 @@ namespace DesktopGame
                 });
 
                 var lbl = CreateTmp("Label", itemGo.transform, captured.label, 13.5f,
-                    captured.enabled ? DreamTextPrimary : DreamTextTime, FontStyles.Normal, TextAlignmentOptions.Center);
+                    captured.enabled ? MainText : SecondaryText, FontStyles.Normal, TextAlignmentOptions.Center);
                 Stretch(lbl.rectTransform, 10f, 2f);
             }
         }
@@ -1428,7 +1484,7 @@ namespace DesktopGame
                 rt.anchoredPosition = Vector2.zero;
 
                 var bg = _toastGo.GetComponent<Image>();
-                ApplySliced(bg, _roundedSprite, DreamPopupBg, 10f);
+                ApplySliced(bg, _roundedSprite, PopupBackground, 10f);
                 bg.raycastTarget = false;
                 AttachSoftShadow(_toastGo.transform, 14f, 0.4f);
 
@@ -1440,7 +1496,7 @@ namespace DesktopGame
                 csf.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
                 csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
-                _toastText = CreateTmp("ToastText", _toastGo.transform, message, 13.5f, DreamTextPrimary, FontStyles.Bold, TextAlignmentOptions.Center);
+                _toastText = CreateTmp("ToastText", _toastGo.transform, message, 13.5f, MainText, FontStyles.Bold, TextAlignmentOptions.Center);
             }
 
             _toastText.text = message;
@@ -1466,7 +1522,7 @@ namespace DesktopGame
 
                 var mImg = maskGo.GetComponent<Image>();
                 mImg.sprite = _circleMaskSprite;
-                mImg.color = new Color(0.16f, 0.22f, 0.29f, 1f);
+                mImg.color = AeroTheme.PanelAlt;
                 maskGo.GetComponent<Mask>().showMaskGraphic = true;
 
                 int count = Mathf.Min(4, ch.Members.Count);
@@ -1497,6 +1553,36 @@ namespace DesktopGame
             return av;
         }
 
+        private Image CreatePresenceDot(RectTransform avatar)
+        {
+            var dot = new GameObject("PresenceDot", typeof(RectTransform), typeof(Image), typeof(Outline));
+            dot.transform.SetParent(avatar.parent, false);
+            var rect = dot.GetComponent<RectTransform>();
+            rect.anchorMin = avatar.anchorMin;
+            rect.anchorMax = avatar.anchorMax;
+            rect.anchoredPosition = avatar.anchoredPosition +
+                Vector2.Scale(avatar.sizeDelta, new Vector2(0.84f, 0.16f) - avatar.pivot);
+            rect.sizeDelta = new Vector2(10f, 10f);
+
+            var image = dot.GetComponent<Image>();
+            image.sprite = _statusOnlineSprite;
+            image.raycastTarget = false;
+            var outline = dot.GetComponent<Outline>();
+            outline.effectColor = Color.white;
+            outline.effectDistance = new Vector2(1.25f, -1.25f);
+            return image;
+        }
+
+        private void ClearHeaderAvatar()
+        {
+            if (_headerAvatarGo != null)
+                Destroy(_headerAvatarGo);
+            if (_headerPresenceDot != null)
+                Destroy(_headerPresenceDot.gameObject);
+            _headerAvatarGo = null;
+            _headerPresenceDot = null;
+        }
+
         private RectTransform CreateSingleAvatar(Transform parent, Sprite sprite, float size)
         {
             var maskGo = new GameObject("Profile", typeof(RectTransform), typeof(Image), typeof(Mask), typeof(LayoutElement));
@@ -1519,7 +1605,7 @@ namespace DesktopGame
             Stretch(imgGo.GetComponent<RectTransform>());
             var img = imgGo.GetComponent<Image>();
             img.sprite = sprite;
-            img.color = sprite != null ? Color.white : DreamAccentBlue;
+            img.color = sprite != null ? Color.white : ChatAccent;
             return rect;
         }
 
@@ -1549,14 +1635,14 @@ namespace DesktopGame
             img.color = color;
         }
 
-        private static void ConfigureHoverTint(Button btn, float highlightMul)
+        private static void ConfigureHoverTint(Button btn)
         {
             var cb = btn.colors;
             cb.normalColor = Color.white;
-            cb.highlightedColor = new Color(highlightMul, highlightMul, highlightMul, 1f);
-            cb.pressedColor = new Color(highlightMul * 1.15f, highlightMul * 1.15f, highlightMul * 1.15f, 1f);
+            cb.highlightedColor = AeroTheme.Hex(0xF1F1F1);
+            cb.pressedColor = AeroTheme.Hex(0xDFDFDF);
             cb.selectedColor = Color.white;
-            cb.fadeDuration = 0.08f;
+            cb.fadeDuration = 0.05f;
             btn.colors = cb;
         }
 

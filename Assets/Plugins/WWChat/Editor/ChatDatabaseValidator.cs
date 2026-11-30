@@ -40,6 +40,17 @@ namespace WWChat.Editor
             if (db.PlayerContact == null)
                 issues.Add(new ChatValidationIssue("未标记任何「玩家本人 (IsPlayer)」联系人，玩家发送的消息将没有发送者信息。", MessageType.Warning));
 
+            var accountNumbers = new HashSet<string>();
+            foreach (var contact in db.Contacts)
+            {
+                if (!contact || contact.IsPlayer || string.IsNullOrEmpty(contact.AccountNumber))
+                    continue;
+                if (contact.AccountNumber.Any(c => c < '0' || c > '9'))
+                    issues.Add(new ChatValidationIssue($"联系人「{contact.DisplayName}」的账号号码只能包含数字。", MessageType.Error));
+                else if (!accountNumbers.Add(contact.AccountNumber))
+                    issues.Add(new ChatValidationIssue($"账号号码「{contact.AccountNumber}」重复。", MessageType.Error));
+            }
+
             foreach (var ch in db.Channels)
             {
                 if (!ch) continue;

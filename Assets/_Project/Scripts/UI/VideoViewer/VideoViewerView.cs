@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Text;
 using TMPro;
@@ -40,9 +40,7 @@ namespace DesktopGame
     }
 
     /// <summary>
-    /// Clean, sidebar-free DreamOS-inspired Video Library + Video Player window.
-    /// Library header shows ONLY tightly left-aligned "全部" and "指定文件夹..." buttons;
-    /// Player mode provides Prev/Next video switching, timeline scrubbing, seek ±5s, loop, and volume control.
+    /// Video library and playback within the desktop window.
     /// </summary>
     public sealed class VideoViewerView : DesktopWindowView
     {
@@ -55,50 +53,42 @@ namespace DesktopGame
             public void OnPointerUp(PointerEventData eventData) => ScrubEnded?.Invoke();
         }
 
-        private static readonly Color HeaderBg = new(0.102f, 0.125f, 0.169f, 1f);
-        private static readonly Color CanvasBg = new(0.063f, 0.082f, 0.114f, 1f);
-        private static readonly Color CardBg = new(0.102f, 0.129f, 0.173f, 1f);
-        private static readonly Color CardHoverBg = new(0.145f, 0.184f, 0.247f, 1f);
-        private static readonly Color CardActiveBg = new(0.215f, 0.195f, 0.305f, 1f);
-        private static readonly Color AccentRose = new(0.765f, 0.255f, 0.385f, 1f);
-        private static readonly Color AccentRoseHover = new(0.840f, 0.340f, 0.460f, 1f);
-        private static readonly Color PillIdleBg = new(0.145f, 0.180f, 0.239f, 1f);
-        private static readonly Color PillHoverBg = new(0.196f, 0.243f, 0.318f, 1f);
-        private static readonly Color TextLight = new(0.945f, 0.965f, 0.990f, 1f);
-        private static readonly Color TextMuted = new(0.600f, 0.675f, 0.770f, 1f);
-        private static readonly Color SubtleDivider = new(1f, 1f, 1f, 0.06f);
-        private static readonly Color TagBg = new(0.05f, 0.07f, 0.11f, 0.85f);
+        // "晴空 Aero" palette (see AeroTheme)
+        private static Color CanvasBg => AeroTheme.PanelBg;
+        private static Color CardBg => AeroTheme.WindowBody;
+        private static Color CardHoverBg => AeroTheme.HoverBg;
+        private static Color CardActiveBg => AeroTheme.SelectionBg;
+        private static Color AccentRose => AeroTheme.Accent;
+        private static Color PillIdleBg => AeroTheme.ButtonBottom;
+        private static Color TextLight => AeroTheme.TextPrimary;
+        private static Color TextMuted => AeroTheme.TextSecondary;
+        private static Color SubtleDivider => AeroTheme.Divider;
+        private static Color TagBg => AeroTheme.WithAlpha(AeroTheme.TextPrimary, 0.72f);
 
-        private const float HeaderHeight = 56f;
+        private const float HeaderHeight = 46f;
 
         [SerializeField] private TMP_Text _title;
         [SerializeField] private RectTransform _viewport;
+        [SerializeField] private Sprite _playIcon;
+        [SerializeField] private Sprite _pauseIcon;
+        [SerializeField] private Sprite _volumeIcon;
+        [SerializeField] private Sprite _muteIcon;
 
         private readonly List<GameObject> _spawnedCards = new();
 
-        private DesktopThemeConfig _theme;
         private TMP_FontAsset _font;
         private bool _uiBuilt;
         private bool _inPlayerMode;
         private string _lastLibrarySignature;
 
         // Library header (no sidebar: ONLY 全部 + 指定文件夹...)
-        private GameObject _libraryHeaderGroup;
+        private GameObject _libraryToolbar;
         private Button _scopeAllBtn;
         private Image _scopeAllBg;
         private TMP_Text _scopeAllLabel;
         private Button _scopeFolderBtn;
         private Image _scopeFolderBg;
         private TMP_Text _scopeFolderLabel;
-
-        // Player header
-        private GameObject _playerHeaderGroup;
-        private Button _backToLibraryBtn;
-        private TMP_Text _playerHeaderTitle;
-        private TMP_Text _playerHeaderSubtitle;
-        private TMP_Text _playerCounterText;
-        private Button _prevVideoBtn;
-        private Button _nextVideoBtn;
 
         // Library pane
         private GameObject _libraryPane;
@@ -115,6 +105,7 @@ namespace DesktopGame
 
         private Button _playPauseBtn;
         private TMP_Text _playPauseLabel;
+        private Image _playPauseImage;
         private Button _seekBackBtn;
         private Button _seekForwardBtn;
         private Slider _timelineSlider;
@@ -124,19 +115,18 @@ namespace DesktopGame
         private TMP_Text _loopLabel;
         private Button _muteBtn;
         private TMP_Text _muteLabel;
+        private Image _muteImage;
         private Slider _volumeSlider;
 
         private bool _isScrubbing;
+        private bool _playOnPrepared;
         private bool _isLooping = true;
         private bool _isMuted;
         private float _localVolume = 0.85f;
         private float _masterVolumeGain = 1f;
 
-        public event Action BackToLibraryClicked;
         public event Action AllScopeClicked;
         public event Action PickFolderClicked;
-        public event Action PrevVideoClicked;
-        public event Action NextVideoClicked;
         public event Action<string> LibraryItemClicked;
         public event Action PlaybackActionTriggered;
 
@@ -147,8 +137,6 @@ namespace DesktopGame
             base.OnInitializeView();
             EnsureVideoUi();
         }
-
-        public void SetTheme(DesktopThemeConfig theme) => _theme = theme;
 
         public void SetExternalAudioGain(float masterGain01)
         {
@@ -201,16 +189,22 @@ namespace DesktopGame
             }
         }
 
-        public void ShowLibrary(IReadOnlyList<GalleryVideoItem> items, string activeFileId, string emptyMessage)
+        public void SetWindowTitle(string title)
+        {
+            if (_title == null)
+                return;
+
+            _title.richText = false;
+            _title.text = title;
+        }
+
+        public void ShowLibrary(IReadOnlyList<GalleryVideoItem> items, string emptyMessage)
         {
             EnsureVideoUi();
             PausePlayback();
             _inPlayerMode = false;
 
-            if (_title != null)
-                _title.text = "视频播放器";
-            if (_libraryHeaderGroup != null) _libraryHeaderGroup.SetActive(true);
-            if (_playerHeaderGroup != null) _playerHeaderGroup.SetActive(false);
+            if (_libraryToolbar != null) _libraryToolbar.SetActive(true);
             if (_libraryPane != null) _libraryPane.SetActive(true);
             if (_playerPane != null) _playerPane.SetActive(false);
 
@@ -223,7 +217,7 @@ namespace DesktopGame
                     : emptyMessage;
             }
 
-            string sig = BuildListSignature(items, activeFileId);
+            string sig = BuildListSignature(items);
             if (string.Equals(_lastLibrarySignature, sig, StringComparison.Ordinal))
                 return;
 
@@ -233,39 +227,21 @@ namespace DesktopGame
                 return;
 
             for (int i = 0; i < count; i++)
-                SpawnVideoCard(items[i], string.Equals(items[i].FileId, activeFileId, StringComparison.Ordinal));
+                SpawnVideoCard(items[i]);
 
             LayoutRebuilder.ForceRebuildLayoutImmediate(_libraryGridContent);
         }
 
-        public void ShowPlayer(GalleryVideoItem item, int indexInList, int totalCount)
+        public void ShowPlayer(GalleryVideoItem item)
         {
             EnsureVideoUi();
             _inPlayerMode = true;
 
-            if (_title != null)
-                _title.text = string.IsNullOrEmpty(item.FileName) ? "视频播放器" : item.FileName;
-            if (_libraryHeaderGroup != null) _libraryHeaderGroup.SetActive(false);
-            if (_playerHeaderGroup != null) _playerHeaderGroup.SetActive(true);
+            if (_libraryToolbar != null) _libraryToolbar.SetActive(false);
             if (_libraryPane != null) _libraryPane.SetActive(false);
             if (_playerPane != null) _playerPane.SetActive(true);
 
-            if (_playerHeaderTitle != null)
-                _playerHeaderTitle.text = item.FileName ?? string.Empty;
-            if (_playerHeaderSubtitle != null)
-            {
-                string folder = string.IsNullOrEmpty(item.FolderName) ? "我的电脑" : item.FolderName;
-                _playerHeaderSubtitle.text = string.IsNullOrWhiteSpace(item.Subtitle)
-                    ? $"目录：{folder}  ·  空格播放/暂停 · 方向键快进退"
-                    : $"{folder}  ·  {item.Subtitle}";
-            }
-
-            bool canNav = totalCount > 1;
-            if (_prevVideoBtn != null) _prevVideoBtn.interactable = canNav;
-            if (_nextVideoBtn != null) _nextVideoBtn.interactable = canNav;
-            if (_playerCounterText != null)
-                _playerCounterText.text = totalCount > 0 ? $"{indexInList + 1} / {totalCount}" : "0 / 0";
-
+            _videoAspect.aspectRatio = 16f / 9f;
             EnsureRenderTexture();
             if (_videoPlayer != null)
             {
@@ -282,15 +258,13 @@ namespace DesktopGame
                     _videoPlayer.clip = item.Clip;
                     if (_videoAspect != null && item.Clip.height > 0)
                         _videoAspect.aspectRatio = (float)item.Clip.width / item.Clip.height;
-                    _videoPlayer.time = 0;
-                    _videoPlayer.Play();
+                    StartPlayback();
                 }
                 else if (!string.IsNullOrWhiteSpace(item.Url))
                 {
                     _videoPlayer.source = VideoSource.Url;
                     _videoPlayer.url = item.Url;
-                    _videoPlayer.time = 0;
-                    _videoPlayer.Play();
+                    StartPlayback();
                 }
             }
 
@@ -303,7 +277,9 @@ namespace DesktopGame
 
         public void PausePlayback()
         {
-            if (_videoPlayer != null && _videoPlayer.isPlaying)
+            _isScrubbing = false;
+            _playOnPrepared = false;
+            if (_inPlayerMode && _videoPlayer != null && _videoPlayer.isPlaying)
                 _videoPlayer.Pause();
             RefreshPlaybackControlsVisual();
         }
@@ -311,10 +287,21 @@ namespace DesktopGame
         public void StopAndRelease()
         {
             _lastLibrarySignature = null;
+            _inPlayerMode = false;
+            _isScrubbing = false;
+            _playOnPrepared = false;
+            _isLooping = true;
+            _isMuted = false;
+            _localVolume = 0.85f;
+            _masterVolumeGain = 1f;
+            if (_volumeSlider != null)
+                _volumeSlider.SetValueWithoutNotify(_localVolume);
+
             if (_videoPlayer != null)
             {
                 _videoPlayer.Stop();
                 _videoPlayer.clip = null;
+                _videoPlayer.url = string.Empty;
                 _videoPlayer.targetTexture = null;
             }
             if (_videoSurface != null)
@@ -347,11 +334,17 @@ namespace DesktopGame
 
         private void Update()
         {
-            if (!_inPlayerMode || !gameObject.activeInHierarchy)
+            if (!_inPlayerMode || !_playerPane.activeInHierarchy)
                 return;
 
             if (_videoPlayer != null)
             {
+                if (_playOnPrepared && _videoPlayer.isPrepared)
+                {
+                    _playOnPrepared = false;
+                    _videoPlayer.Play();
+                }
+
                 double dur = GetVideoDurationSeconds();
                 double cur = _videoPlayer.time;
 
@@ -367,6 +360,9 @@ namespace DesktopGame
                 RefreshPlaybackControlsVisual();
             }
 
+            if (!IsForegroundWindow)
+                return;
+
             var kb = Keyboard.current;
             if (kb == null)
                 return;
@@ -378,7 +374,7 @@ namespace DesktopGame
             else if (kb.rightArrowKey.wasPressedThisFrame)
                 SeekRelative(5.0);
             else if (kb.escapeKey.wasPressedThisFrame)
-                BackToLibraryClicked?.Invoke();
+                Close?.onClick.Invoke();
         }
 
         private void TogglePlayPause()
@@ -387,12 +383,23 @@ namespace DesktopGame
                 return;
 
             PlaybackActionTriggered?.Invoke();
-            if (_videoPlayer.isPlaying)
-                _videoPlayer.Pause();
+            if (_videoPlayer.isPlaying || _playOnPrepared)
+                PausePlayback();
             else
-                _videoPlayer.Play();
+                StartPlayback();
 
             RefreshPlaybackControlsVisual();
+        }
+
+        private void StartPlayback()
+        {
+            if (_videoPlayer.isPrepared)
+                _videoPlayer.Play();
+            else if (!_playOnPrepared)
+            {
+                _playOnPrepared = true;
+                _videoPlayer.Prepare();
+            }
         }
 
         private void SeekRelative(double deltaSeconds)
@@ -456,14 +463,17 @@ namespace DesktopGame
 
         private void RefreshPlaybackControlsVisual()
         {
-            if (_playPauseLabel != null && _videoPlayer != null)
-                _playPauseLabel.text = _videoPlayer.isPlaying ? "❚❚" : "▶";
+            if (_videoPlayer != null)
+            {
+                bool playing = _videoPlayer.isPlaying;
+                SetControlIcon(_playPauseImage, _playPauseLabel, playing ? _pauseIcon : _playIcon, playing ? "暂停" : "播放");
+            }
             if (_loopLabel != null)
                 _loopLabel.text = _isLooping ? "循环:开" : "循环:关";
             if (_loopBtn != null && _loopBtnBg != null)
                 ApplyPillState(_loopBtn, _loopBtnBg, _isLooping);
-            if (_muteLabel != null)
-                _muteLabel.text = (_isMuted || _localVolume <= 0.001f) ? "静音" : "音量";
+            bool muted = _isMuted || _localVolume <= 0.001f;
+            SetControlIcon(_muteImage, _muteLabel, muted ? _muteIcon : _volumeIcon, muted ? "静音" : "音量");
         }
 
         private double GetVideoDurationSeconds()
@@ -494,7 +504,8 @@ namespace DesktopGame
 
         private void BuildHeaderBar()
         {
-            var barGo = new GameObject("DreamHeaderBar", typeof(RectTransform), typeof(Image));
+            var barGo = new GameObject("Toolbar", typeof(RectTransform), typeof(Image));
+            _libraryToolbar = barGo;
             barGo.transform.SetParent(_viewport, false);
             var barRect = barGo.GetComponent<RectTransform>();
             barRect.anchorMin = new Vector2(0f, 1f);
@@ -502,7 +513,7 @@ namespace DesktopGame
             barRect.pivot = new Vector2(0.5f, 1f);
             barRect.offsetMin = new Vector2(0f, -HeaderHeight);
             barRect.offsetMax = Vector2.zero;
-            barGo.GetComponent<Image>().color = HeaderBg;
+            barGo.GetComponent<Image>().color = AeroTheme.PanelBg;
 
             var dividerGo = new GameObject("BottomLine", typeof(RectTransform), typeof(Image));
             dividerGo.transform.SetParent(barGo.transform, false);
@@ -516,15 +527,15 @@ namespace DesktopGame
             dImg.raycastTarget = false;
 
             // Library Header: ONLY 全部 + 指定文件夹... tightly left-aligned!
-            _libraryHeaderGroup = new GameObject("LibraryHeaderGroup", typeof(RectTransform), typeof(HorizontalLayoutGroup));
-            _libraryHeaderGroup.transform.SetParent(barGo.transform, false);
-            var lhRect = _libraryHeaderGroup.GetComponent<RectTransform>();
+            var libraryHeaderGroup = new GameObject("LibraryHeaderGroup", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+            libraryHeaderGroup.transform.SetParent(barGo.transform, false);
+            var lhRect = libraryHeaderGroup.GetComponent<RectTransform>();
             lhRect.anchorMin = Vector2.zero;
             lhRect.anchorMax = Vector2.one;
             lhRect.offsetMin = new Vector2(16f, 11f);
             lhRect.offsetMax = new Vector2(-16f, -11f);
 
-            var lhHlg = _libraryHeaderGroup.GetComponent<HorizontalLayoutGroup>();
+            var lhHlg = libraryHeaderGroup.GetComponent<HorizontalLayoutGroup>();
             lhHlg.spacing = 10f;
             lhHlg.childAlignment = TextAnchor.MiddleLeft;
             lhHlg.childControlWidth = true;
@@ -532,75 +543,11 @@ namespace DesktopGame
             lhHlg.childForceExpandWidth = false;
             lhHlg.childForceExpandHeight = false;
 
-            _scopeAllBtn = CreateAutoPillButton(_libraryHeaderGroup.transform, "ScopeAllBtn", "全部 (0)", 98f, AccentRose, out _scopeAllBg, out _scopeAllLabel);
+            _scopeAllBtn = CreateAutoPillButton(libraryHeaderGroup.transform, "ScopeAllBtn", "全部 (0)", 98f, AccentRose, out _scopeAllBg, out _scopeAllLabel);
             _scopeAllBtn.onClick.AddListener(() => AllScopeClicked?.Invoke());
 
-            _scopeFolderBtn = CreateAutoPillButton(_libraryHeaderGroup.transform, "ScopeFolderBtn", "指定文件夹...", 172f, PillIdleBg, out _scopeFolderBg, out _scopeFolderLabel);
+            _scopeFolderBtn = CreateAutoPillButton(libraryHeaderGroup.transform, "ScopeFolderBtn", "指定文件夹...", 172f, PillIdleBg, out _scopeFolderBg, out _scopeFolderLabel);
             _scopeFolderBtn.onClick.AddListener(() => PickFolderClicked?.Invoke());
-
-            // Player header: Back + Two-line title/subtitle + Prev/Next video controls
-            _playerHeaderGroup = new GameObject("PlayerHeaderGroup", typeof(RectTransform));
-            _playerHeaderGroup.transform.SetParent(barGo.transform, false);
-            StretchFill(_playerHeaderGroup.GetComponent<RectTransform>());
-
-            _backToLibraryBtn = CreateFixedPillButton(_playerHeaderGroup.transform, "BackBtn", "◀ 视频库", new Vector2(14f, 0f), new Vector2(88f, 32f), PillIdleBg, out _, out _);
-            _backToLibraryBtn.onClick.AddListener(() => BackToLibraryClicked?.Invoke());
-
-            var titleGo = new GameObject("VideoTitle", typeof(RectTransform), typeof(TextMeshProUGUI));
-            titleGo.transform.SetParent(_playerHeaderGroup.transform, false);
-            var tRect = titleGo.GetComponent<RectTransform>();
-            tRect.anchorMin = new Vector2(0f, 0.5f);
-            tRect.anchorMax = new Vector2(0.70f, 1f);
-            tRect.offsetMin = new Vector2(114f, 0f);
-            tRect.offsetMax = new Vector2(-8f, -5f);
-            _playerHeaderTitle = titleGo.GetComponent<TextMeshProUGUI>();
-            ApplyFont(_playerHeaderTitle, 17f, TextLight, TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
-            _playerHeaderTitle.raycastTarget = false;
-
-            var subGo = new GameObject("VideoSubtitle", typeof(RectTransform), typeof(TextMeshProUGUI));
-            subGo.transform.SetParent(_playerHeaderGroup.transform, false);
-            var sRect = subGo.GetComponent<RectTransform>();
-            sRect.anchorMin = new Vector2(0f, 0f);
-            sRect.anchorMax = new Vector2(0.70f, 0.5f);
-            sRect.offsetMin = new Vector2(114f, 5f);
-            sRect.offsetMax = new Vector2(-8f, 0f);
-            _playerHeaderSubtitle = subGo.GetComponent<TextMeshProUGUI>();
-            ApplyFont(_playerHeaderSubtitle, 12.5f, TextMuted, TextAlignmentOptions.MidlineLeft);
-            _playerHeaderSubtitle.raycastTarget = false;
-
-            var rightGroup = new GameObject("PlayerRightNav", typeof(RectTransform), typeof(HorizontalLayoutGroup));
-            rightGroup.transform.SetParent(_playerHeaderGroup.transform, false);
-            var rRect = rightGroup.GetComponent<RectTransform>();
-            rRect.anchorMin = new Vector2(0.70f, 0f);
-            rRect.anchorMax = new Vector2(1f, 1f);
-            rRect.offsetMin = new Vector2(0f, 12f);
-            rRect.offsetMax = new Vector2(-14f, -12f);
-
-            var rHlg = rightGroup.GetComponent<HorizontalLayoutGroup>();
-            rHlg.spacing = 6f;
-            rHlg.childAlignment = TextAnchor.MiddleRight;
-            rHlg.childControlWidth = true;
-            rHlg.childControlHeight = true;
-            rHlg.childForceExpandWidth = false;
-            rHlg.childForceExpandHeight = false;
-
-            _prevVideoBtn = CreateAutoPillButton(rightGroup.transform, "PrevVideoBtn", "<", 34f, PillIdleBg, out _, out _);
-            _prevVideoBtn.onClick.AddListener(() => PrevVideoClicked?.Invoke());
-
-            var cntGo = new GameObject("Counter", typeof(RectTransform), typeof(TextMeshProUGUI), typeof(LayoutElement));
-            cntGo.transform.SetParent(rightGroup.transform, false);
-            var cntLe = cntGo.GetComponent<LayoutElement>();
-            cntLe.preferredWidth = 52f;
-            cntLe.minWidth = 52f;
-            cntLe.preferredHeight = 32f;
-            _playerCounterText = cntGo.GetComponent<TextMeshProUGUI>();
-            ApplyFont(_playerCounterText, 13.5f, TextMuted, TextAlignmentOptions.Center, FontStyles.Bold);
-            _playerCounterText.raycastTarget = false;
-
-            _nextVideoBtn = CreateAutoPillButton(rightGroup.transform, "NextVideoBtn", ">", 34f, PillIdleBg, out _, out _);
-            _nextVideoBtn.onClick.AddListener(() => NextVideoClicked?.Invoke());
-
-            _playerHeaderGroup.SetActive(false);
         }
 
         private void BuildLibraryPane()
@@ -612,7 +559,7 @@ namespace DesktopGame
             paneRect.anchorMax = Vector2.one;
             paneRect.offsetMin = Vector2.zero;
             paneRect.offsetMax = new Vector2(0f, -HeaderHeight);
-            _libraryPane.GetComponent<Image>().color = CanvasBg;
+            _libraryPane.GetComponent<Image>().color = AeroTheme.PanelBg;
 
             var gridGo = new GameObject("GridContent", typeof(RectTransform), typeof(GridLayoutGroup), typeof(ContentSizeFitter));
             gridGo.transform.SetParent(_libraryPane.transform, false);
@@ -662,11 +609,7 @@ namespace DesktopGame
         {
             _playerPane = new GameObject("VideoPlayerPane", typeof(RectTransform));
             _playerPane.transform.SetParent(_viewport, false);
-            var paneRect = _playerPane.GetComponent<RectTransform>();
-            paneRect.anchorMin = Vector2.zero;
-            paneRect.anchorMax = Vector2.one;
-            paneRect.offsetMin = Vector2.zero;
-            paneRect.offsetMax = new Vector2(0f, -HeaderHeight);
+            StretchFill(_playerPane.GetComponent<RectTransform>());
 
             var stageGo = new GameObject("VideoStage", typeof(RectTransform), typeof(Image), typeof(Button), typeof(RectMask2D));
             stageGo.transform.SetParent(_playerPane.transform, false);
@@ -675,13 +618,13 @@ namespace DesktopGame
             sRect.anchorMax = Vector2.one;
             sRect.offsetMin = new Vector2(0f, 82f);
             sRect.offsetMax = Vector2.zero;
-            stageGo.GetComponent<Image>().color = Color.black;
+            stageGo.GetComponent<Image>().color = AeroTheme.MediaStage;
 
             var stageBtn = stageGo.GetComponent<Button>();
             stageBtn.transition = Selectable.Transition.None;
             stageBtn.onClick.AddListener(TogglePlayPause);
 
-            var surfaceGo = new GameObject("VideoSurface", typeof(RectTransform), typeof(RawImage), typeof(AspectRatioFitter), typeof(VideoPlayer), typeof(AudioSource));
+            var surfaceGo = new GameObject("VideoSurface", typeof(RectTransform), typeof(RawImage), typeof(AspectRatioFitter));
             surfaceGo.transform.SetParent(stageGo.transform, false);
             StretchFill(surfaceGo.GetComponent<RectTransform>());
             _videoSurface = surfaceGo.GetComponent<RawImage>();
@@ -691,11 +634,14 @@ namespace DesktopGame
             _videoAspect.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
             _videoAspect.aspectRatio = 16f / 9f;
 
-            _audioSource = surfaceGo.GetComponent<AudioSource>();
+            // The window container is disabled when minimized. Keep the paused decoder alive.
+            var playback = new GameObject("Playback", typeof(VideoPlayer), typeof(AudioSource));
+            playback.transform.SetParent(transform, false);
+            _audioSource = playback.GetComponent<AudioSource>();
             _audioSource.playOnAwake = false;
             _audioSource.spatialBlend = 0f;
 
-            _videoPlayer = surfaceGo.GetComponent<VideoPlayer>();
+            _videoPlayer = playback.GetComponent<VideoPlayer>();
             _videoPlayer.playOnAwake = false;
             _videoPlayer.renderMode = VideoRenderMode.RenderTexture;
             _videoPlayer.audioOutputMode = VideoAudioOutputMode.AudioSource;
@@ -708,7 +654,17 @@ namespace DesktopGame
             deckRect.anchorMax = new Vector2(1f, 0f);
             deckRect.pivot = new Vector2(0.5f, 0f);
             deckRect.sizeDelta = new Vector2(0f, 82f);
-            deckGo.GetComponent<Image>().color = HeaderBg;
+            deckGo.GetComponent<Image>().color = AeroTheme.PanelBg;
+            var deckLine = new GameObject("TopLine", typeof(RectTransform), typeof(Image));
+            deckLine.transform.SetParent(deckGo.transform, false);
+            var dlRect = deckLine.GetComponent<RectTransform>();
+            dlRect.anchorMin = new Vector2(0f, 1f);
+            dlRect.anchorMax = new Vector2(1f, 1f);
+            dlRect.pivot = new Vector2(0.5f, 1f);
+            dlRect.sizeDelta = new Vector2(0f, 1f);
+            var dlImg = deckLine.GetComponent<Image>();
+            dlImg.color = SubtleDivider;
+            dlImg.raycastTarget = false;
 
             _timelineSlider = BuildMinimalSlider(deckGo.transform, "TimelineSlider", AccentRose, out var tlRect);
             tlRect.anchorMin = new Vector2(0f, 1f);
@@ -749,7 +705,8 @@ namespace DesktopGame
             hlg.childForceExpandWidth = false;
             hlg.childForceExpandHeight = false;
 
-            _playPauseBtn = CreateAutoPillButton(controlsGo.transform, "PlayPauseBtn", "▶", 44f, AccentRose, out _, out _playPauseLabel);
+            _playPauseBtn = CreateAutoPillButton(controlsGo.transform, "PlayPauseBtn", "", 52f, AccentRose, out _, out _playPauseLabel);
+            _playPauseImage = CreateControlIcon(_playPauseBtn.transform, Color.white);
             _playPauseBtn.onClick.AddListener(TogglePlayPause);
 
             _seekBackBtn = CreateAutoPillButton(controlsGo.transform, "SeekBackBtn", "-5s", 46f, PillIdleBg, out _, out _);
@@ -776,7 +733,8 @@ namespace DesktopGame
             _loopBtn = CreateAutoPillButton(controlsGo.transform, "LoopBtn", "循环:开", 72f, AccentRose, out _loopBtnBg, out _loopLabel);
             _loopBtn.onClick.AddListener(ToggleLoop);
 
-            _muteBtn = CreateAutoPillButton(controlsGo.transform, "MuteBtn", "音量", 54f, PillIdleBg, out _, out _muteLabel);
+            _muteBtn = CreateAutoPillButton(controlsGo.transform, "MuteBtn", "", 54f, PillIdleBg, out _, out _muteLabel);
+            _muteImage = CreateControlIcon(_muteBtn.transform, TextLight);
             _muteBtn.onClick.AddListener(ToggleMute);
 
             var volWrap = new GameObject("VolumeWrap", typeof(RectTransform), typeof(LayoutElement));
@@ -786,7 +744,7 @@ namespace DesktopGame
             vLe.minWidth = 94f;
             vLe.preferredHeight = 20f;
 
-            _volumeSlider = BuildMinimalSlider(volWrap.transform, "VolumeSlider", new Color(0.28f, 0.62f, 0.94f, 1f), out var volRect);
+            _volumeSlider = BuildMinimalSlider(volWrap.transform, "VolumeSlider", AeroTheme.Accent, out var volRect);
             volRect.anchorMin = new Vector2(0f, 0.5f);
             volRect.anchorMax = new Vector2(1f, 0.5f);
             volRect.pivot = new Vector2(0.5f, 0.5f);
@@ -795,30 +753,27 @@ namespace DesktopGame
             _volumeSlider.maxValue = 1f;
             _volumeSlider.SetValueWithoutNotify(_localVolume);
             _volumeSlider.onValueChanged.AddListener(OnVolumeSliderChanged);
+            RefreshPlaybackControlsVisual();
 
             _playerPane.SetActive(false);
         }
 
-        private void SpawnVideoCard(GalleryVideoItem item, bool isActive)
+        private void SpawnVideoCard(GalleryVideoItem item)
         {
             var cardGo = new GameObject($"VideoCard_{item.FileId}", typeof(RectTransform), typeof(Image), typeof(Button));
             cardGo.transform.SetParent(_libraryGridContent, false);
 
             var bgImg = cardGo.GetComponent<Image>();
-            Color baseCol = isActive ? CardActiveBg : CardBg;
-            if (_theme != null)
-                _theme.ApplyRoundedFill(bgImg, Color.white, _theme.ButtonCornerMultiplier);
-            else
-                bgImg.color = Color.white;
+            bgImg.color = Color.white;
 
             var btn = cardGo.GetComponent<Button>();
             btn.targetGraphic = bgImg;
             btn.colors = new ColorBlock
             {
-                normalColor = baseCol,
-                highlightedColor = isActive ? CardActiveBg : CardHoverBg,
+                normalColor = CardBg,
+                highlightedColor = CardHoverBg,
                 pressedColor = CardActiveBg,
-                selectedColor = CardHoverBg,
+                selectedColor = CardBg,
                 disabledColor = CardBg,
                 colorMultiplier = 1f,
                 fadeDuration = 0.08f
@@ -834,7 +789,7 @@ namespace DesktopGame
             tfRect.offsetMin = new Vector2(8f, 54f);
             tfRect.offsetMax = new Vector2(-8f, -8f);
             var tfImg = thumbFrame.GetComponent<Image>();
-            tfImg.color = new Color(0.04f, 0.055f, 0.082f, 1f);
+            tfImg.color = AeroTheme.MediaStage;
             tfImg.raycastTarget = false;
 
             if (item.CoverSprite != null)
@@ -845,30 +800,11 @@ namespace DesktopGame
                 var cImg = coverGo.GetComponent<Image>();
                 cImg.sprite = item.CoverSprite;
                 cImg.preserveAspect = true;
-                cImg.color = new Color(0.90f, 0.90f, 0.94f, 1f);
                 cImg.raycastTarget = false;
             }
 
-            var playBadge = new GameObject("PlayBadge", typeof(RectTransform), typeof(Image));
-            playBadge.transform.SetParent(thumbFrame.transform, false);
-            var pbRect = playBadge.GetComponent<RectTransform>();
-            pbRect.anchorMin = new Vector2(0.5f, 0.5f);
-            pbRect.anchorMax = new Vector2(0.5f, 0.5f);
-            pbRect.sizeDelta = new Vector2(44f, 34f);
-            var pbImg = playBadge.GetComponent<Image>();
-            if (_theme != null)
-                _theme.ApplyRoundedFill(pbImg, new Color(0.765f, 0.255f, 0.385f, 0.92f), _theme.ButtonCornerMultiplier);
-            else
-                pbImg.color = new Color(0.765f, 0.255f, 0.385f, 0.92f);
-            pbImg.raycastTarget = false;
-
-            var playGlyph = new GameObject("Glyph", typeof(RectTransform), typeof(TextMeshProUGUI));
-            playGlyph.transform.SetParent(playBadge.transform, false);
-            StretchFill(playGlyph.GetComponent<RectTransform>());
-            var pgTmp = playGlyph.GetComponent<TextMeshProUGUI>();
-            ApplyFont(pgTmp, 16f, Color.white, TextAlignmentOptions.Center, FontStyles.Bold);
-            pgTmp.text = "▶";
-            pgTmp.raycastTarget = false;
+            if (_playIcon != null)
+                CreateControlIcon(thumbFrame.transform, Color.white).sprite = _playIcon;
 
             CreateCornerTag(thumbFrame.transform, "FolderTag", string.IsNullOrEmpty(item.FolderName) ? "电脑" : item.FolderName, isLeft: true, isTop: true, 64f);
             string durText = item.Clip != null && item.Clip.length > 0.01 ? FormatTime(item.Clip.length) : "URL";
@@ -914,17 +850,14 @@ namespace DesktopGame
             r.anchoredPosition = new Vector2(isLeft ? 6f : -6f, isTop ? -6f : 6f);
             r.sizeDelta = new Vector2(width, 20f);
             var img = tagGo.GetComponent<Image>();
-            if (_theme != null)
-                _theme.ApplyRoundedFill(img, TagBg, _theme.BadgeCornerMultiplier);
-            else
-                img.color = TagBg;
+            img.color = TagBg;
             img.raycastTarget = false;
 
             var txtGo = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
             txtGo.transform.SetParent(tagGo.transform, false);
             StretchFill(txtGo.GetComponent<RectTransform>());
             var tmp = txtGo.GetComponent<TextMeshProUGUI>();
-            ApplyFont(tmp, 11.5f, TextLight, TextAlignmentOptions.Center, FontStyles.Bold);
+            ApplyFont(tmp, 11f, Color.white, TextAlignmentOptions.Center, FontStyles.Bold);
             tmp.text = text;
             tmp.raycastTarget = false;
         }
@@ -943,10 +876,7 @@ namespace DesktopGame
             bgRect.offsetMin = Vector2.zero;
             bgRect.offsetMax = Vector2.zero;
             var bgImg = bgGo.GetComponent<Image>();
-            if (_theme != null)
-                _theme.ApplyRoundedFill(bgImg, new Color(0.22f, 0.27f, 0.34f, 1f), _theme.BadgeCornerMultiplier);
-            else
-                bgImg.color = new Color(0.22f, 0.27f, 0.34f, 1f);
+            bgImg.color = AeroTheme.Divider;
 
             var fillArea = new GameObject("FillArea", typeof(RectTransform));
             fillArea.transform.SetParent(go.transform, false);
@@ -964,10 +894,7 @@ namespace DesktopGame
             fillRect.offsetMin = Vector2.zero;
             fillRect.offsetMax = Vector2.zero;
             var fillImg = fillGo.GetComponent<Image>();
-            if (_theme != null)
-                _theme.ApplyRoundedFill(fillImg, fillColor, _theme.BadgeCornerMultiplier);
-            else
-                fillImg.color = fillColor;
+            fillImg.color = fillColor;
 
             var handleArea = new GameObject("HandleSlideArea", typeof(RectTransform));
             handleArea.transform.SetParent(go.transform, false);
@@ -976,12 +903,10 @@ namespace DesktopGame
             var handleGo = new GameObject("Handle", typeof(RectTransform), typeof(Image));
             handleGo.transform.SetParent(handleArea.transform, false);
             var hRect = handleGo.GetComponent<RectTransform>();
-            hRect.sizeDelta = new Vector2(14f, 14f);
+            hRect.anchorMin = hRect.anchorMax = new Vector2(0.5f, 0.5f);
+            hRect.sizeDelta = new Vector2(8f, 13f);
             var hImg = handleGo.GetComponent<Image>();
-            if (_theme != null)
-                _theme.ApplyRoundedFill(hImg, Color.white, _theme.BadgeCornerMultiplier);
-            else
-                hImg.color = Color.white;
+            hImg.color = AeroTheme.Accent;
 
             var slider = go.GetComponent<Slider>();
             slider.fillRect = fillRect;
@@ -1001,14 +926,8 @@ namespace DesktopGame
             le.preferredHeight = 32f;
 
             bgImage = go.GetComponent<Image>();
-            if (_theme != null)
-                _theme.ApplyRoundedFill(bgImage, Color.white, _theme.ButtonCornerMultiplier);
-            else
-                bgImage.color = Color.white;
-
             var btn = go.GetComponent<Button>();
             btn.targetGraphic = bgImage;
-            ApplyPillState(btn, bgImage, bgColor == AccentRose);
 
             var txtGo = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
             txtGo.transform.SetParent(go.transform, false);
@@ -1021,65 +940,42 @@ namespace DesktopGame
             ApplyFont(labelTmp, 13.5f, TextLight, TextAlignmentOptions.Center, FontStyles.Bold);
             labelTmp.text = label;
             labelTmp.raycastTarget = false;
+            ApplyPillState(btn, bgImage, bgColor == AccentRose);
 
             return btn;
         }
 
-        private Button CreateFixedPillButton(Transform parent, string name, string label, Vector2 anchoredPos, Vector2 size, Color bgColor, out Image bgImage, out TMP_Text labelTmp)
+        private static Image CreateControlIcon(Transform parent, Color tint)
         {
-            var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
-            go.transform.SetParent(parent, false);
-            var r = go.GetComponent<RectTransform>();
-            r.anchorMin = new Vector2(0f, 0.5f);
-            r.anchorMax = new Vector2(0f, 0.5f);
-            r.pivot = new Vector2(0f, 0.5f);
-            r.anchoredPosition = anchoredPos;
-            r.sizeDelta = size;
+            var icon = new GameObject("Icon", typeof(RectTransform), typeof(Image));
+            icon.layer = parent.gameObject.layer;
+            var rect = (RectTransform)icon.transform;
+            rect.SetParent(parent, false);
+            rect.sizeDelta = new Vector2(18f, 18f);
+            var image = icon.GetComponent<Image>();
+            image.color = tint;
+            image.preserveAspect = true;
+            image.raycastTarget = false;
+            return image;
+        }
 
-            bgImage = go.GetComponent<Image>();
-            if (_theme != null)
-                _theme.ApplyRoundedFill(bgImage, Color.white, _theme.ButtonCornerMultiplier);
-            else
-                bgImage.color = Color.white;
-
-            var btn = go.GetComponent<Button>();
-            btn.targetGraphic = bgImage;
-            ApplyPillState(btn, bgImage, bgColor == AccentRose);
-
-            var txtGo = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
-            txtGo.transform.SetParent(go.transform, false);
-            StretchFill(txtGo.GetComponent<RectTransform>());
-            labelTmp = txtGo.GetComponent<TextMeshProUGUI>();
-            ApplyFont(labelTmp, 13.5f, TextLight, TextAlignmentOptions.Center, FontStyles.Bold);
-            labelTmp.text = label;
-            labelTmp.raycastTarget = false;
-
-            return btn;
+        private static void SetControlIcon(Image image, TMP_Text label, Sprite sprite, string fallbackLabel)
+        {
+            image.sprite = sprite;
+            image.enabled = sprite != null;
+            label.text = sprite == null ? fallbackLabel : string.Empty;
         }
 
         private static void ApplyPillState(Button btn, Image bg, bool active)
         {
             if (btn == null)
                 return;
-
-            btn.colors = new ColorBlock
-            {
-                normalColor = active ? AccentRose : PillIdleBg,
-                highlightedColor = active ? AccentRoseHover : PillHoverBg,
-                pressedColor = AccentRose,
-                selectedColor = active ? AccentRoseHover : PillHoverBg,
-                disabledColor = new Color(0.12f, 0.14f, 0.18f, 0.45f),
-                colorMultiplier = 1f,
-                fadeDuration = 0.08f
-            };
-            if (bg != null)
-                bg.color = Color.white;
+            AeroTheme.StyleButton(btn, active);
         }
 
-        private static string BuildListSignature(IReadOnlyList<GalleryVideoItem> items, string activeId)
+        private static string BuildListSignature(IReadOnlyList<GalleryVideoItem> items)
         {
             var sb = new StringBuilder();
-            sb.Append(activeId ?? string.Empty).Append('|');
             if (items != null)
             {
                 for (int i = 0; i < items.Count; i++)

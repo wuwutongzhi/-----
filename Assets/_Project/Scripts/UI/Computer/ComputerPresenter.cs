@@ -215,35 +215,11 @@ namespace DesktopGame
         private void OnItemDrag(PointerEventData eventData) => _osOverlay?.UpdateFolderDrag(eventData);
         private void OnItemDragEnd(PointerEventData eventData) => _osOverlay?.EndFolderDrag(eventData);
 
-        private void RequestRenameFolder(string folderId, string currentName)
-        {
-            if (_osOverlay == null || _fileSystem == null)
-                return;
+        private void RequestRenameFolder(string folderId, string currentName) =>
+            _osOverlay?.RequestFolderRename(folderId, currentName);
 
-            _osOverlay.ShowRenameDialog("重命名文件夹", currentName, newName =>
-            {
-                if (!string.IsNullOrWhiteSpace(newName))
-                    _fileSystem.RenameFolderAsync(folderId, newName).Forget();
-            });
-        }
-
-        private void RequestRenameFile(ComputerFileEntry file)
-        {
-            if (_osOverlay == null || _fileSystem == null)
-                return;
-
-            string fileId = file.Id;
-            _osOverlay.ShowRenameDialog(
-                "重命名文件（可修改后缀）",
-                file.Name,
-                newFullName =>
-                {
-                    if (!string.IsNullOrWhiteSpace(newFullName))
-                        _fileSystem.RenameFileAsync(fileId, newFullName).Forget();
-                },
-                selectBeforeExtension: true,
-                hintText: FileRenameHint);
-        }
+        private void RequestRenameFile(ComputerFileEntry file) =>
+            _osOverlay?.RequestFileRename(file, FileRenameHint);
 
         private void RefreshCurrentView()
         {

@@ -6,36 +6,89 @@ namespace DesktopGame
 {
     public abstract class DesktopWindowView : UIView
     {
-        private const float OpenAnimDuration = 0.14f;
         private const float TaskbarReserveHeight = 64f;
 
         [SerializeField] private GameObject _container;
         [SerializeField] private Button _minimize;
         [SerializeField] private Button _maximize;
         [SerializeField] private Button _close;
+        [SerializeField] private GameObject _resizeHandles;
 
-        private Vector2 _initialPosition;
-        private Vector2 _savedPosition;
-        private Vector2 _savedSize;
+        private WindowRect _initialRect;
+        private WindowRect _restoredRect;
+        private UIDraggable _titleDrag;
+        private RectTransform _taskbar;
+        private Image _maximizeImage;
+        private Sprite _maximizeSprite;
+        private Sprite _restoreSprite;
         private bool _isMaximized;
 
-        private CanvasGroup _animGroup;
-        private bool _animatingOpen;
-        private float _animElapsed;
+        private readonly struct WindowRect
+        {
+            private readonly Vector2 _anchorMin;
+            private readonly Vector2 _anchorMax;
+            private readonly Vector2 _position;
+            private readonly Vector2 _size;
+
+            public WindowRect(RectTransform rect)
+            {
+                _anchorMin = rect.anchorMin;
+                _anchorMax = rect.anchorMax;
+                _position = rect.anchoredPosition;
+                _size = rect.sizeDelta;
+            }
+
+            public void Apply(RectTransform rect)
+            {
+                rect.anchorMin = _anchorMin;
+                rect.anchorMax = _anchorMax;
+                rect.anchoredPosition = _position;
+                rect.sizeDelta = _size;
+            }
+        }
 
         public Button Minimize => _minimize;
         public Button Maximize => _maximize;
         public Button Close => _close;
         public bool IsMaximized => _isMaximized;
+        public bool IsWindowVisible => isActiveAndEnabled && (_container == null || _container.activeInHierarchy);
+        public bool IsForegroundWindow
+        {
+            get
+            {
+                if (!IsWindowVisible || !InputEnabled || transform.parent == null)
+                    return false;
+
+                var parent = transform.parent;
+                for (int i = transform.GetSiblingIndex() + 1; i < parent.childCount; i++)
+                {
+                    if (parent.GetChild(i).TryGetComponent<DesktopWindowView>(out var window) && window.IsWindowVisible)
+                        return false;
+                }
+                return true;
+            }
+        }
 
         public override void OnInitializeView()
         {
-            _initialPosition = RectTransform.anchoredPosition;
+            _initialRect = new WindowRect(RectTransform);
         }
 
         public void ApplyThemeChrome(DesktopThemeConfig theme)
         {
-            if (theme == null || _container == null)
+            if (_container == null)
+                return;
+
+            AeroTheme.ApplyWindowChrome(_container, theme);
+            if (_maximize != null)
+            {
+                _maximizeImage = _maximize.transform.Find("CaptionIcon")?.GetComponent<Image>();
+                _maximizeSprite = theme != null && theme.WindowMaximizeIcon != null
+                    ? theme.WindowMaximizeIcon : _maximizeImage != null ? _maximizeImage.sprite : null;
+                _restoreSprite = theme != null ? theme.WindowRestoreIcon : null;
+            }
+
+            if (theme == null)
                 return;
 
             // Only attach shadow if container does not drive children with a LayoutGroup
@@ -44,103 +97,94 @@ namespace DesktopGame
 
             theme.AttachSoftShadow(
                 _container.transform,
-                spread: 18f,
-                offset: new Vector2(0f, -5f),
+                spread: 12f,
+                offset: new Vector2(0f, -3f),
                 rounded: false,
                 alphaScale: 0.9f);
         }
 
         public void ResetWindow()
         {
-            if (_isMaximized)
-            {
-                _isMaximized = false;
-                RectTransform.sizeDelta = _savedSize;
-            }
-            RectTransform.anchoredPosition = _initialPosition;
-            SetVisible(true, animate: true);
+            _isMaximized = false;
+            _initialRect.Apply(RectTransform);
+            SetVisible(true);
+            RefreshMaximizeState();
         }
 
-        public void SetVisible(bool visible, bool animate = false)
+        public void SetVisible(bool visible)
         {
-            if (_container == null)
-                return;
-
-            _container.SetActive(visible);
-            if (visible && animate)
-                PlayOpenAnimation();
-            else
-                ResetAnimationVisuals();
+            if (_container != null)
+                _container.SetActive(visible);
+            if (_resizeHandles != null)
+                _resizeHandles.SetActive(visible);
         }
+
+        internal void SetTaskbar(RectTransform taskbar) => _taskbar = taskbar;
 
         public void ToggleMaximize()
         {
-            var parentRect = RectTransform.parent as RectTransform;
-            if (parentRect == null)
+            if (RectTransform.parent is not RectTransform parent)
                 return;
 
             if (!_isMaximized)
             {
-                _savedPosition = RectTransform.anchoredPosition;
-                _savedSize = RectTransform.sizeDelta;
+                _restoredRect = new WindowRect(RectTransform);
                 _isMaximized = true;
-
-                Rect bounds = parentRect.rect;
-                float targetW = Mathf.Max(420f, bounds.width - 16f);
-                float targetH = Mathf.Max(300f, bounds.height - TaskbarReserveHeight - 16f);
-                RectTransform.sizeDelta = new Vector2(targetW, targetH);
-                RectTransform.anchoredPosition = new Vector2(0f, TaskbarReserveHeight * 0.5f);
+                RectTransform.anchorMin = Vector2.zero;
+                RectTransform.anchorMax = Vector2.one;
+                RectTransform.offsetMin = new Vector2(0f, GetWindowArea(parent).yMin - parent.rect.yMin);
+                RectTransform.offsetMax = Vector2.zero;
             }
             else
             {
                 _isMaximized = false;
-                RectTransform.sizeDelta = _savedSize;
-                RectTransform.anchoredPosition = _savedPosition;
+                _restoredRect.Apply(RectTransform);
             }
+
+            RefreshMaximizeState();
         }
 
-        private void PlayOpenAnimation()
+        internal Rect GetWindowArea(RectTransform parent)
         {
-            if (_container == null)
-                return;
-
-            if (_animGroup == null)
+            Rect area = parent.rect;
+            float taskbarTop = area.yMin + TaskbarReserveHeight;
+            if (_taskbar != null)
             {
-                _animGroup = _container.GetComponent<CanvasGroup>();
-                if (_animGroup == null)
-                    _animGroup = _container.AddComponent<CanvasGroup>();
+                var top = _taskbar.TransformPoint(new Vector3(0f, _taskbar.rect.yMax));
+                taskbarTop = parent.InverseTransformPoint(top).y;
             }
 
-            _animGroup.alpha = 0f;
-            _container.transform.localScale = Vector3.one * 0.955f;
-            _animElapsed = 0f;
-            _animatingOpen = true;
+            area.yMin = Mathf.Clamp(taskbarTop, area.yMin, area.yMax);
+            return area;
         }
 
-        private void ResetAnimationVisuals()
+        internal void RestoreForResize(RectTransform parent)
         {
-            _animatingOpen = false;
-            if (_animGroup != null)
-                _animGroup.alpha = 1f;
-            if (_container != null)
-                _container.transform.localScale = Vector3.one;
-        }
-
-        protected virtual void LateUpdate()
-        {
-            if (!_animatingOpen || _container == null)
+            if (!_isMaximized)
                 return;
 
-            _animElapsed += Time.unscaledDeltaTime;
-            float t = Mathf.Clamp01(_animElapsed / OpenAnimDuration);
-            float ease = 1f - Mathf.Pow(1f - t, 3f);
+            // Keep the current outer rectangle and give the drag fixed anchors to resize.
+            var window = RectTransform;
+            Vector2 size = window.rect.size;
+            Vector2 position = window.localPosition;
+            window.anchorMin = window.anchorMax = new Vector2(0.5f, 0.5f);
+            window.sizeDelta = size;
+            window.anchoredPosition = position - parent.rect.center;
+            _isMaximized = false;
+            RefreshMaximizeState();
+        }
 
-            if (_animGroup != null)
-                _animGroup.alpha = ease;
-            _container.transform.localScale = Vector3.one * Mathf.Lerp(0.955f, 1f, ease);
+        private void RefreshMaximizeState()
+        {
+            if (_maximize == null)
+                return;
 
-            if (t >= 1f)
-                ResetAnimationVisuals();
+            if (_titleDrag == null && _container != null)
+                _titleDrag = _container.transform.Find("TitleBar")?.GetComponent<UIDraggable>();
+            if (_titleDrag != null)
+                _titleDrag.enabled = !_isMaximized;
+            if (_maximizeImage != null)
+                _maximizeImage.sprite = _isMaximized && _restoreSprite != null ? _restoreSprite : _maximizeSprite;
         }
     }
 }

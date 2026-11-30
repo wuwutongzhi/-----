@@ -49,7 +49,9 @@ namespace WWChat
         SetStat = 1,
         SetFlag = 2,
         UnlockStamp = 3,
-        EmitSignal = 4
+        EmitSignal = 4,
+        SetContactOnline = 5,
+        SetContactOffline = 6
     }
 
     [Serializable]

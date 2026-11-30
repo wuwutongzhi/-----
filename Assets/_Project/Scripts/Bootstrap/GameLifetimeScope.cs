@@ -20,11 +20,13 @@ public sealed class GameLifetimeScope : LifetimeScope
         builder.Register<BrowserHistoryStore>(Lifetime.Singleton);
         builder.Register<ComputerFileSystemStore>(Lifetime.Singleton);
         builder.Register<ChatSaveStore>(Lifetime.Singleton);
+        builder.Register<DesktopAppStore>(Lifetime.Singleton);
         builder.RegisterBuildCallback(container =>
         {
             container.Resolve<BrowserHistoryStore>();
             container.Resolve<ComputerFileSystemStore>();
             container.Resolve<ChatSaveStore>();
+            container.Resolve<DesktopAppStore>();
         });
 
         if (_transitionOverlayPrefab != null)

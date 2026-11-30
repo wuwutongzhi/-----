@@ -8,6 +8,7 @@ namespace WWChat
     {
         [SerializeField, HideInInspector] private string _id = string.Empty;
         [SerializeField] private string _displayName = string.Empty;
+        [SerializeField] private string _accountNumber = string.Empty;
         [SerializeField] private string _bio = string.Empty;
         [SerializeField] private bool _isPlayer;
         [SerializeField] private Color _accentColor = new Color(0.76f, 0.64f, 0.96f, 1f);
@@ -16,6 +17,7 @@ namespace WWChat
 
         public string Id => _id;
         public string DisplayName => string.IsNullOrWhiteSpace(_displayName) ? name : _displayName;
+        public string AccountNumber => _accountNumber;
         public string Bio => _bio;
         public bool IsPlayer => _isPlayer;
         public Color AccentColor => _accentColor;

@@ -11,12 +11,22 @@ namespace DesktopGame
         [SerializeField] private RectTransform _targetWindow;
 
         private Vector2 _pointerOffset;
+        private DesktopWindowView _window;
 
-        public void SetTarget(RectTransform target) => _targetWindow = target;
+        private void Awake() => SetTarget(_targetWindow);
+
+        public void SetTarget(RectTransform target)
+        {
+            _targetWindow = target;
+            _window = target != null ? target.GetComponent<DesktopWindowView>() : null;
+        }
+
+        private bool CanDrag => _targetWindow != null &&
+            (_window == null || (!_window.IsMaximized && _window.InputEnabled));
 
         public void OnBeginDrag(PointerEventData eventData)
         {
-            if (_targetWindow == null) return;
+            if (eventData.button != PointerEventData.InputButton.Left || !CanDrag) return;
             var parent = _targetWindow.parent as RectTransform;
             if (parent == null) return;
             if (RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, eventData.position, eventData.pressEventCamera, out var localPoint))
@@ -25,7 +35,7 @@ namespace DesktopGame
 
         public void OnDrag(PointerEventData eventData)
         {
-            if (_targetWindow == null) return;
+            if (eventData.button != PointerEventData.InputButton.Left || !CanDrag) return;
             var parent = _targetWindow.parent as RectTransform;
             if (parent == null) return;
             if (RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, eventData.position, eventData.pressEventCamera, out var localPoint))

@@ -17,5 +17,6 @@
 
 ## 输入与验收
 
+- 可编辑的 TMP 输入框使用 `DesktopTextInput`，并在 Prefab 将 `Transition` 设为 `None`。背景色由界面配置，按压和选中时保持稳定，鼠标悬停时通过桌面光标服务显示 I 形光标。运行时生成的输入框也挂载同一组件。
 - 业务禁用使用 `Button.interactable`，背景压暗和模态输入阻挡由 UIManager 处理。装饰和文字默认关闭 `Raycast Target`，需要接收或阻挡输入的元素按需开启。
 - 在 Prefab Mode 检查布局、缩放和绑定。接入实际场景后，在 Play Mode 验证首次打开、关闭重开及对应输入。弹窗检查背景点击与焦点，资源组变动检查退出后的清理。

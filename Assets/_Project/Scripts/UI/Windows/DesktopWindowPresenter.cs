@@ -18,6 +18,8 @@ namespace DesktopGame
         protected override void OnBeforeShow()
         {
             ResolveOptionalWindowServices();
+            if (_windowResolver != null && _windowResolver.TryResolve(typeof(DesktopSession), out var session))
+                View.SetTaskbar(((DesktopSession)session).Taskbar);
             View.ApplyThemeChrome(_windowTheme);
             View.ResetWindow();
             _windowAudio?.Play(DesktopAudioKeys.UiClick);
@@ -58,12 +60,12 @@ namespace DesktopGame
             View?.ToggleMaximize();
         }
 
-        public void Restore()
+        public virtual void Restore()
         {
             if (!_shown)
                 return;
 
-            View.SetVisible(true, animate: true);
+            View.SetVisible(true);
             _windowAudio?.Play(DesktopAudioKeys.UiClick);
             Focus();
         }

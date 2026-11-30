@@ -1,4 +1,5 @@
 using System;
+using Cysharp.Threading.Tasks;
 using UnityEngine;
 using VContainer;
 using VContainer.Unity;
@@ -7,6 +8,7 @@ using WWChat;
 using WWCraft;
 using WWDialogue;
 using WWFrame.Managers.UIManager;
+using WWWeb;
 
 namespace DesktopGame
 {
@@ -19,6 +21,7 @@ namespace DesktopGame
         [SerializeField] private DialogueCharacter _vivianCharacter;
         [SerializeField] private ChatDatabase _vivianChatDatabase;
         [SerializeField] private CraftDatabase _craftDatabase;
+        [SerializeField] private WebSiteCatalog _webSiteCatalog;
         [SerializeField] private DesktopCursorCatalog _cursorCatalog;
         [SerializeField] private AudioDatabase _fallbackAudioDatabase;
         [SerializeField] private DesktopThemeConfig _fallbackDesktopTheme;
@@ -28,6 +31,11 @@ namespace DesktopGame
         {
             builder.RegisterUIManager(_uiSettings);
             builder.Register<DesktopSession>(Lifetime.Singleton);
+            builder.Register<DesktopNetworkService>(Lifetime.Scoped);
+            builder.Register<DesktopBrowserService>(Lifetime.Scoped);
+            builder.Register<DesktopMediaWindowService>(Lifetime.Scoped);
+            if (_webSiteCatalog != null)
+                builder.RegisterInstance(_webSiteCatalog);
             builder.Register(_ => new DesktopCursorService(_cursorCatalog), Lifetime.Scoped);
             builder.RegisterBuildCallback(container => container.Resolve<DesktopCursorService>());
 
@@ -62,6 +70,7 @@ namespace DesktopGame
                 container.TryResolve(typeof(DesktopMediaCatalog), out var mediaObj);
                 return new DesktopOsOverlayHost(
                     container.Resolve<ComputerFileSystemStore>(),
+                    container.Resolve<IUIManager>(),
                     _craftDatabase,
                     craftService,
                     themeObj as DesktopThemeConfig,
@@ -98,7 +107,7 @@ namespace DesktopGame
 
             if (_vivianChatDatabase != null)
             {
-                builder.RegisterInstance(new ChatService(_vivianChatDatabase) { AutoDeliverCheckInterval = 1f });
+                builder.RegisterInstance(new ChatService(_vivianChatDatabase) { AutoDeliverCheckInterval = 1f, AllowStampAnytime = true });
                 builder.RegisterEntryPoint<ChatServiceRuntimeDriver>();
             }
 
@@ -110,27 +119,48 @@ namespace DesktopGame
     {
         private readonly ChatService _chatService;
         private readonly ChatSaveStore _chatSave;
+        private readonly DesktopNetworkService _network;
+        private readonly DesktopSession _session;
 
-        public ChatServiceRuntimeDriver(ChatService chatService, ChatSaveStore chatSave)
+        public ChatServiceRuntimeDriver(ChatService chatService, ChatSaveStore chatSave,
+            DesktopNetworkService network, DesktopSession session)
         {
             _chatService = chatService;
             _chatSave = chatSave;
+            _network = network;
+            _session = session;
         }
 
         public void Start()
         {
             _chatSave.Attach(_chatService);
-            _chatService.CheckAutoDeliverThreads();
+            _network.Changed += OnNetworkChanged;
+            OnNetworkChanged();
+            _network.InitializeAsync().Forget();
         }
 
         public void Tick()
         {
+            if (_session.IsRestoringSave)
+                return;
+
             var delta = Time.unscaledDeltaTime;
-            _chatService.Tick(delta);
+            if (_network.IsConnected)
+                _chatService.Tick(delta);
             _chatSave.Tick(delta);
         }
 
-        public void Dispose() => _chatSave.Detach(_chatService);
+        private void OnNetworkChanged()
+        {
+            if (_network.IsConnected)
+                _chatService.CheckAutoDeliverThreads();
+        }
+
+        public void Dispose()
+        {
+            _network.Changed -= OnNetworkChanged;
+            _chatSave.Detach(_chatService);
+        }
     }
 
     public sealed class DesktopStartup : IStartable

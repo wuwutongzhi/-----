@@ -7,42 +7,61 @@ using WWFrame.Managers.UIManager;
 namespace DesktopGame
 {
     [UIPrefab("Game/UI/ImageViewer")]
-    public sealed class ImageViewerPresenter : DesktopWindowPresenter<ImageViewerView>
+    public sealed class ImageViewerPresenter : DesktopWindowPresenter<ImageViewerView>, IConfigurable<MediaWindowRequest>, IMediaWindowPresenter
     {
         [Inject] private ComputerFileSystemStore _fileSystem;
         [Inject] private DesktopOsOverlayHost _osOverlay;
+        [Inject] private DesktopMediaWindowService _mediaWindows;
 
         private readonly List<GalleryImageItem> _currentItems = new();
+        private MediaWindowRequest _request;
+        private Vector2 _initialWindowOffset;
         private string _activeFileId;
         private string _selectedFolderId;
         private bool _isFolderScope;
-        private bool _inViewerMode;
+
+        private bool IsPreview => !string.IsNullOrEmpty(_request.FileId);
+
+        public string CurrentTitle { get; private set; } = "图库";
+        public event Action<string> TitleChanged;
+
+        public void Configure(MediaWindowRequest request) => _request = request;
+
+        public void SetInitialWindowOffset(Vector2 offset) => _initialWindowOffset = offset;
 
         protected override void OnBeforeShow()
         {
             base.OnBeforeShow();
-            View.SetTheme(WindowTheme);
+            View.RectTransform.anchoredPosition += _initialWindowOffset;
             View.EnsureGalleryUi();
+            _activeFileId = _request.FileId;
+            _selectedFolderId = _request.FolderId;
+            _isFolderScope = !string.IsNullOrEmpty(_selectedFolderId);
 
-            View.BackToLibraryClicked += OnBackToLibraryClicked;
-            View.AllScopeClicked += OnAllScopeClicked;
-            View.PickFolderClicked += OnPickFolderClicked;
-            View.PrevClicked += OnPrevClicked;
-            View.NextClicked += OnNextClicked;
-            View.LibraryItemClicked += OnLibraryItemClicked;
+            if (IsPreview)
+            {
+                View.PreviewCloseRequested += OnCloseButtonClicked;
+                View.PrevClicked += OnPrevClicked;
+                View.NextClicked += OnNextClicked;
+            }
+            else
+            {
+                View.AllScopeClicked += OnAllScopeClicked;
+                View.PickFolderClicked += OnPickFolderClicked;
+                View.LibraryItemClicked += OnLibraryItemClicked;
+            }
 
-            if (_fileSystem != null)
-                _fileSystem.Changed += OnFileSystemChanged;
+            _fileSystem.Changed += RefreshPresentation;
+            RefreshPresentation();
         }
 
         protected override void OnAfterHide()
         {
-            if (_fileSystem != null)
-                _fileSystem.Changed -= OnFileSystemChanged;
+            _fileSystem.Changed -= RefreshPresentation;
 
             if (View != null)
             {
-                View.BackToLibraryClicked -= OnBackToLibraryClicked;
+                View.PreviewCloseRequested -= OnCloseButtonClicked;
                 View.AllScopeClicked -= OnAllScopeClicked;
                 View.PickFolderClicked -= OnPickFolderClicked;
                 View.PrevClicked -= OnPrevClicked;
@@ -52,47 +71,7 @@ namespace DesktopGame
             }
 
             _currentItems.Clear();
-            _activeFileId = null;
-            _selectedFolderId = null;
-            _isFolderScope = false;
-            _inViewerMode = false;
             base.OnAfterHide();
-        }
-
-        public void OpenLibrary(string optionalFolderId = null)
-        {
-            if (View == null)
-                return;
-
-            _selectedFolderId = optionalFolderId;
-            _isFolderScope = !string.IsNullOrEmpty(optionalFolderId);
-            _inViewerMode = false;
-            RefreshPresentation();
-            Focus();
-        }
-
-        public void OpenFile(string fileId)
-        {
-            if (View == null || _fileSystem == null || !_fileSystem.TryGetFile(fileId, out var file))
-                return;
-            if (file.Kind != ComputerFileKind.Image)
-                return;
-
-            _activeFileId = file.Id;
-            _selectedFolderId = file.ParentId;
-            _isFolderScope = !string.IsNullOrEmpty(_selectedFolderId);
-            _inViewerMode = true;
-            RefreshPresentation();
-            Focus();
-        }
-
-        private void OnBackToLibraryClicked()
-        {
-            if (!_inViewerMode)
-                return;
-            WindowAudio?.Play(DesktopAudioKeys.UiClick);
-            _inViewerMode = false;
-            RefreshPresentation();
         }
 
         private void OnAllScopeClicked()
@@ -107,9 +86,6 @@ namespace DesktopGame
 
         private void OnPickFolderClicked()
         {
-            if (_osOverlay == null)
-                return;
-
             string initial = !string.IsNullOrEmpty(_selectedFolderId)
                 ? _selectedFolderId
                 : ComputerFileSystemStore.DocumentsId;
@@ -119,9 +95,11 @@ namespace DesktopGame
                 initial,
                 folderId =>
                 {
+                    if (View == null)
+                        return;
+
                     _selectedFolderId = folderId;
                     _isFolderScope = true;
-                    _inViewerMode = false;
                     RefreshPresentation();
                 });
         }
@@ -131,10 +109,7 @@ namespace DesktopGame
             if (string.IsNullOrEmpty(fileId))
                 return;
 
-            WindowAudio?.Play(DesktopAudioKeys.UiClick);
-            _activeFileId = fileId;
-            _inViewerMode = true;
-            RefreshPresentation();
+            _mediaWindows.OpenImage(fileId, _isFolderScope ? _selectedFolderId : null);
         }
 
         private void OnPrevClicked() => StepActiveImage(-1);
@@ -150,75 +125,71 @@ namespace DesktopGame
             int next = (idx + delta + _currentItems.Count) % _currentItems.Count;
             _activeFileId = _currentItems[next].FileId;
             WindowAudio?.Play(DesktopAudioKeys.UiClick);
-            View.ShowViewer(_currentItems, next);
+            ShowImage(next);
         }
 
-        private void OnFileSystemChanged()
+        private void ShowImage(int index)
         {
-            if (View == null || _fileSystem == null)
+            View.ShowViewer(_currentItems, index);
+            string title = _currentItems[index].FileName;
+            if (!string.Equals(CurrentTitle, title, StringComparison.Ordinal))
+            {
+                CurrentTitle = title;
+                TitleChanged?.Invoke(title);
+            }
+        }
+
+        private void RefreshPresentation()
+        {
+            if (View == null)
                 return;
 
-            if (!string.IsNullOrEmpty(_selectedFolderId) && !_fileSystem.FolderExists(_selectedFolderId))
+            if (IsPreview)
+            {
+                if (!_fileSystem.TryGetFile(_activeFileId, out var file) || file.Kind != ComputerFileKind.Image)
+                {
+                    Hide();
+                    return;
+                }
+
+                if (_isFolderScope)
+                    _selectedFolderId = file.ParentId;
+            }
+
+            bool hasValidFolder = !string.IsNullOrEmpty(_selectedFolderId) && _fileSystem.FolderExists(_selectedFolderId);
+            if (!hasValidFolder)
             {
                 _selectedFolderId = null;
                 _isFolderScope = false;
             }
 
-            if (_inViewerMode && !string.IsNullOrEmpty(_activeFileId))
-            {
-                if (!_fileSystem.TryGetFile(_activeFileId, out var latest) || latest.Kind != ComputerFileKind.Image)
-                {
-                    _activeFileId = null;
-                    _inViewerMode = false;
-                }
-            }
-
-            RefreshPresentation();
-        }
-
-        private void RefreshPresentation()
-        {
-            if (View == null || _fileSystem == null)
-                return;
-
-            bool hasValidFolder = !string.IsNullOrEmpty(_selectedFolderId) && _fileSystem.FolderExists(_selectedFolderId);
-            if (!hasValidFolder)
-                _isFolderScope = false;
-
-            var allFiles = _fileSystem.GetFilesByKind(ComputerFileKind.Image);
-            var folderFiles = hasValidFolder
-                ? _fileSystem.GetFilesByKind(ComputerFileKind.Image, _selectedFolderId)
-                : allFiles;
-
-            string folderDisplay = hasValidFolder ? _fileSystem.GetFolderDisplayName(_selectedFolderId) : string.Empty;
-            View.SetScopeBar(folderDisplay, _isFolderScope, folderFiles.Count, allFiles.Count);
-
-            var activeSource = _isFolderScope ? folderFiles : allFiles;
+            var activeSource = _fileSystem.GetFilesByKind(ComputerFileKind.Image, _isFolderScope ? _selectedFolderId : null);
             _currentItems.Clear();
             for (int i = 0; i < activeSource.Count; i++)
             {
                 var f = activeSource[i];
-                Sprite sprite = _osOverlay != null ? _osOverlay.ResolveImageSprite(f.ImageKey) : null;
+                Sprite sprite = _osOverlay.ResolveImageSprite(f.ImageKey);
                 string dirName = _fileSystem.GetFolderDisplayName(f.ParentId);
-                _currentItems.Add(new GalleryImageItem(f.Id, f.Name, dirName, f.Subtitle, sprite));
+                _currentItems.Add(new GalleryImageItem(f.Id, f.Name, dirName, sprite));
             }
 
-            if (_inViewerMode)
+            if (IsPreview)
             {
                 int idx = FindActiveIndex();
                 if (idx >= 0)
-                {
-                    View.ShowViewer(_currentItems, idx);
-                    return;
-                }
-
-                _inViewerMode = false;
+                    ShowImage(idx);
+                else
+                    Hide();
+                return;
             }
 
+            string folderDisplay = hasValidFolder ? _fileSystem.GetFolderDisplayName(_selectedFolderId) : string.Empty;
+            int allCount = _isFolderScope ? _fileSystem.GetFilesByKind(ComputerFileKind.Image).Count : activeSource.Count;
+            View.SetScopeBar(folderDisplay, _isFolderScope, activeSource.Count, allCount);
             string emptyMsg = _isFolderScope
                 ? $"「{folderDisplay}」目录下暂无图片，可点击「全部」或「指定文件夹」切换。"
                 : "暂无可查看的图片文件（可尝试修改隐藏/损坏文件的后缀名为 .img）。";
-            View.ShowLibrary(_currentItems, _activeFileId, emptyMsg);
+            View.ShowLibrary(_currentItems, emptyMsg);
         }
 
         private int FindActiveIndex()

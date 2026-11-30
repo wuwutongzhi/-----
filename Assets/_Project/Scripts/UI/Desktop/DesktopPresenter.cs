@@ -7,6 +7,7 @@ using VContainer;
 using WWAudio;
 using WWChat;
 using WWFrame.Managers.UIManager;
+using WWSave;
 
 namespace DesktopGame
 {
@@ -18,8 +19,12 @@ namespace DesktopGame
         [Inject] private IUIManager _ui;
         [Inject] private ISceneNavigator _scenes;
         [Inject] private DesktopSession _session;
+        [Inject] private DesktopAppStore _apps;
+        [Inject] private DesktopNetworkService _network;
         [Inject] private GameSaveManager _saveManager;
         [Inject] private ComputerFileSystemStore _fileSystem;
+        [Inject] private DesktopBrowserService _browserWindows;
+        [Inject] private DesktopMediaWindowService _mediaWindows;
         [Inject] private DesktopOsOverlayHost _osOverlay;
         [Inject] private ChatService _chatService;
         [Inject] private PetWorldStage _petStage;
@@ -28,15 +33,14 @@ namespace DesktopGame
         private IAudioService _audio;
         private DesktopThemeConfig _theme;
         private int _lastChatUnreadCount;
+        private int _slotListRequest;
+        private bool _slotActionInProgress;
 
         private ComputerPresenter _computer;
-        private BrowserPresenter _browser;
         private StagePresenter _stage;
         private ChatWindowPresenter _chat;
         private DesktopPetPresenter _pet;
         private TextEditorPresenter _textEditor;
-        private ImageViewerPresenter _imageViewer;
-        private VideoViewerPresenter _videoViewer;
 
         protected override void OnBeforeShow()
         {
@@ -49,8 +53,11 @@ namespace DesktopGame
             }
 
             View.SetTheme(_theme);
+            _session.Taskbar = View.Taskbar;
             View.ResetDesktop();
             View.EnsureDesktopFolderUi();
+            _apps.Changed += RefreshAppVisibility;
+            RefreshAppVisibility();
 
             if (_osOverlay != null)
             {
@@ -88,21 +95,28 @@ namespace DesktopGame
             View.Start.onClick.AddListener(OnStartButtonClicked);
             if (View.Save != null)
                 View.Save.onClick.AddListener(OpenSaveSlotPicker);
+            View.Load.onClick.AddListener(OpenLoadSlotPicker);
+            View.Broadband.onClick.AddListener(OpenBroadband);
+            _network.Changed += RefreshNetworkStatus;
+            RefreshNetworkStatus();
+            _network.InitializeAsync().Forget();
             if (View.SaveSlotClose != null)
                 View.SaveSlotClose.onClick.AddListener(OnSaveSlotPanelClosed);
             if (View.SaveSlotBackdrop != null)
                 View.SaveSlotBackdrop.onClick.AddListener(OnSaveSlotPanelClosed);
             View.Shutdown.onClick.AddListener(Shutdown);
             View.ComputerTask.onClick.AddListener(OpenComputer);
-            View.BrowserTask.onClick.AddListener(OpenBrowser);
+            View.WindowTaskClicked += OnWindowTaskClicked;
             if (View.StageTask != null)
                 View.StageTask.onClick.AddListener(OpenStage);
             if (View.ChatTask != null)
                 View.ChatTask.onClick.AddListener(OpenChat);
-            if (View.GalleryTask != null)
-                View.GalleryTask.onClick.AddListener(OpenGalleryLibrary);
-            if (View.VideoTask != null)
-                View.VideoTask.onClick.AddListener(OpenVideoLibrary);
+            _browserWindows.WindowChanged += OnBrowserWindowChanged;
+            foreach (var window in _browserWindows.Windows)
+                OnBrowserWindowChanged(window);
+            _mediaWindows.WindowChanged += OnMediaWindowChanged;
+            foreach (var window in _mediaWindows.Windows)
+                OnMediaWindowChanged(window);
 
             if (_chatService != null)
             {
@@ -116,6 +130,7 @@ namespace DesktopGame
                 _saveManager.SaveModeChanged += OnSaveStateChanged;
                 _saveManager.DirtyStateChanged += OnSaveStateChanged;
                 EnsureSaveSettingsAsync().Forget();
+                _saveManager.PreloadSlotList();
             }
 
             if (_fileSystem != null)
@@ -127,6 +142,11 @@ namespace DesktopGame
 
         protected override void OnAfterHide()
         {
+            if (View != null && _session.Taskbar == View.Taskbar)
+                _session.Taskbar = null;
+            _apps.Changed -= RefreshAppVisibility;
+            _slotListRequest++;
+            _network.Changed -= RefreshNetworkStatus;
             if (_saveManager != null)
             {
                 _saveManager.SaveModeChanged -= OnSaveStateChanged;
@@ -137,6 +157,8 @@ namespace DesktopGame
                 _fileSystem.Changed -= RefreshDesktopItems;
             if (_chatService != null)
                 _chatService.ChannelsChanged -= OnChatChannelsChanged;
+            _browserWindows.WindowChanged -= OnBrowserWindowChanged;
+            _mediaWindows.WindowChanged -= OnMediaWindowChanged;
 
             if (_osOverlay != null)
             {
@@ -157,6 +179,7 @@ namespace DesktopGame
             View.InputEnabled = true;
             View.ClearSaveSlotRows();
             View.ClearDesktopItems();
+            View.ClearWindowTasks();
             View.Background.onClick.RemoveListener(OnDesktopBackgroundLeftClicked);
             View.DesktopBackgroundLeftClicked -= OnDesktopBackgroundLeftClicked;
             View.DesktopBackgroundRightClicked -= OnDesktopBackgroundRightClicked;
@@ -178,21 +201,19 @@ namespace DesktopGame
             View.Start.onClick.RemoveListener(OnStartButtonClicked);
             if (View.Save != null)
                 View.Save.onClick.RemoveListener(OpenSaveSlotPicker);
+            View.Load.onClick.RemoveListener(OpenLoadSlotPicker);
+            View.Broadband.onClick.RemoveListener(OpenBroadband);
             if (View.SaveSlotClose != null)
                 View.SaveSlotClose.onClick.RemoveListener(OnSaveSlotPanelClosed);
             if (View.SaveSlotBackdrop != null)
                 View.SaveSlotBackdrop.onClick.RemoveListener(OnSaveSlotPanelClosed);
             View.Shutdown.onClick.RemoveListener(Shutdown);
             View.ComputerTask.onClick.RemoveListener(OpenComputer);
-            View.BrowserTask.onClick.RemoveListener(OpenBrowser);
+            View.WindowTaskClicked -= OnWindowTaskClicked;
             if (View.StageTask != null)
                 View.StageTask.onClick.RemoveListener(OpenStage);
             if (View.ChatTask != null)
                 View.ChatTask.onClick.RemoveListener(OpenChat);
-            if (View.GalleryTask != null)
-                View.GalleryTask.onClick.RemoveListener(OpenGalleryLibrary);
-            if (View.VideoTask != null)
-                View.VideoTask.onClick.RemoveListener(OpenVideoLibrary);
         }
 
         private void OnDesktopBackgroundLeftClicked()
@@ -219,26 +240,13 @@ namespace DesktopGame
         private void OnBuiltInIconRightClicked(Button builtInButton, Vector2 screenPos)
         {
             View.CloseMenu();
-            if (_osOverlay == null || builtInButton == null)
+            if (_osOverlay == null || builtInButton == null || !builtInButton.IsInteractable())
                 return;
 
-            Action openAction = null;
-            if (builtInButton == View.Computer) openAction = OpenComputer;
-            else if (builtInButton == View.Pet) openAction = OpenPet;
-            else if (builtInButton == View.Browser) openAction = OpenBrowser;
-            else if (builtInButton == View.Stage) openAction = OpenStage;
-            else if (builtInButton == View.Game) openAction = OpenCombatGame;
-            else if (builtInButton == View.Chat) openAction = OpenChat;
-            else if (builtInButton == View.Gallery) openAction = OpenGalleryLibrary;
-            else if (builtInButton == View.Video) openAction = OpenVideoLibrary;
-
-            if (openAction != null)
-            {
-                _osOverlay.ShowContextMenu(
-                    screenPos,
-                    new OsContextMenuOption("打开", openAction));
-            }
+            _osOverlay.ShowContextMenu(screenPos, new OsContextMenuOption("打开", builtInButton.onClick.Invoke));
         }
+
+        private void RefreshAppVisibility() => View.UpdateAppVisibility(_apps);
 
         private void RefreshDesktopItems()
         {
@@ -276,12 +284,7 @@ namespace DesktopGame
                 screenPos,
                 new OsContextMenuOption("打开", () => OpenComputerAtFolder(folderId)),
                 new OsContextMenuOption("打包为压缩包 (.zip)", () => _osOverlay.PackFolder(capturedFolder, screenPos)),
-                new OsContextMenuOption("重命名", () =>
-                    _osOverlay.ShowRenameDialog("重命名文件夹", folderName, newName =>
-                    {
-                        if (!string.IsNullOrWhiteSpace(newName))
-                            _fileSystem.RenameFolderAsync(folderId, newName).Forget();
-                    })),
+                new OsContextMenuOption("重命名", () => _osOverlay.RequestFolderRename(folderId, folderName)),
                 new OsContextMenuOption("删除", () => _fileSystem.DeleteFolderAsync(folderId).Forget(), isDanger: true));
         }
 
@@ -307,20 +310,8 @@ namespace DesktopGame
             _osOverlay.ShowContextMenu(screenPos, options.ToArray());
         }
 
-        private void RequestRenameDesktopFile(ComputerFileEntry file)
-        {
-            string fileId = file.Id;
-            _osOverlay?.ShowRenameDialog(
-                "重命名文件（可修改后缀）",
-                file.Name,
-                newFullName =>
-                {
-                    if (!string.IsNullOrWhiteSpace(newFullName))
-                        _fileSystem.RenameFileAsync(fileId, newFullName).Forget();
-                },
-                selectBeforeExtension: true,
-                hintText: FileRenameHint);
-        }
+        private void RequestRenameDesktopFile(ComputerFileEntry file) =>
+            _osOverlay?.RequestFileRename(file, FileRenameHint);
 
         private void OnDesktopFolderDragBegin(ComputerFolderEntry folder, Sprite iconSprite, PointerEventData eventData)
         {
@@ -397,31 +388,115 @@ namespace DesktopGame
                 View.UpdateSaveButtonState(_saveManager.IsAutoSave, _saveManager.HasUnsavedChanges);
         }
 
-        private void OpenSaveSlotPicker() => OpenSaveSlotPickerAsync().Forget();
+        private void OpenSaveSlotPicker() => OpenSlotPickerAsync(false).Forget();
+        private void OpenLoadSlotPicker() => OpenSlotPickerAsync(true).Forget();
 
-        private async UniTaskVoid OpenSaveSlotPickerAsync()
+        private async UniTask OpenSlotPickerAsync(bool loadMode)
         {
-            if (_saveManager == null)
+            if (_saveManager == null || View == null)
                 return;
 
-            await _saveManager.EnsureSettingsLoadedAsync();
-            if (View == null)
+            int request = ++_slotListRequest;
+            View.ShowSaveSlotPanel(loadMode);
+            var (autoSlot, slots) = await _saveManager.GetSlotOverviewAsync();
+            if (View == null || !View.IsSaveSlotPanelOpen || request != _slotListRequest)
                 return;
 
-            View.ShowSaveSlotPanel(_saveManager.IsAutoSave);
-            var slots = await _saveManager.GetManualSlotsStatusAsync();
-            if (View != null)
-                View.PopulateManualSaveSlots(slots, OnManualSlotSelected);
+            if (loadMode)
+                View.PopulateLoadSlots(autoSlot, slots, OnLoadSlotSelected, OnDeleteSlotSelected);
+            else
+                View.PopulateSaveSlots(slots, _saveManager.IsAutoSave, OnManualSlotSelected);
+        }
+
+        private void OnLoadSlotSelected(string slotId)
+        {
+            if (_slotActionInProgress || _scenes.IsLoading)
+                return;
+
+            if (_saveManager.HasUnsavedChanges)
+            {
+                AlertPresenter.Show(_ui, "读取存档", "当前进度有未保存的改动。确定读取该存档？",
+                    () => LoadSlotAsync(slotId).Forget());
+                return;
+            }
+
+            LoadSlotAsync(slotId).Forget();
+        }
+
+        private async UniTaskVoid LoadSlotAsync(string slotId)
+        {
+            if (_slotActionInProgress || _scenes.IsLoading || View == null)
+                return;
+
+            _slotActionInProgress = true;
+            _session.IsRestoringSave = true;
+            View.InputEnabled = false;
+            try
+            {
+                if (await _saveManager.LoadSlotAsync(slotId))
+                    await _scenes.LoadDesktopAsync();
+                else
+                    AlertPresenter.Show(_ui, "读档失败", "无法读取该存档。");
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception);
+                if (View != null)
+                    AlertPresenter.Show(_ui, "读档失败", "无法进入所选存档。");
+            }
+            finally
+            {
+                _session.IsRestoringSave = false;
+                _slotActionInProgress = false;
+                if (View != null)
+                    View.InputEnabled = true;
+            }
+        }
+
+        private void OnDeleteSlotSelected(string slotId)
+        {
+            if (!_slotActionInProgress)
+                AlertPresenter.Show(_ui, "删除存档", "确定删除该存档？删除后无法恢复。",
+                    () => DeleteSlotAsync(slotId).Forget());
+        }
+
+        private async UniTaskVoid DeleteSlotAsync(string slotId)
+        {
+            if (_slotActionInProgress || View == null || !View.IsSaveSlotPanelOpen)
+                return;
+
+            _slotActionInProgress = true;
+            int request = _slotListRequest;
+            try
+            {
+                if (!await _saveManager.DeleteSlotAsync(slotId))
+                    AlertPresenter.Show(_ui, "删除失败", "无法删除该存档，请重试。");
+                if (View != null && View.IsSaveSlotPanelOpen && request == _slotListRequest)
+                    await OpenSlotPickerAsync(true);
+            }
+            finally
+            {
+                _slotActionInProgress = false;
+            }
         }
 
         private void OnManualSlotSelected(int slotIndex) => SaveToSlotAsync(slotIndex).Forget();
 
         private async UniTaskVoid SaveToSlotAsync(int slotIndex)
         {
-            if (_saveManager == null)
+            if (_saveManager == null || _slotActionInProgress)
                 return;
 
-            var result = await _saveManager.SaveToManualSlotAsync(slotIndex);
+            _slotActionInProgress = true;
+            SaveResult<SaveSlot> result;
+            try
+            {
+                result = await _saveManager.SaveToManualSlotAsync(slotIndex);
+            }
+            finally
+            {
+                _slotActionInProgress = false;
+            }
             if (View == null)
                 return;
 
@@ -492,110 +567,49 @@ namespace DesktopGame
                 return;
             }
 
-            _textEditor = _ui.Overlay<TextEditorPresenter>()
-                .OnAfterShow(presenter => presenter.OpenFile(fileId))
-                .OnAfterHide(_ => _textEditor = null)
-                .OnShowFailed(_ => _textEditor = null);
+            var editor = _ui.Overlay<TextEditorPresenter>();
+            if (editor == null)
+                return;
+
+            _textEditor = editor;
+            editor.OnAfterShow(presenter =>
+                {
+                    presenter.OpenFile(fileId);
+                    presenter.TitleChanged += OnTextWindowTitleChanged;
+                    OnTextWindowTitleChanged(presenter.CurrentTitle);
+                })
+                .OnAfterHide(OnTextEditorClosed)
+                .OnShowFailed(OnTextEditorClosed);
         }
 
         private void OpenGalleryLibrary()
         {
             View.CloseMenu();
             _osOverlay?.HideContextMenu();
-
-            if (_imageViewer != null)
-            {
-                _imageViewer.Restore();
-                _imageViewer.OpenLibrary();
-                return;
-            }
-
-            _imageViewer = _ui.Overlay<ImageViewerPresenter>()
-                .OnAfterShow(presenter =>
-                {
-                    View.SetGalleryOpen(true);
-                    presenter.OpenLibrary();
-                })
-                .OnAfterHide(_ => GalleryClosed())
-                .OnShowFailed(_ => GalleryClosed());
+            _mediaWindows.OpenImageLibrary();
         }
 
         private void OpenImageViewer(string fileId)
         {
             View.CloseMenu();
             _osOverlay?.HideContextMenu();
-
-            if (_imageViewer != null)
-            {
-                _imageViewer.Restore();
-                _imageViewer.OpenFile(fileId);
-                return;
-            }
-
-            _imageViewer = _ui.Overlay<ImageViewerPresenter>()
-                .OnAfterShow(presenter =>
-                {
-                    View.SetGalleryOpen(true);
-                    presenter.OpenFile(fileId);
-                })
-                .OnAfterHide(_ => GalleryClosed())
-                .OnShowFailed(_ => GalleryClosed());
-        }
-
-        private void GalleryClosed()
-        {
-            _imageViewer = null;
-            View?.SetGalleryOpen(false);
+            if (_fileSystem.TryGetFile(fileId, out var file))
+                _mediaWindows.OpenImage(fileId, file.ParentId);
         }
 
         private void OpenVideoLibrary()
         {
             View.CloseMenu();
             _osOverlay?.HideContextMenu();
-
-            if (_videoViewer != null)
-            {
-                _videoViewer.Restore();
-                _videoViewer.OpenLibrary();
-                return;
-            }
-
-            _videoViewer = _ui.Overlay<VideoViewerPresenter>()
-                .OnAfterShow(presenter =>
-                {
-                    View.SetVideoOpen(true);
-                    presenter.OpenLibrary();
-                })
-                .OnAfterHide(_ => VideoClosed())
-                .OnShowFailed(_ => VideoClosed());
+            _mediaWindows.OpenVideoLibrary();
         }
 
         private void OpenVideoViewer(string fileId)
         {
             View.CloseMenu();
             _osOverlay?.HideContextMenu();
-
-            if (_videoViewer != null)
-            {
-                _videoViewer.Restore();
-                _videoViewer.OpenFile(fileId);
-                return;
-            }
-
-            _videoViewer = _ui.Overlay<VideoViewerPresenter>()
-                .OnAfterShow(presenter =>
-                {
-                    View.SetVideoOpen(true);
-                    presenter.OpenFile(fileId);
-                })
-                .OnAfterHide(_ => VideoClosed())
-                .OnShowFailed(_ => VideoClosed());
-        }
-
-        private void VideoClosed()
-        {
-            _videoViewer = null;
-            View?.SetVideoOpen(false);
+            if (_fileSystem.TryGetFile(fileId, out var file))
+                _mediaWindows.OpenVideo(fileId, file.ParentId);
         }
 
         private void OpenComputerAtFile(string fileId)
@@ -629,16 +643,53 @@ namespace DesktopGame
         private void OpenBrowser()
         {
             View.CloseMenu();
-            if (_browser != null)
-            {
-                _browser.Restore();
-                return;
-            }
+            _browserWindows.OpenFromDesktop();
+        }
 
-            _browser = _ui.Overlay<BrowserPresenter>()
-                .OnAfterShow(_ => View.SetBrowserOpen(true))
-                .OnAfterHide(_ => BrowserClosed())
-                .OnShowFailed(_ => BrowserClosed());
+        private void OnWindowTaskClicked(DesktopTaskKind kind, int windowId)
+        {
+            View.CloseMenu();
+            switch (kind)
+            {
+                case DesktopTaskKind.Browser:
+                    _browserWindows.Restore(windowId);
+                    break;
+                case DesktopTaskKind.Gallery:
+                case DesktopTaskKind.Video:
+                    _mediaWindows.Restore(windowId);
+                    break;
+                case DesktopTaskKind.Text:
+                    _textEditor?.Restore();
+                    break;
+            }
+        }
+
+        private void OnBrowserWindowChanged(DesktopBrowserService.Window window)
+        {
+            if (window.IsOpen)
+                View.SetWindowTask(DesktopTaskKind.Browser, window.Id, window.Title);
+            else
+                View.RemoveWindowTask(DesktopTaskKind.Browser, window.Id);
+        }
+
+        private void OnMediaWindowChanged(DesktopMediaWindowService.Window window)
+        {
+            if (window.IsOpen)
+                View.SetWindowTask(window.Kind, window.Id, window.Title);
+            else
+                View.RemoveWindowTask(window.Kind, window.Id);
+        }
+
+        private void OnTextWindowTitleChanged(string title) => View?.SetWindowTask(DesktopTaskKind.Text, 0, title);
+
+        private void OnTextEditorClosed(TextEditorPresenter editor)
+        {
+            editor.TitleChanged -= OnTextWindowTitleChanged;
+            if (_textEditor != editor)
+                return;
+
+            _textEditor = null;
+            View?.RemoveWindowTask(DesktopTaskKind.Text, 0);
         }
 
         private void OpenStage()
@@ -665,6 +716,12 @@ namespace DesktopGame
                 return;
             }
 
+            if (!_network.IsConnected)
+            {
+                AlertPresenter.Show(_ui, "聊天离线", DesktopNetworkService.OfflineMessage);
+                return;
+            }
+
             _chat = _ui.Overlay<ChatWindowPresenter>()
                 .OnAfterShow(_ => View.SetChatOpen(true))
                 .OnAfterHide(_ => ChatClosed())
@@ -686,9 +743,18 @@ namespace DesktopGame
 
         private void OnSaveSlotPanelClosed()
         {
+            _slotListRequest++;
             _audio?.Play(DesktopAudioKeys.UiClick);
             View?.HideSaveSlotPanel();
         }
+
+        private void OpenBroadband()
+        {
+            View.CloseMenu();
+            _ui.Modal<BroadbandPresenter>();
+        }
+
+        private void RefreshNetworkStatus() => View?.SetNetworkStatus(_network.IsReady, _network.IsConnected);
 
         private void OnChatChannelsChanged()
         {
@@ -812,12 +878,6 @@ namespace DesktopGame
             View.SetComputerOpen(false);
         }
 
-        private void BrowserClosed()
-        {
-            _browser = null;
-            View.SetBrowserOpen(false);
-        }
-
         private void StageClosed()
         {
             _stage = null;
@@ -834,12 +894,12 @@ namespace DesktopGame
             View.CloseMenu();
             View.HideSaveSlotPanel();
             View.InputEnabled = false;
+            _browserWindows.CloseAll();
             _pet?.Hide();
             _stage?.Hide();
             _chat?.Hide();
             _textEditor?.Hide();
-            _imageViewer?.Hide();
-            _videoViewer?.Hide();
+            _mediaWindows.CloseAll();
             try
             {
                 await _scenes.LoadCombatGameAsync();
@@ -852,22 +912,32 @@ namespace DesktopGame
             }
         }
 
-        private void Shutdown() => ShutdownAsync().Forget();
+        private void Shutdown()
+        {
+            if (_scenes.IsLoading || _slotActionInProgress)
+                return;
+
+            View.CloseMenu();
+            string message = _saveManager.HasUnsavedChanges
+                ? "当前进度有未保存的改动。确定关机？"
+                : "确定关机并返回主菜单？";
+            AlertPresenter.Show(_ui, "关机", message, () => ShutdownAsync().Forget());
+        }
 
         private async UniTaskVoid ShutdownAsync()
         {
-            if (_scenes.IsLoading)
+            if (_scenes.IsLoading || _slotActionInProgress || View == null)
                 return;
 
             View.CloseMenu();
             View.HideSaveSlotPanel();
             View.InputEnabled = false;
+            _browserWindows.CloseAll();
             _pet?.Hide();
             _stage?.Hide();
             _chat?.Hide();
             _textEditor?.Hide();
-            _imageViewer?.Hide();
-            _videoViewer?.Hide();
+            _mediaWindows.CloseAll();
             try
             {
                 await _scenes.LoadMainMenuAsync();

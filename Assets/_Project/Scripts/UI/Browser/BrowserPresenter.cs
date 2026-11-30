@@ -1,94 +1,291 @@
 using System;
 using Cysharp.Threading.Tasks;
-using UnityEngine.Events;
+using UnityEngine;
 using VContainer;
+using VContainer.Unity;
 using WWFrame.Managers.UIManager;
+using WWWeb;
 
 namespace DesktopGame
 {
     [UIPrefab("Game/UI/Browser")]
-    public sealed class BrowserPresenter : DesktopWindowPresenter<BrowserView>
+    public sealed class BrowserPresenter : DesktopWindowPresenter<BrowserView>, IConfigurable<string>
     {
+        [Inject] private IObjectResolver _resolver;
+        [Inject] private WebSiteCatalog _catalog;
         [Inject] private BrowserHistoryStore _historyStore;
-        private UnityAction[] _historyActions;
+        [Inject] private DesktopNetworkService _network;
+
+        private WebBrowserSession _session;
+        private string _initialTarget;
+        private Vector2 _offset;
+        private bool _minimized;
+
+        public string CurrentTitle { get; private set; } = "浏览器";
+        public event Action<string> TitleChanged;
+
+        public void Configure(string target) => _initialTarget = target;
+        public void SetInitialWindowOffset(Vector2 offset) => _offset = offset;
 
         protected override void OnBeforeShow()
         {
             base.OnBeforeShow();
-            View.ResetBrowser();
-            View.SwitchPage.onClick.AddListener(TogglePage);
-            View.Search.onClick.AddListener(Search);
-            View.Input.onSubmit.AddListener(Submit);
-            _historyActions = new UnityAction[View.HistoryButtons.Count];
-            for (int i = 0; i < _historyActions.Length; i++)
-            {
-                int index = i;
-                _historyActions[i] = () => Replay(index);
-                View.HistoryButtons[i].onClick.AddListener(_historyActions[i]);
-            }
+            View.RectTransform.anchoredPosition += _offset;
+            _session = new WebBrowserSession(_catalog);
+            _minimized = false;
+            var browser = View.Browser;
+            browser.Back.onClick.AddListener(Back);
+            browser.Forward.onClick.AddListener(Forward);
+            browser.Home.onClick.AddListener(Home);
+            browser.Search.onClick.AddListener(Search);
+            browser.HomeSearch.onClick.AddListener(SearchFromHome);
+            browser.History.onClick.AddListener(ToggleHistory);
+            browser.Favorite.onClick.AddListener(ToggleFavorite);
+            browser.Favorites.onClick.AddListener(ToggleFavorites);
+            browser.Address.onSubmit.AddListener(Submit);
+            browser.HomeAddress.onSubmit.AddListener(Submit);
+            browser.LinkSelected += FollowLink;
+            browser.HistorySelected += OpenHistoryEntry;
+            browser.HistoryDeleteSelected += DeleteHistoryEntry;
+            _historyStore.Changed += OnHistoryChanged;
+            _historyStore.VisitedChanged += OnVisitedChanged;
+            _historyStore.FavoritesChanged += OnFavoritesChanged;
+            _network.Changed += OnNetworkChanged;
 
-            if (_historyStore != null)
-                _historyStore.Changed += OnHistoryChanged;
+            OnNetworkChanged();
+        }
+
+        protected override void OnBeforeHide()
+        {
+            View?.ReleaseWindowSelection();
+            View?.Surface.SetPageActive(false);
+            base.OnBeforeHide();
         }
 
         protected override void OnAfterHide()
         {
-            if (_historyStore != null)
-                _historyStore.Changed -= OnHistoryChanged;
-
-            base.OnAfterHide();
-            if (View == null)
-                return;
-
-            View.SwitchPage.onClick.RemoveListener(TogglePage);
-            View.Search.onClick.RemoveListener(Search);
-            View.Input.onSubmit.RemoveListener(Submit);
-            if (_historyActions != null)
+            _historyStore.Changed -= OnHistoryChanged;
+            _historyStore.VisitedChanged -= OnVisitedChanged;
+            _historyStore.FavoritesChanged -= OnFavoritesChanged;
+            _network.Changed -= OnNetworkChanged;
+            if (View != null)
             {
-                for (int i = 0; i < _historyActions.Length; i++)
-                    View.HistoryButtons[i].onClick.RemoveListener(_historyActions[i]);
+                var browser = View.Browser;
+                browser.Back.onClick.RemoveListener(Back);
+                browser.Forward.onClick.RemoveListener(Forward);
+                browser.Home.onClick.RemoveListener(Home);
+                browser.Search.onClick.RemoveListener(Search);
+                browser.HomeSearch.onClick.RemoveListener(SearchFromHome);
+                browser.History.onClick.RemoveListener(ToggleHistory);
+                browser.Favorite.onClick.RemoveListener(ToggleFavorite);
+                browser.Favorites.onClick.RemoveListener(ToggleFavorites);
+                browser.Address.onSubmit.RemoveListener(Submit);
+                browser.HomeAddress.onSubmit.RemoveListener(Submit);
+                browser.LinkSelected -= FollowLink;
+                browser.HistorySelected -= OpenHistoryEntry;
+                browser.HistoryDeleteSelected -= DeleteHistoryEntry;
+                View.Surface.ClearPage();
+                browser.Clear();
             }
+            base.OnAfterHide();
+        }
+
+        public override void Restore()
+        {
+            base.Restore();
+            _minimized = false;
+            if (View != null)
+                View.Surface.SetPageActive(_network.IsConnected && !View.Browser.ShowingList);
+        }
+
+        protected override void Minimize()
+        {
+            _minimized = true;
+            View.ReleaseWindowSelection();
+            View.Surface.SetPageActive(false);
+            base.Minimize();
+        }
+
+        private void Search() => SearchFor(View.Browser.Address.text);
+        private void SearchFromHome() => SearchFor(View.Browser.HomeAddress.text);
+        private void Submit(string query) => SearchFor(query);
+
+        private void SearchFor(string query, bool clickedLink = false)
+        {
+            if (!_network.IsConnected || string.IsNullOrWhiteSpace(query))
+                return;
+            var entry = Navigate(query);
+            _historyStore.RecordQueryAsync(query, visitedAddress: clickedLink ? entry.Address : null).Forget();
+        }
+
+        private void FollowLink(string target)
+        {
+            if (_network.IsConnected)
+                _historyStore.MarkVisitedAsync(Navigate(target).Address).Forget();
+        }
+
+        private void OpenHistoryEntry(string query) => SearchFor(query, clickedLink: true);
+        private void DeleteHistoryEntry(string query) => _historyStore.RemoveQueryAsync(query).Forget();
+
+        private WebNavigationEntry Navigate(string target)
+        {
+            RememberScroll();
+            var entry = _session.Navigate(target);
+            Render(entry);
+            return entry;
+        }
+
+        private void Home()
+        {
+            if (!_network.IsConnected) return;
+            RememberScroll();
+            Render(_session.OpenHome());
+        }
+
+        private void Back()
+        {
+            if (!_network.IsConnected) return;
+            if (View.Browser.ShowingList)
+            {
+                CloseList();
+                return;
+            }
+            RememberScroll();
+            Render(_session.GoBack());
+        }
+
+        private void Forward()
+        {
+            if (!_network.IsConnected) return;
+            RememberScroll();
+            Render(_session.GoForward());
+        }
+
+        private void RememberScroll()
+        {
+            if (!View.Browser.ShowingList)
+                _session.SaveScrollPosition(View.Surface.ScrollPosition);
+        }
+
+        private void ToggleHistory()
+        {
+            if (!_network.IsConnected) return;
+            if (View.Browser.ShowingHistory)
+            {
+                CloseList();
+                return;
+            }
+
+            SuspendPage();
+            RenderHistory();
+        }
+
+        private void ToggleFavorites()
+        {
+            if (!_network.IsConnected) return;
+            if (View.Browser.ShowingFavorites)
+            {
+                CloseList();
+                return;
+            }
+
+            SuspendPage();
+            RenderFavorites();
+        }
+
+        private void SuspendPage()
+        {
+            RememberScroll();
+            View.Surface.SetPageActive(false);
+        }
+
+        private void CloseList()
+        {
+            View.Browser.CloseList();
+            View.Surface.SetPageActive(!_minimized);
+            UpdateFavoriteState();
+            View.RefreshFocusTargets();
+        }
+
+        private void ToggleFavorite()
+        {
+            var entry = _session.Current;
+            if (_network.IsConnected && !View.Browser.ShowingList && entry != null && !entry.IsError)
+                _historyStore.ToggleFavoriteAsync(entry.Address).Forget();
         }
 
         private void OnHistoryChanged()
         {
-            if (View != null && View.ShowingHistory && _historyStore != null)
-                View.ShowHistory(_historyStore.Entries);
+            if (View.Browser.ShowingHistory)
+                RenderHistory();
         }
 
-        private void TogglePage()
+        private void OnVisitedChanged() => View.Browser.UpdateLinkColors(IsVisited);
+
+        private void OnFavoritesChanged()
         {
-            if (View.ShowingHistory)
-                View.ShowSearch();
-            else
-                View.ShowHistory(_historyStore != null ? _historyStore.Entries : Array.Empty<string>());
+            UpdateFavoriteState();
+            if (View.Browser.ShowingFavorites)
+                RenderFavorites();
         }
 
-        private void Replay(int index)
+        private bool IsVisited(string target) => _historyStore.IsVisited(_catalog.Resolve(target).Address.Trim());
+
+        private void UpdateFavoriteState()
         {
-            if (_historyStore == null || index < 0 || index >= _historyStore.Entries.Count)
+            var entry = _session.Current;
+            bool available = entry != null && !entry.IsError;
+            View.Browser.UpdateFavorite(available, available && _historyStore.IsFavorite(entry.Address));
+        }
+
+        private void RenderHistory()
+        {
+            View.Browser.ShowHistory(_historyStore.Entries, _catalog);
+            View.RefreshFocusTargets();
+        }
+
+        private void RenderFavorites()
+        {
+            View.Browser.ShowFavorites(_historyStore.Favorites, _catalog, IsVisited);
+            View.RefreshFocusTargets();
+        }
+
+        private void OnNetworkChanged()
+        {
+            bool online = _network.IsConnected;
+            if (!online)
+            {
+                RememberScroll();
+                View.ReleaseWindowSelection();
+                View.Surface.SetPageActive(false);
+            }
+
+            View.SetOnline(online);
+            if (online)
+            {
+                if (_session.Current == null)
+                    Render(string.IsNullOrWhiteSpace(_initialTarget) ? _session.OpenHome() : _session.Navigate(_initialTarget));
+                else
+                    View.Surface.SetPageActive(!_minimized && !View.Browser.ShowingList);
+            }
+            View.RefreshFocusTargets();
+        }
+
+        private void Render(WebNavigationEntry entry)
+        {
+            if (entry == null)
                 return;
-
-            View.Input.SetTextWithoutNotify(_historyStore.Entries[index]);
-            View.ShowSearch();
-            Search();
-        }
-
-        private void Submit(string _) => Search();
-
-        private void Search()
-        {
-            string query = View.Input.text.Trim();
-            if (query.Length == 0)
-                return;
-
-            if (_historyStore != null)
-                _historyStore.RecordQueryAsync(query, View.HistoryButtons.Count).Forget();
-
-            if (query.Contains("桌宠", StringComparison.OrdinalIgnoreCase))
-                View.ShowResult("桌宠", "桌宠尚未开放。");
-            else
-                View.ShowResult("没有找到结果", "游戏内没有与该关键词匹配的页面。");
+            View.Browser.ShowPage(entry, _catalog, _session.CanGoBack, _session.CanGoForward, IsVisited);
+            View.Surface.ShowPage(entry, FollowLink, (prefab, parent) => _resolver.Instantiate(prefab, parent));
+            View.Surface.SetPageActive(!_minimized);
+            UpdateFavoriteState();
+            View.RefreshFocusTargets();
+            View.SetWindowTitle(entry.Title);
+            if (CurrentTitle != entry.Title)
+            {
+                CurrentTitle = entry.Title;
+                TitleChanged?.Invoke(CurrentTitle);
+            }
         }
     }
 }

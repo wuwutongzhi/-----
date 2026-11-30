@@ -33,20 +33,18 @@ namespace DesktopGame
         [Header("Image Viewer Assets")]
         [SerializeField] private ComputerImageBinding[] _imageCatalog;
 
-        private static readonly Color TextPrimary = new(0.090f, 0.188f, 0.290f, 1f);        // #17304A
-        private static readonly Color TextCrumbLink = new(0.200f, 0.353f, 0.502f, 1f);      // #335A80
-        private static readonly Color TextMuted = new(0.450f, 0.550f, 0.650f, 1f);          // #738CA6
-        private static readonly Color TileNormal = new(1f, 1f, 1f, 0f);
-        private static readonly Color TileSelected = new(0.863f, 0.929f, 0.976f, 1f);       // #DCECF9
-        private static readonly Color TileDropHover = new(0.765f, 0.882f, 0.969f, 1f);      // #C3E1F7
-        private static readonly Color CrumbHover = new(0.925f, 0.957f, 0.980f, 1f);         // #ECF4FA
-        private static readonly Color CrumbPressed = new(0.824f, 0.906f, 0.957f, 1f);       // #D2E7F4
-        private static readonly Color SidebarNormal = new(1f, 1f, 1f, 1f);
-        private static readonly Color BorderColor = new(0.780f, 0.847f, 0.906f, 1f);
-        private static readonly Color NavyBg = new(0.102f, 0.188f, 0.294f, 1f);
-        private static readonly Color StoryParchmentBg = new(0.988f, 0.973f, 0.941f, 1f);   // #FCF8F0
-        private static readonly Color StoryBorder = new(0.855f, 0.800f, 0.710f, 1f);
-        private static readonly Color ImageMatteBg = new(0.098f, 0.133f, 0.188f, 1f);       // #192230
+        private static Color TextPrimary => AeroTheme.TextPrimary;
+        private static Color TextCrumbLink => AeroTheme.TextPrimary;
+        private static Color TextMuted => AeroTheme.TextSecondary;
+        private static readonly Color TileNormal = Color.clear;
+        private static Color TileSelected => AeroTheme.SelectionBg;
+        private static Color TileDropHover => AeroTheme.AccentSoft;
+        private static Color CrumbHover => AeroTheme.HoverBg;
+        private static Color CrumbPressed => AeroTheme.PressedBg;
+        private static Color SidebarNormal => AeroTheme.PanelBg;
+        private static Color BorderColor => AeroTheme.Divider;
+        private static Color Accent => AeroTheme.Accent;
+        private static Color ImageMatteBg => AeroTheme.MediaStage;
         private static readonly Color CorruptedPanelBg = new(0.996f, 0.953f, 0.953f, 1f);
         private static readonly Color CorruptedBorder = new(0.902f, 0.635f, 0.635f, 1f);
         private static readonly Color CorruptedIconTint = new(0.96f, 0.62f, 0.62f, 1f);
@@ -387,7 +385,7 @@ namespace DesktopGame
             desktopClone.name = "DesktopShortcut";
             var rect = desktopClone.GetComponent<RectTransform>();
             var homeRect = _home.GetComponent<RectTransform>();
-            rect.anchoredPosition = new Vector2(homeRect.anchoredPosition.x, homeRect.anchoredPosition.y - 58f);
+            rect.anchoredPosition = new Vector2(homeRect.anchoredPosition.x, homeRect.anchoredPosition.y - 40f);
             rect.sizeDelta = homeRect.sizeDelta;
 
             var label = desktopClone.transform.Find("Label")?.GetComponent<TMP_Text>();
@@ -412,14 +410,14 @@ namespace DesktopGame
             if (_path != null)
                 _path.gameObject.SetActive(false);
 
-            var barGo = new GameObject("BreadcrumbBar", typeof(RectTransform), typeof(RectMask2D), typeof(ScrollRect));
+            var barGo = new GameObject("BreadcrumbBar", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect));
             barGo.transform.SetParent(contentParent, false);
             var barRect = barGo.GetComponent<RectTransform>();
             barRect.anchorMin = new Vector2(0f, 1f);
-            barRect.anchorMax = new Vector2(0f, 1f);
-            barRect.pivot = new Vector2(0f, 1f);
-            barRect.anchoredPosition = new Vector2(34f, -19f);
-            barRect.sizeDelta = new Vector2(694f, 38f);
+            barRect.anchorMax = new Vector2(1f, 1f);
+            barRect.offsetMin = new Vector2(16f, -50f);
+            barRect.offsetMax = new Vector2(-16f, -14f);
+            barGo.GetComponent<Image>().color = AeroTheme.PanelBg;
 
             var contentGo = new GameObject("BreadcrumbContent", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(ContentSizeFitter));
             contentGo.transform.SetParent(barGo.transform, false);
@@ -428,9 +426,10 @@ namespace DesktopGame
             _breadcrumbContent.anchorMax = new Vector2(0f, 0.5f);
             _breadcrumbContent.pivot = new Vector2(0f, 0.5f);
             _breadcrumbContent.anchoredPosition = Vector2.zero;
-            _breadcrumbContent.sizeDelta = new Vector2(0f, 38f);
+            _breadcrumbContent.sizeDelta = new Vector2(0f, 36f);
 
             var hlg = contentGo.GetComponent<HorizontalLayoutGroup>();
+            hlg.padding = new RectOffset(8, 8, 0, 0);
             hlg.spacing = 4f;
             hlg.childAlignment = TextAnchor.MiddleLeft;
             hlg.childControlWidth = true;
@@ -465,11 +464,7 @@ namespace DesktopGame
             _dynamicGridRoot = scrollGo;
 
             var scrollRectTransform = scrollGo.GetComponent<RectTransform>();
-            scrollRectTransform.anchorMin = new Vector2(0f, 1f);
-            scrollRectTransform.anchorMax = new Vector2(0f, 1f);
-            scrollRectTransform.pivot = new Vector2(0f, 1f);
-            scrollRectTransform.anchoredPosition = new Vector2(34f, -84f);
-            scrollRectTransform.sizeDelta = new Vector2(694f, 430f);
+            SetContentBelowPath(scrollRectTransform);
 
             var scrollBg = scrollGo.GetComponent<Image>();
             scrollBg.color = new Color(1f, 1f, 1f, 0f);
@@ -500,9 +495,9 @@ namespace DesktopGame
             _gridContent.sizeDelta = new Vector2(0f, 0f);
 
             var glg = gridContentGo.GetComponent<GridLayoutGroup>();
-            glg.cellSize = new Vector2(124f, 118f);
-            glg.spacing = new Vector2(14f, 14f);
-            glg.padding = new RectOffset(4, 4, 6, 16);
+            glg.cellSize = new Vector2(174f, 66f);
+            glg.spacing = new Vector2(10f, 8f);
+            glg.padding = new RectOffset(2, 2, 4, 12);
             glg.startCorner = GridLayoutGroup.Corner.UpperLeft;
             glg.startAxis = GridLayoutGroup.Axis.Horizontal;
             glg.childAlignment = TextAnchor.UpperLeft;
@@ -541,11 +536,7 @@ namespace DesktopGame
             _viewerRoot = new GameObject("DynamicFileViewer", typeof(RectTransform));
             _viewerRoot.transform.SetParent(contentParent, false);
             var rootRect = _viewerRoot.GetComponent<RectTransform>();
-            rootRect.anchorMin = new Vector2(0f, 1f);
-            rootRect.anchorMax = new Vector2(0f, 1f);
-            rootRect.pivot = new Vector2(0f, 1f);
-            rootRect.anchoredPosition = new Vector2(34f, -84f);
-            rootRect.sizeDelta = new Vector2(694f, 434f);
+            SetContentBelowPath(rootRect);
 
             // Viewer top header (Title + Kind Badge + Save/Rename buttons)
             var header = new GameObject("ViewerHeader", typeof(RectTransform));
@@ -589,7 +580,7 @@ namespace DesktopGame
             _viewerKindBadgeLabel = badgeTxtGo.GetComponent<TextMeshProUGUI>();
             ApplyFont(_viewerKindBadgeLabel, 15f, Color.white, TextAlignmentOptions.Center, FontStyles.Bold);
 
-            _viewerSaveBtn = CreateViewerActionButton(header.transform, "SaveTextBtn", "保存修改", Color.white, NavyBg, new Color(0.16f, 0.28f, 0.42f, 1f), out _viewerSaveBtnLabel);
+            _viewerSaveBtn = CreateViewerActionButton(header.transform, "SaveTextBtn", "保存修改", Color.white, Accent, AeroTheme.AccentHover, out _viewerSaveBtnLabel);
             var saveRect = _viewerSaveBtn.GetComponent<RectTransform>();
             saveRect.anchorMin = new Vector2(1f, 0.5f);
             saveRect.anchorMax = new Vector2(1f, 0.5f);
@@ -629,6 +620,14 @@ namespace DesktopGame
             BuildCorruptedViewerPane(body.transform);
 
             _viewerRoot.SetActive(false);
+        }
+
+        private static void SetContentBelowPath(RectTransform rect)
+        {
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = new Vector2(16f, 12f);
+            rect.offsetMax = new Vector2(-16f, -60f);
         }
 
         private void BuildTextViewerPane(Transform bodyParent)
@@ -672,6 +671,7 @@ namespace DesktopGame
             txtTmp.textWrappingMode = TextWrappingModes.Normal;
 
             _textEditorInput = inputGo.GetComponent<TMP_InputField>();
+            inputGo.AddComponent<DesktopTextInput>();
             _textEditorInput.targetGraphic = bg;
             _textEditorInput.textViewport = vpRect;
             _textEditorInput.textComponent = txtTmp;
@@ -681,7 +681,7 @@ namespace DesktopGame
             _textEditorInput.lineType = TMP_InputField.LineType.MultiLineNewline;
             _textEditorInput.caretColor = TextPrimary;
             _textEditorInput.customCaretColor = true;
-            _textEditorInput.selectionColor = new Color(0.70f, 0.85f, 0.96f, 0.65f);
+            _textEditorInput.selectionColor = AeroTheme.WithAlpha(AeroTheme.Accent, 0.28f);
             _textEditorInput.onValueChanged.AddListener(_ =>
             {
                 if (_viewerSaveBtnLabel != null)
@@ -694,7 +694,7 @@ namespace DesktopGame
             _storyViewerPane = new GameObject("StoryViewerPane", typeof(RectTransform), typeof(Image));
             _storyViewerPane.transform.SetParent(bodyParent, false);
             StretchFill(_storyViewerPane.GetComponent<RectTransform>());
-            _storyViewerPane.GetComponent<Image>().color = StoryBorder;
+            _storyViewerPane.GetComponent<Image>().color = BorderColor;
 
             var inner = new GameObject("StoryCard", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup));
             inner.transform.SetParent(_storyViewerPane.transform, false);
@@ -703,7 +703,7 @@ namespace DesktopGame
             inRect.anchorMax = Vector2.one;
             inRect.offsetMin = new Vector2(2f, 2f);
             inRect.offsetMax = new Vector2(-2f, -2f);
-            inner.GetComponent<Image>().color = StoryParchmentBg;
+            inner.GetComponent<Image>().color = AeroTheme.WindowBody;
 
             var vlg = inner.GetComponent<VerticalLayoutGroup>();
             vlg.padding = new RectOffset(28, 28, 18, 22);
@@ -736,7 +736,7 @@ namespace DesktopGame
             var textLe = bodyGo.GetComponent<LayoutElement>();
             textLe.flexibleHeight = 1f;
             _storyBodyText = bodyGo.GetComponent<TextMeshProUGUI>();
-            ApplyFont(_storyBodyText, 22f, new Color(0.22f, 0.17f, 0.13f, 1f), TextAlignmentOptions.Center);
+            ApplyFont(_storyBodyText, 22f, TextPrimary, TextAlignmentOptions.Center);
             _storyBodyText.textWrappingMode = TextWrappingModes.Normal;
             _storyBodyText.lineSpacing = 8f;
         }
@@ -766,7 +766,7 @@ namespace DesktopGame
             cRect.pivot = new Vector2(0.5f, 0f);
             cRect.anchoredPosition = Vector2.zero;
             cRect.sizeDelta = new Vector2(0f, 44f);
-            capBar.GetComponent<Image>().color = new Color(0.05f, 0.08f, 0.12f, 0.88f);
+            capBar.GetComponent<Image>().color = AeroTheme.WithAlpha(ImageMatteBg, 0.9f);
 
             var capTxtGo = new GameObject("Caption", typeof(RectTransform), typeof(TextMeshProUGUI));
             capTxtGo.transform.SetParent(capBar.transform, false);
@@ -776,7 +776,7 @@ namespace DesktopGame
             ctRect.offsetMin = new Vector2(16f, 0f);
             ctRect.offsetMax = new Vector2(-16f, 0f);
             _imageSubtitle = capTxtGo.GetComponent<TextMeshProUGUI>();
-            ApplyFont(_imageSubtitle, 18f, new Color(0.90f, 0.94f, 0.98f, 1f), TextAlignmentOptions.Center);
+            ApplyFont(_imageSubtitle, 18f, Color.white, TextAlignmentOptions.Center);
             _imageSubtitle.overflowMode = TextOverflowModes.Ellipsis;
         }
 
@@ -837,7 +837,7 @@ namespace DesktopGame
             _corruptedDetail.textWrappingMode = TextWrappingModes.Normal;
             _corruptedDetail.lineSpacing = 6f;
 
-            _corruptedRenameBtn = CreateViewerActionButton(inner.transform, "CorruptedRenameBtn", "重命名 / 修改后缀", Color.white, NavyBg, new Color(0.16f, 0.28f, 0.42f, 1f), out _);
+            _corruptedRenameBtn = CreateViewerActionButton(inner.transform, "CorruptedRenameBtn", "重命名 / 修改后缀", Color.white, Accent, AeroTheme.AccentHover, out _);
             var rRect = _corruptedRenameBtn.GetComponent<RectTransform>();
             rRect.anchorMin = new Vector2(0.5f, 0f);
             rRect.anchorMax = new Vector2(0.5f, 0f);
@@ -1176,11 +1176,11 @@ namespace DesktopGame
             var iconGo = new GameObject("Icon", typeof(RectTransform), typeof(Image));
             iconGo.transform.SetParent(go.transform, false);
             var iconRect = iconGo.GetComponent<RectTransform>();
-            iconRect.anchorMin = new Vector2(0.5f, 1f);
-            iconRect.anchorMax = new Vector2(0.5f, 1f);
-            iconRect.pivot = new Vector2(0.5f, 1f);
-            iconRect.anchoredPosition = new Vector2(0f, -8f);
-            iconRect.sizeDelta = new Vector2(60f, 60f);
+            iconRect.anchorMin = new Vector2(0f, 0.5f);
+            iconRect.anchorMax = iconRect.anchorMin;
+            iconRect.pivot = new Vector2(0f, 0.5f);
+            iconRect.anchoredPosition = new Vector2(8f, 2f);
+            iconRect.sizeDelta = new Vector2(42f, 42f);
 
             var iconImg = iconGo.GetComponent<Image>();
             iconImg.sprite = iconSprite;
@@ -1194,11 +1194,11 @@ namespace DesktopGame
                 haloGo.transform.SetParent(go.transform, false);
                 haloGo.transform.SetSiblingIndex(0);
                 var hRect = haloGo.GetComponent<RectTransform>();
-                hRect.anchorMin = new Vector2(0.5f, 1f);
-                hRect.anchorMax = new Vector2(0.5f, 1f);
-                hRect.pivot = new Vector2(0.5f, 1f);
-                hRect.anchoredPosition = new Vector2(0f, -4f);
-                hRect.sizeDelta = new Vector2(68f, 68f);
+                hRect.anchorMin = iconRect.anchorMin;
+                hRect.anchorMax = iconRect.anchorMax;
+                hRect.pivot = iconRect.pivot;
+                hRect.anchoredPosition = new Vector2(5f, 2f);
+                hRect.sizeDelta = new Vector2(48f, 48f);
                 var hImg = haloGo.GetComponent<Image>();
                 hImg.color = new Color(glowOutlineColor.r, glowOutlineColor.g, glowOutlineColor.b, 0.24f);
                 hImg.raycastTarget = false;
@@ -1219,8 +1219,8 @@ namespace DesktopGame
                 bRect.anchorMin = new Vector2(1f, 0f);
                 bRect.anchorMax = new Vector2(1f, 0f);
                 bRect.pivot = new Vector2(1f, 0f);
-                bRect.anchoredPosition = new Vector2(8f, -2f);
-                bRect.sizeDelta = new Vector2(44f, 18f);
+                bRect.anchoredPosition = new Vector2(3f, -2f);
+                bRect.sizeDelta = new Vector2(34f, 15f);
                 var bImg = badgeGo.GetComponent<Image>();
                 bImg.color = badgeBgColor;
                 bImg.raycastTarget = false;
@@ -1237,14 +1237,13 @@ namespace DesktopGame
             var labelGo = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
             labelGo.transform.SetParent(go.transform, false);
             var labelRect = labelGo.GetComponent<RectTransform>();
-            labelRect.anchorMin = new Vector2(0f, 0f);
-            labelRect.anchorMax = new Vector2(1f, 0f);
-            labelRect.pivot = new Vector2(0.5f, 0f);
-            labelRect.anchoredPosition = new Vector2(0f, 4f);
-            labelRect.sizeDelta = new Vector2(-6f, 44f);
+            labelRect.anchorMin = Vector2.zero;
+            labelRect.anchorMax = Vector2.one;
+            labelRect.offsetMin = new Vector2(58f, 4f);
+            labelRect.offsetMax = new Vector2(-6f, -4f);
 
             var label = labelGo.GetComponent<TextMeshProUGUI>();
-            ApplyFont(label, 18f, TextPrimary, TextAlignmentOptions.Top);
+            ApplyFont(label, 16f, TextPrimary, TextAlignmentOptions.MidlineLeft);
             label.textWrappingMode = TextWrappingModes.Normal;
             label.overflowMode = TextOverflowModes.Ellipsis;
             label.maxVisibleLines = 2;

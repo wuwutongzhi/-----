@@ -125,7 +125,7 @@ MonoBehaviour:
       _kind: 0
       _sender: {fileID: 44816355958828273}
       _avatarVariantKey: 
-      _text: "\u5927\u4F19\u4ECA\u665A\u6253\u7B97\u5403\u4EC0\u4E48\u5440\uFF1F"
+      _text: "\u5927\u4F19\u4ECA\u665A\u6253\u7B97\u5403\u4EC0\u4E48\u5440\uFF1F\u5BF9\u4E86\uFF0C[\u684C\u9762\u65B0\u95FB](desk.local/news)\u66F4\u65B0\u5566\u3002"
       _stamp: {fileID: 0}
       _image: {fileID: 0}
       _delaySeconds: 0.9
@@ -974,6 +974,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: WWChat.Runtime::WWChat.ChatContact
   _id: 5706067372374f0f916dfff137221ecd
   _displayName: "\u94C3"
+  _accountNumber: "10000001"
   _bio: 
   _isPlayer: 0
   _accentColor: {r: 0.53360003, g: 0.757712, b: 0.92, a: 1}

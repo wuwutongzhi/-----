@@ -5,6 +5,8 @@ using WWSave;
 
 namespace DesktopGame
 {
+    public enum ComputerRenameResult { Success, InvalidName, Unavailable, SaveFailed }
+
     public enum ComputerFileKind
     {
         Text = 0,
@@ -667,23 +669,24 @@ namespace DesktopGame
             }
         }
 
-        public async UniTask<bool> RenameFolderAsync(string folderId, string newName)
+        public async UniTask<ComputerRenameResult> RenameFolderAsync(string folderId, string newName)
         {
             string trimmed = newName?.Trim();
-            if (string.IsNullOrEmpty(folderId) || string.IsNullOrEmpty(trimmed))
-                return false;
+            if (!IsValidRename(trimmed))
+                return ComputerRenameResult.InvalidName;
 
             var target = FindUserFolderRecord(folderId);
             if (target == null)
-                return false;
+                return ComputerRenameResult.Unavailable;
 
             string uniqueName = MakeUniqueFolderName(target.ParentId, trimmed, excludeFolderId: target.Id);
             if (string.Equals(target.Name, uniqueName, StringComparison.Ordinal))
-                return true;
+                return ComputerRenameResult.Success;
 
             target.Name = uniqueName;
             Changed?.Invoke();
-            return await _saveManager.CommitChangeAsync("rename folder");
+            return await _saveManager.CommitChangeAsync("rename folder")
+                ? ComputerRenameResult.Success : ComputerRenameResult.SaveFailed;
         }
 
         public async UniTask<bool> DeleteFolderAsync(string folderId)
@@ -756,34 +759,15 @@ namespace DesktopGame
 
         // ==================== File Operations (Extension-Driven!) ====================
 
-        public async UniTask<ComputerFileRecord> CreateTextFileAsync(string parentId, string desiredBaseName = null, string initialText = "")
+        public UniTask<ComputerFileRecord> CreateTextFileAsync(string parentId, string desiredBaseName = null, string initialText = "")
         {
             string parent = FolderExists(parentId) ? parentId : RootId;
             if (parent == DesktopId)
-                return await CreateTextFileOnDesktopAsync(1, 0, 12, 7, desiredBaseName, initialText);
-
-            string baseName = string.IsNullOrWhiteSpace(desiredBaseName) ? "文本文档" : desiredBaseName.Trim();
-            string uniqueBase = MakeUniqueFileBaseName(parent, baseName, ComputerFileExtensions.Txt, excludeFileId: null);
-
-            var record = new ComputerFileRecord
-            {
-                Id = Guid.NewGuid().ToString("N"),
-                ParentId = parent,
-                BaseName = uniqueBase,
-                Extension = ComputerFileExtensions.Txt,
-                IsBuiltIn = false,
-                IsCorrupted = false,
-                TextContent = initialText ?? string.Empty,
-                DesktopColumn = -1,
-                DesktopRow = -1
-            };
-            _files.Add(record);
-            Changed?.Invoke();
-            await _saveManager.CommitChangeAsync("create text file");
-            return record;
+                return CreateTextFileOnDesktopAsync(1, 0, 12, 7, desiredBaseName, initialText);
+            return StoreTextFileAsync(parent, -1, -1, desiredBaseName, initialText);
         }
 
-        public async UniTask<ComputerFileRecord> CreateTextFileOnDesktopAsync(
+        public UniTask<ComputerFileRecord> CreateTextFileOnDesktopAsync(
             int desiredCol,
             int desiredRow,
             int maxCols,
@@ -791,14 +775,39 @@ namespace DesktopGame
             string desiredBaseName = null,
             string initialText = "")
         {
-            string baseName = string.IsNullOrWhiteSpace(desiredBaseName) ? "文本文档" : desiredBaseName.Trim();
-            string uniqueBase = MakeUniqueFileBaseName(DesktopId, baseName, ComputerFileExtensions.Txt, excludeFileId: null);
             var (col, row) = FindNearestFreeDesktopCell(desiredCol, desiredRow, maxCols, maxRows);
+            return StoreTextFileAsync(DesktopId, col, row, desiredBaseName, initialText);
+        }
+
+        public UniTask<ComputerFileRecord> ClaimWebTextFileAsync(
+            string fileId, string destination, string fileName, string contents)
+        {
+            if (string.IsNullOrWhiteSpace(fileId))
+                throw new ArgumentException("A download file ID is required.", nameof(fileId));
+
+            var existing = FindFileRecord(fileId);
+            if (existing != null)
+                return UniTask.FromResult(existing);
+
+            if (destination != DesktopId && destination != DownloadsId)
+                throw new ArgumentException("Use the virtual desktop or Downloads.", nameof(destination));
+
+            var (column, row) = destination == DesktopId
+                ? FindNearestFreeDesktopCell(1, 0, 12, 7)
+                : (-1, -1);
+            return StoreTextFileAsync(destination, column, row, fileName, contents, fileId);
+        }
+
+        private async UniTask<ComputerFileRecord> StoreTextFileAsync(
+            string parent, int col, int row, string desiredBaseName, string initialText, string fileId = null)
+        {
+            string baseName = string.IsNullOrWhiteSpace(desiredBaseName) ? "文本文档" : desiredBaseName.Trim();
+            string uniqueBase = MakeUniqueFileBaseName(parent, baseName, ComputerFileExtensions.Txt, excludeFileId: null);
 
             var record = new ComputerFileRecord
             {
-                Id = Guid.NewGuid().ToString("N"),
-                ParentId = DesktopId,
+                Id = fileId ?? Guid.NewGuid().ToString("N"),
+                ParentId = parent,
                 BaseName = uniqueBase,
                 Extension = ComputerFileExtensions.Txt,
                 IsBuiltIn = false,
@@ -809,7 +818,7 @@ namespace DesktopGame
             };
             _files.Add(record);
             Changed?.Invoke();
-            await _saveManager.CommitChangeAsync("create desktop text file");
+            await _saveManager.CommitChangeAsync(parent == DesktopId ? "create desktop text file" : "create text file");
             return record;
         }
 
@@ -911,19 +920,23 @@ namespace DesktopGame
         /// 3) Auto-converts between .txt and .story/.md while carrying text content.
         /// 4) Falls back to Corrupted presentation for unsupported or missing-data extensions (fully recoverable on rename back).
         /// </summary>
-        public async UniTask<bool> RenameFileAsync(string fileId, string newFullName)
+        public async UniTask<ComputerRenameResult> RenameFileAsync(string fileId, string newFullName)
         {
-            var record = FindFileRecord(fileId);
-            if (record == null || string.IsNullOrWhiteSpace(newFullName))
-                return false;
+            string trimmed = newFullName?.Trim();
+            if (!IsValidRename(trimmed))
+                return ComputerRenameResult.InvalidName;
 
-            ComputerFileExtensions.SplitFileName(newFullName, record.Extension, out string newBase, out string newExt);
+            var record = FindFileRecord(fileId);
+            if (record == null)
+                return ComputerRenameResult.Unavailable;
+
+            ComputerFileExtensions.SplitFileName(trimmed, record.Extension, out string newBase, out string newExt);
             string uniqueBase = MakeUniqueFileBaseName(record.ParentId, newBase, newExt, excludeFileId: record.Id);
 
             bool nameChanged = !string.Equals(record.BaseName, uniqueBase, StringComparison.Ordinal);
             bool extChanged = !string.Equals(record.Extension, newExt, StringComparison.OrdinalIgnoreCase);
             if (!nameChanged && !extChanged)
-                return true;
+                return ComputerRenameResult.Success;
 
             if (extChanged)
                 ApplyExtensionConversion(record, newExt);
@@ -931,7 +944,21 @@ namespace DesktopGame
             record.BaseName = uniqueBase;
             record.Extension = newExt;
             Changed?.Invoke();
-            return await _saveManager.CommitChangeAsync("rename file");
+            return await _saveManager.CommitChangeAsync("rename file")
+                ? ComputerRenameResult.Success : ComputerRenameResult.SaveFailed;
+        }
+
+        private static bool IsValidRename(string name)
+        {
+            if (string.IsNullOrEmpty(name) || name.EndsWith(".", StringComparison.Ordinal))
+                return false;
+
+            const string invalidCharacters = "\\/:*?\"<>|";
+            foreach (char character in name)
+                if (char.IsControl(character) || invalidCharacters.IndexOf(character) >= 0)
+                    return false;
+
+            return true;
         }
 
         public async UniTask<ComputerFileRecord> CreateImageFileAsync(
@@ -1433,7 +1460,16 @@ namespace DesktopGame
                     BaseName = "桌宠说明",
                     Extension = ComputerFileExtensions.Txt,
                     IsBuiltIn = true,
-                    TextContent = "双击桌面上的「桌宠」图标即可召唤薇薇安。\n右键桌宠可打开轮盘菜单切换动作、服装与设置。"
+                    TextContent = "双击桌面上的「桌宠」图标即可召唤薇薇安。\n右键桌宠可打开轮盘菜单切换动作、服装与设置。\n\n桌面网络：desk.local\n按住 Ctrl 单击网址，或右键选择「打开链接」。"
+                },
+                new()
+                {
+                    Id = "broadband_setup",
+                    ParentId = RootId,
+                    BaseName = "宽带开通单",
+                    Extension = ComputerFileExtensions.Txt,
+                    IsBuiltIn = true,
+                    TextContent = $"初始宽带密码：{DesktopNetworkService.InitialPassword}\n\n请点击任务栏右下角的「宽带」连接。"
                 },
                 new()
                 {

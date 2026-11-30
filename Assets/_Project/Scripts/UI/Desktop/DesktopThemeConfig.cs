@@ -42,26 +42,32 @@ namespace DesktopGame
         [SerializeField] private Sprite _roundedShadowSprite;
         [SerializeField] private Sprite _squareShadowSprite;
 
+        [Header("Window Caption Icons")]
+        [SerializeField] private Sprite _windowCloseIcon;
+        [SerializeField] private Sprite _windowMinimizeIcon;
+        [SerializeField] private Sprite _windowMaximizeIcon;
+        [SerializeField] private Sprite _windowRestoreIcon;
+
         [Header("9-Slice Corner Scale (Higher = Tighter Corner Radius)")]
         [SerializeField] private float _panelCornerMultiplier = 5.5f;
         [SerializeField] private float _buttonCornerMultiplier = 7.5f;
         [SerializeField] private float _badgeCornerMultiplier = 10f;
 
         [Header("Core Surface Palette")]
-        [SerializeField] private Color _surfacePanel = new(0.992f, 0.996f, 1f, 0.98f);
-        [SerializeField] private Color _surfaceHeader = new(0.935f, 0.962f, 0.985f, 1f);
-        [SerializeField] private Color _surfaceAccent = new(0.925f, 0.957f, 0.980f, 1f);
-        [SerializeField] private Color _surfaceHover = new(0.890f, 0.945f, 0.984f, 1f);
-        [SerializeField] private Color _surfacePressed = new(0.800f, 0.894f, 0.957f, 1f);
-        [SerializeField] private Color _borderColor = new(0.710f, 0.800f, 0.875f, 0.92f);
-        [SerializeField] private Color _shadowColor = new(0.04f, 0.10f, 0.18f, 0.28f);
-        [SerializeField] private Color _backdropDimColor = new(0.06f, 0.12f, 0.19f, 0.34f);
+        [SerializeField] private Color _surfacePanel = Color.white;
+        [SerializeField] private Color _surfaceHeader = AeroTheme.PanelBg;
+        [SerializeField] private Color _surfaceAccent = AeroTheme.AccentSoft;
+        [SerializeField] private Color _surfaceHover = AeroTheme.HoverBg;
+        [SerializeField] private Color _surfacePressed = AeroTheme.PressedBg;
+        [SerializeField] private Color _borderColor = AeroTheme.Divider;
+        [SerializeField] private Color _shadowColor = new(0f, 0f, 0f, 0.28f);
+        [SerializeField] private Color _backdropDimColor = new(0f, 0f, 0f, 0.34f);
 
         [Header("Typography & Action Palette")]
-        [SerializeField] private Color _textPrimary = new(0.090f, 0.188f, 0.290f, 1f);
-        [SerializeField] private Color _textMuted = new(0.450f, 0.550f, 0.650f, 1f);
-        [SerializeField] private Color _accentNavy = new(0.102f, 0.188f, 0.294f, 1f);
-        [SerializeField] private Color _accentNavyHover = new(0.165f, 0.290f, 0.435f, 1f);
+        [SerializeField] private Color _textPrimary = AeroTheme.TextPrimary;
+        [SerializeField] private Color _textMuted = AeroTheme.TextMuted;
+        [SerializeField] private Color _accentNavy = AeroTheme.Accent;
+        [SerializeField] private Color _accentNavyHover = AeroTheme.AccentHover;
         [SerializeField] private Color _dangerText = new(0.740f, 0.165f, 0.180f, 1f);
         [SerializeField] private Color _dangerHover = new(0.988f, 0.915f, 0.915f, 1f);
 
@@ -81,6 +87,10 @@ namespace DesktopGame
         public Sprite RoundedOutlineSprite => _roundedOutlineSprite;
         public Sprite RoundedShadowSprite => _roundedShadowSprite;
         public Sprite SquareShadowSprite => _squareShadowSprite;
+        public Sprite WindowCloseIcon => _windowCloseIcon;
+        public Sprite WindowMinimizeIcon => _windowMinimizeIcon;
+        public Sprite WindowMaximizeIcon => _windowMaximizeIcon;
+        public Sprite WindowRestoreIcon => _windowRestoreIcon;
 
         public float PanelCornerMultiplier => Mathf.Max(1f, _panelCornerMultiplier);
         public float ButtonCornerMultiplier => Mathf.Max(1f, _buttonCornerMultiplier);

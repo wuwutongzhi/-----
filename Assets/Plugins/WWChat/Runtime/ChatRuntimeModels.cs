@@ -147,6 +147,7 @@ namespace WWChat
     {
         public List<ChatChannelSaveData> Channels = new List<ChatChannelSaveData>();
         public List<string> UnlockedChannelIds = new List<string>();
+        public List<string> OfflineContactIds = new List<string>();
         public List<string> UnlockedStampIds = new List<string>();
         public List<ChatThreadProgressRecord> ThreadProgress = new List<ChatThreadProgressRecord>();
         public List<string> AutoDeliveredThreadIds = new List<string>();

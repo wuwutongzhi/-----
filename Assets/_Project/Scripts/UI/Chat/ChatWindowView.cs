@@ -10,6 +10,9 @@ namespace DesktopGame
     public sealed class ChatWindowView : DesktopWindowView
     {
         [SerializeField] private QQChatAppView _chatApp;
+        [SerializeField] private GameObject _offlinePanel;
+
+        public void SetOnline(bool online) => _offlinePanel.SetActive(!online);
 
         public QQChatAppView ChatApp => _chatApp;
 
@@ -23,6 +26,12 @@ namespace DesktopGame
         {
             if (_chatApp != null)
                 _chatApp.SetImageDownloadHandlers(onDownloadImage, onOpenDownloadsFolder);
+        }
+
+        public void BindLinkHandler(Action<string> onOpenLink)
+        {
+            if (_chatApp != null)
+                _chatApp.SetLinkHandler(onOpenLink);
         }
 
         public void UnbindService()

@@ -16,6 +16,7 @@ namespace WWChat
         private readonly IChatClock _clock;
         private readonly Dictionary<string, ChatChannelState> _channels = new Dictionary<string, ChatChannelState>(StringComparer.Ordinal);
         private readonly HashSet<string> _unlockedChannelIds = new HashSet<string>(StringComparer.Ordinal);
+        private readonly HashSet<string> _offlineContactIds = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<string> _unlockedStampIds = new HashSet<string>(StringComparer.Ordinal);
         private readonly Dictionary<string, int> _threadCompletionCounts = new Dictionary<string, int>(StringComparer.Ordinal);
         private readonly Dictionary<string, string> _lastReactionByChannel = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -29,6 +30,21 @@ namespace WWChat
         /// Max retained messages per channel (FIFO). Keeps memory and save files bounded. Set &lt;= 0 for unlimited.
         /// </summary>
         public int MaxMessagesPerChannel { get; set; } = 300;
+        /// <summary>
+        /// When true, the player may send any unlocked stamp at any time (even while a thread is running, NPCs are typing,
+        /// or a choice is pending, or the channel disallows free stamps). Such "casual" stamps are appended to the chat
+        /// without advancing the story. Explicit WaitForStamp blocks still route stamps as authored.
+        /// </summary>
+        public bool AllowStampAnytime { get; set; }
+
+        /// <summary>True when <see cref="SubmitStamp"/> would currently accept a stamp for this channel.</summary>
+        public bool CanSubmitStamp(ChatChannelState state)
+        {
+            if (state == null || !IsChannelAvailable(state.Channel)) return false;
+            if (state.WaitMode == ChatWaitMode.WaitingForStamp) return true;
+            if (AllowStampAnytime) return true;
+            return !state.HasActiveThread && !state.IsBusySending && state.Channel.AllowFreeStamp;
+        }
         /// <summary>
         /// Optional pluggable text localizer. When null, authored text is used directly.
         /// </summary>
@@ -212,6 +228,48 @@ namespace WWChat
         public bool IsChannelUnlocked(string channelId) =>
             !string.IsNullOrWhiteSpace(channelId) && _unlockedChannelIds.Contains(channelId);
 
+        public bool IsContactOnline(string contactId) => !_offlineContactIds.Contains(contactId);
+
+        public bool IsChannelAvailable(ChatChannel channel) =>
+            channel.Kind != ChatChannelKind.Direct ||
+            channel.PrimaryContact == null ||
+            IsContactOnline(channel.PrimaryContact.Id);
+
+        /// <summary>Changes an NPC's availability for private chats from a game or story event.</summary>
+        public void SetContactOnline(string contactId, bool online)
+        {
+            var contact = _database.FindContactById(contactId);
+            if (contact == null || contact.IsPlayer)
+                return;
+
+            bool changed = online ? _offlineContactIds.Remove(contactId) : _offlineContactIds.Add(contactId);
+            if (!changed)
+                return;
+
+            ChannelsChanged?.Invoke();
+            StateChanged?.Invoke();
+        }
+
+        public ChatChannel FindDirectChannelByAccountNumber(string accountNumber)
+        {
+            string number = accountNumber?.Trim();
+            if (string.IsNullOrEmpty(number))
+                return null;
+
+            foreach (var channel in _database.Channels)
+            {
+                if (channel == null || channel.Kind != ChatChannelKind.Direct ||
+                    string.IsNullOrWhiteSpace(channel.Id) || channel.PrimaryContact == null ||
+                    channel.PrimaryContact.IsPlayer)
+                    continue;
+
+                if (string.Equals(channel.PrimaryContact.AccountNumber, number, StringComparison.Ordinal))
+                    return channel;
+            }
+
+            return null;
+        }
+
         /// <summary>
         /// Searches all channels in the database by name, primary contact name, bio, or ID (for Search & Add Friend).
         /// </summary>
@@ -380,7 +438,8 @@ namespace WWChat
                     continue;
                 }
 
-                if (state.HasActiveThread || state.IsBusySending || _autoDeliveredWhileEligible.Contains(thread.Id))
+                if (!IsChannelAvailable(state.Channel) || state.HasActiveThread ||
+                    state.IsBusySending || _autoDeliveredWhileEligible.Contains(thread.Id))
                     continue;
 
                 bestByChannel ??= new Dictionary<string, ChatThread>(StringComparer.Ordinal);
@@ -438,7 +497,8 @@ namespace WWChat
         public bool SubmitChoice(string channelId, string choiceOptionId)
         {
             var state = GetChannelState(channelId);
-            if (state == null || state.WaitMode != ChatWaitMode.WaitingForChoice || state.ActiveBlock == null)
+            if (state == null || !IsChannelAvailable(state.Channel) ||
+                state.WaitMode != ChatWaitMode.WaitingForChoice || state.ActiveBlock == null)
                 return false;
 
             ChatChoiceOption chosen = null;
@@ -490,7 +550,7 @@ namespace WWChat
         public bool SubmitStamp(string channelId, ChatStamp stamp)
         {
             var state = GetChannelState(channelId);
-            if (state == null || stamp == null || !IsStampUnlocked(stamp))
+            if (state == null || !IsChannelAvailable(state.Channel) || stamp == null || !IsStampUnlocked(stamp))
                 return false;
 
             // Case 1: Thread is explicitly waiting for a stamp reply
@@ -525,7 +585,16 @@ namespace WWChat
 
             // Case 2: Channel is idle — Minamisan-style player-initiated stamp reaction!
             if (state.HasActiveThread || state.IsBusySending || !state.Channel.AllowFreeStamp)
-                return false;
+            {
+                if (!AllowStampAnytime)
+                    return false;
+
+                // Case 3: Casual stamp — just post it, never interrupt the running thread.
+                AppendRuntimeMessage(state, ChatMessageKind.Stamp, _database.PlayerContact, true, string.Empty,
+                    string.Empty, stamp, null, 0f, null, null);
+                StateChanged?.Invoke();
+                return true;
+            }
 
             AppendRuntimeMessage(state, ChatMessageKind.Stamp, _database.PlayerContact, true, string.Empty,
                 string.Empty, stamp, null, 0f, null, null);
@@ -570,6 +639,9 @@ namespace WWChat
             bool stateChanged = false;
             foreach (var state in _channels.Values)
             {
+                if (!IsChannelAvailable(state.Channel))
+                    continue;
+
                 bool dirty = false;
                 var waitingBlock = state.WaitMode == ChatWaitMode.None ? null : state.ActiveBlock;
 
@@ -708,7 +780,7 @@ namespace WWChat
             state.DeliveryTimer = next.Node != null ? next.Node.DelaySeconds : 0f;
             RefreshTypingContact(state);
 
-            if (state.DeliveryTimer <= 0.001f)
+            if (state.DeliveryTimer <= 0.001f && IsChannelAvailable(state.Channel))
                 DeliverCurrent(state);
             else if (string.Equals(OpenChannelId, state.Channel.Id, StringComparison.Ordinal))
                 ChannelUpdated?.Invoke(state);
@@ -1055,6 +1127,10 @@ namespace WWChat
                     case ChatEffectKind.EmitSignal:
                         _external.OnSignal(e.Key, e.StringValue, channel);
                         SignalEmitted?.Invoke(e.Key, e.StringValue, channel);
+                        break;
+                    case ChatEffectKind.SetContactOnline:
+                    case ChatEffectKind.SetContactOffline:
+                        SetContactOnline(e.Key, e.Kind == ChatEffectKind.SetContactOnline);
                         break;
                 }
             }

@@ -17,30 +17,14 @@ namespace DesktopGame
     /// </summary>
     public sealed class TextEditorView : DesktopWindowView
     {
-        private sealed class InputRightClickHandler : MonoBehaviour, IPointerClickHandler, IPointerEnterHandler, IPointerExitHandler
+        private sealed class InputPointerHandler : MonoBehaviour, IPointerClickHandler
         {
             public TextEditorView Owner;
 
-            public void OnPointerEnter(PointerEventData eventData)
-            {
-                if (Owner != null && !Owner.IsSaveConfirmOpen)
-                    DesktopCursorService.Current?.SetCursor(this, DesktopCursorKind.TextIBeam, DesktopCursorService.PriorityTextHover);
-            }
-
-            public void OnPointerExit(PointerEventData eventData)
-            {
-                DesktopCursorService.Current?.ClearCursor(this);
-            }
-
-            private void OnDisable()
-            {
-                DesktopCursorService.Current?.ClearCursor(this);
-            }
-
             public void OnPointerClick(PointerEventData eventData)
             {
-                if (eventData.button == PointerEventData.InputButton.Right && Owner != null)
-                    Owner.NotifyTextRightClicked(eventData.position);
+                if (Owner != null)
+                    Owner.HandleTextClick(eventData);
             }
         }
 
@@ -83,7 +67,8 @@ namespace DesktopGame
         public Button SaveConfirmCancelButton => _saveConfirmCancelButton;
 
         public event Action SaveShortcutPressed;
-        public event Action<Vector2> TextAreaRightClicked;
+        public event Action<Vector2, string> TextAreaRightClicked;
+        public event Action<string> LinkClicked;
         public event Action CharacterTyped;
 
         public override void OnInitializeView()
@@ -98,21 +83,16 @@ namespace DesktopGame
             if (_inputField == null)
                 return;
 
-            // Keep pure white background identical regardless of focus/hover/press state
-            _inputField.transition = Selectable.Transition.None;
-            if (_inputField.targetGraphic != null)
-                _inputField.targetGraphic.color = Color.white;
-
             _inputField.lineType = TMP_InputField.LineType.MultiLineNewline;
             _inputField.onFocusSelectAll = false;
             _inputField.resetOnDeActivation = false;
             _inputField.restoreOriginalTextOnEscape = false;
             _inputField.richText = false;
             _inputField.customCaretColor = true;
-            _inputField.caretColor = new Color(0.09f, 0.11f, 0.15f, 1f);
+            _inputField.caretColor = AeroTheme.TextPrimary;
             _inputField.caretWidth = 2;
             _inputField.caretBlinkRate = 0.85f;
-            _inputField.selectionColor = new Color(0.20f, 0.56f, 0.94f, 0.38f);
+            _inputField.selectionColor = AeroTheme.WithAlpha(AeroTheme.Accent, 0.28f);
 
             // Disable TMP's 0.5s double-click whole-word (whole Chinese sentence) auto-selection
             // so clicking strictly sets the caret and drag-selection strictly spans start -> end.
@@ -129,9 +109,9 @@ namespace DesktopGame
             if (!_handlersBound)
             {
                 _handlersBound = true;
-                var rightClick = _inputField.gameObject.GetComponent<InputRightClickHandler>()
-                    ?? _inputField.gameObject.AddComponent<InputRightClickHandler>();
-                rightClick.Owner = this;
+                var pointerHandler = _inputField.gameObject.GetComponent<InputPointerHandler>()
+                    ?? _inputField.gameObject.AddComponent<InputPointerHandler>();
+                pointerHandler.Owner = this;
                 _inputField.onValueChanged.AddListener(OnInputValueChanged);
 
                 if (_fontDecreaseButton != null)
@@ -209,13 +189,6 @@ namespace DesktopGame
 
         public void ShowSaveConfirmDialog()
         {
-            if (_inputField != null)
-            {
-                var hover = _inputField.GetComponent<InputRightClickHandler>();
-                if (hover != null)
-                    DesktopCursorService.Current?.ClearCursor(hover);
-            }
-
             if (_saveConfirmMessage != null)
                 _saveConfirmMessage.text = $"是否将更改保存到「{_fileName}」？";
             if (_saveConfirmOverlay != null)
@@ -314,11 +287,34 @@ namespace DesktopGame
             }
         }
 
-        private void NotifyTextRightClicked(Vector2 screenPos)
+        private void HandleTextClick(PointerEventData eventData)
         {
             if (IsSaveConfirmOpen)
                 return;
-            TextAreaRightClicked?.Invoke(screenPos);
+
+            if (eventData.button == PointerEventData.InputButton.Right)
+            {
+                TextAreaRightClicked?.Invoke(eventData.position, FindLinkAt(eventData));
+            }
+            else if (eventData.button == PointerEventData.InputButton.Left && Keyboard.current is { } keyboard &&
+                     (keyboard.leftCtrlKey.isPressed || keyboard.rightCtrlKey.isPressed))
+            {
+                string target = FindLinkAt(eventData);
+                if (target != null)
+                    LinkClicked?.Invoke(target);
+            }
+        }
+
+        private string FindLinkAt(PointerEventData eventData)
+        {
+            var text = _inputField.textComponent;
+            var viewport = _inputField.textViewport;
+            if (text == null || (viewport != null && !RectTransformUtility.RectangleContainsScreenPoint(
+                    viewport, eventData.position, eventData.pressEventCamera)))
+                return null;
+
+            int character = TMP_TextUtilities.FindIntersectingCharacter(text, eventData.position, eventData.pressEventCamera, true);
+            return character >= 0 ? WebLinkText.FindAddressAt(CurrentText, text.textInfo.characterInfo[character].index) : null;
         }
 
         private void OnInputValueChanged(string newText)
