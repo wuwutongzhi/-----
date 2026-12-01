@@ -766,7 +766,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 58fd1f28d8ce0d44ebcbda6fd730b1cd, type: 3}
+  m_Sprite: {fileID: 0}
   m_Type: 0
   m_PreserveAspect: 1
   m_FillCenter: 1
@@ -1447,7 +1447,7 @@ MonoBehaviour:
   _section: {fileID: 336400583573239335}
   _title: {fileID: 5891663513395081567}
   _body: {fileID: 4159782157155616848}
-  _articleImage: {fileID: 4000946623015337965}
+  _articleImage: {fileID: 3212123768678634484}
 --- !u!225 &4477369082544451528
 CanvasGroup:
   m_ObjectHideFlags: 0

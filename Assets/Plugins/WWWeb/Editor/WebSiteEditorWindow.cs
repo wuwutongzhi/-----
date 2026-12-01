@@ -315,6 +315,8 @@ namespace WWWeb.Editor
             page.FindPropertyRelative("_addressInputOnly").boolValue = false;
             page.FindPropertyRelative("_aliases").ClearArray();
             page.FindPropertyRelative("_body").stringValue = string.Empty;
+            page.FindPropertyRelative("_section").stringValue = string.Empty;
+            page.FindPropertyRelative("_image").objectReferenceValue = null;
             page.FindPropertyRelative("_links").ClearArray();
             page.FindPropertyRelative("_pagePrefab").objectReferenceValue = null;
             Undo.SetCurrentGroupName("新建 WWWeb 网页");

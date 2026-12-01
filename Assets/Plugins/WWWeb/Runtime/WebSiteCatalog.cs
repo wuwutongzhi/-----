@@ -81,6 +81,8 @@ namespace WWWeb
         [SerializeField] private bool _addressInputOnly;
         [SerializeField] private string[] _aliases = Array.Empty<string>();
         [SerializeField, TextArea(3, 12)] private string _body;
+        [SerializeField] private string _section;
+        [SerializeField] private Sprite _image;
         [SerializeField] private WebPageLink[] _links = Array.Empty<WebPageLink>();
         [SerializeField] private WebPageView _pagePrefab;
 
@@ -89,6 +91,8 @@ namespace WWWeb
         public bool AddressInputOnly => _addressInputOnly;
         public IReadOnlyList<string> Aliases => _aliases;
         public string Body => _body;
+        public string Section => _section;
+        public Sprite Image => _image;
         public IReadOnlyList<WebPageLink> Links => _links;
         public WebPageView PagePrefab => _pagePrefab;
 

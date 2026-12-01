@@ -1,0 +1,117 @@
+.site-editor,
+.grow,
+.details {
+    flex-grow: 1;
+}
+
+.site-toolbar {
+    min-height: 27px;
+    align-items: center;
+}
+
+.site-address {
+    margin-left: 10px;
+    -unity-font-style: bold;
+}
+
+.site-summary {
+    padding: 6px 12px;
+}
+
+.site-feedback {
+    margin: 5px 8px;
+    white-space: normal;
+    max-height: 124px;
+}
+
+.sidebar {
+    padding: 6px;
+    min-width: 170px;
+}
+
+.details {
+    padding-left: 10px;
+    padding-right: 10px;
+    min-width: 315px;
+}
+
+.sidebar .unity-toolbar-search-field {
+    min-width: 0;
+    width: auto;
+    height: 20px;
+    margin-right: 2px;
+}
+
+.sprite-preview {
+    width: 128px;
+    height: 72px;
+    margin-top: 4px;
+    margin-bottom: 8px;
+    align-self: flex-end;
+}
+
+.list-actions {
+    flex-direction: row;
+    align-items: center;
+    margin-top: 4px;
+    margin-bottom: 4px;
+}
+
+.create-record {
+    padding-top: 2px;
+    padding-bottom: 6px;
+}
+
+.create-record .unity-base-field {
+    flex-direction: column;
+}
+
+.record {
+    padding: 4px 7px;
+}
+
+.record > Label {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.record > #title {
+    -unity-font-style: bold;
+    margin-bottom: 3px;
+}
+
+.record > #secondary {
+    opacity: 0.74;
+    font-size: 11px;
+}
+
+.selected-tab {
+    -unity-font-style: bold;
+    border-bottom-width: 2px;
+    border-bottom-color: #4f9bab;
+}
+
+#record-actions {
+    margin-top: 6px;
+    margin-bottom: 8px;
+}
+
+#record-actions-spacer {
+    flex-grow: 1;
+}
+
+#fields {
+    padding-bottom: 14px;
+}
+
+.long-text {
+    flex-direction: column;
+    margin-top: 6px;
+    margin-bottom: 10px;
+}
+
+.long-text .unity-text-field__input {
+    flex-grow: 1;
+    white-space: normal;
+}

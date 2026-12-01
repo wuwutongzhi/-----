@@ -1,4 +1,3 @@
-using System;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -15,7 +14,7 @@ namespace DesktopGame
         [SerializeField] private TMP_Text _section;
         [SerializeField] private TMP_Text _title;
         [SerializeField] private TMP_Text _body;
-        [SerializeField] private GameObject _articleImage;
+        [SerializeField] private Image _articleImage;
 
         public override bool FillViewport => true;
         public override bool AllowOuterScroll => false;
@@ -27,13 +26,9 @@ namespace DesktopGame
             _returnToIndex.onClick.AddListener(() => context.Navigate(BlogAddress));
             _title.text = entry.Title;
             _body.text = entry.Page.Body;
-            _section.text = entry.Address switch
-            {
-                "www.inkwindow.com/essay/last-train" => "随笔",
-                "www.inkwindow.com/making/night-light" => "制作札记",
-                _ => "图像笔记"
-            };
-            _articleImage.SetActive(string.Equals(entry.Address, "www.inkwindow.com/image/window-light", StringComparison.Ordinal));
+            _section.text = string.IsNullOrWhiteSpace(entry.Page.Section) ? "随笔" : entry.Page.Section;
+            _articleImage.sprite = entry.Page.Image;
+            _articleImage.gameObject.SetActive(entry.Page.Image != null);
         }
 
         public override void OnPageActiveChanged(bool active) => _input.interactable = active;

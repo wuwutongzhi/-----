@@ -1,0 +1,34 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements">
+    <Style src="SiteContentEditor.uss" />
+    <ui:VisualElement name="site-editor" class="site-editor">
+        <uie:Toolbar class="site-toolbar">
+            <ui:Label name="site-address" class="site-address" />
+            <ui:VisualElement class="grow" />
+            <uie:ToolbarButton name="locate" text="定位资产" />
+            <uie:ToolbarButton name="validate" text="检查内容" />
+            <uie:ToolbarButton name="save" text="保存" />
+        </uie:Toolbar>
+        <uie:Toolbar name="tabs" class="section-tabs" />
+        <ui:VisualElement name="summary" class="site-summary" />
+        <ui:HelpBox name="feedback" class="site-feedback" />
+        <ui:TwoPaneSplitView fixed-pane-initial-dimension="248" orientation="Horizontal" class="grow">
+            <ui:VisualElement class="sidebar">
+                <uie:ToolbarSearchField name="search" tooltip="搜索列表中的标题、编号或地址" />
+                <ui:VisualElement class="list-actions">
+                    <ui:Label name="record-count" class="grow" />
+                    <ui:Button name="add" />
+                </ui:VisualElement>
+                <ui:VisualElement name="create" class="create-record">
+                    <ui:TextField name="new-key" />
+                    <ui:VisualElement class="list-actions">
+                        <ui:VisualElement class="grow" />
+                        <ui:Button name="create-cancel" text="取消" />
+                        <ui:Button name="create-confirm" text="创建" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:ListView name="records" fixed-item-height="46" selection-type="Single" class="grow" />
+            </ui:VisualElement>
+            <ui:ScrollView name="details" class="details" />
+        </ui:TwoPaneSplitView>
+    </ui:VisualElement>
+</ui:UXML>
