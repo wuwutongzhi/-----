@@ -12,7 +12,24 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9d5a19de66b2f14428044ca1f5b89f48, type: 3}
   m_Name: DesktopItemCatalog
   m_EditorClassIdentifier: WWItem.Runtime::WWItem.ItemCatalog
-  _items: []
+  _items:
+  - Id: item
+    DisplayName: "\u65B0\u7269\u54C1"
+    Category: 
+    Icon: {fileID: 0}
+    Description: 
+    Tags: []
+    Payload:
+      rid: 81356198258933840
   references:
     version: 2
-    RefIds: []
+    RefIds:
+    - rid: 81356198258933840
+      type: {class: DesktopFileItemPayload, ns: DesktopGame, asm: Assembly-CSharp}
+      data:
+        Extension: .zip
+        Text: 
+        Asset: {fileID: 0}
+        ConsumeOnFeed: 1
+        FeedLine: 
+        FeedEffects: []
