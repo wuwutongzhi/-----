@@ -114,8 +114,9 @@ namespace DesktopGame
         {
             if (!_network.IsConnected || string.IsNullOrWhiteSpace(query))
                 return;
-            var entry = Navigate(query);
-            _historyStore.RecordQueryAsync(query, visitedAddress: clickedLink ? entry.Address : null).Forget();
+            var entry = Navigate(query, fromAddressInput: !clickedLink);
+            if (entry.Page?.AddressInputOnly != true)
+                _historyStore.RecordQueryAsync(query, visitedAddress: clickedLink ? entry.Address : null).Forget();
         }
 
         private void FollowLink(string target)
@@ -127,10 +128,10 @@ namespace DesktopGame
         private void OpenHistoryEntry(string query) => SearchFor(query, clickedLink: true);
         private void DeleteHistoryEntry(string query) => _historyStore.RemoveQueryAsync(query).Forget();
 
-        private WebNavigationEntry Navigate(string target)
+        private WebNavigationEntry Navigate(string target, bool fromAddressInput = false)
         {
             RememberScroll();
-            var entry = _session.Navigate(target);
+            var entry = fromAddressInput ? _session.NavigateAddressInput(target) : _session.Navigate(target);
             Render(entry);
             return entry;
         }
@@ -210,7 +211,7 @@ namespace DesktopGame
         private void ToggleFavorite()
         {
             var entry = _session.Current;
-            if (_network.IsConnected && !View.Browser.ShowingList && entry != null && !entry.IsError)
+            if (_network.IsConnected && !View.Browser.ShowingList && CanFavorite(entry))
                 _historyStore.ToggleFavoriteAsync(entry.Address).Forget();
         }
 
@@ -234,9 +235,11 @@ namespace DesktopGame
         private void UpdateFavoriteState()
         {
             var entry = _session.Current;
-            bool available = entry != null && !entry.IsError;
+            bool available = CanFavorite(entry);
             View.Browser.UpdateFavorite(available, available && _historyStore.IsFavorite(entry.Address));
         }
+
+        private static bool CanFavorite(WebNavigationEntry entry) => entry?.Page is { AddressInputOnly: false };
 
         private void RenderHistory()
         {

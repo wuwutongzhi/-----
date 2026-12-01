@@ -1,0 +1,51 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f96231cbd21e214419d9cdd32a64d093, type: 3}
+  m_Name: AnonymousThreadContent
+  m_EditorClassIdentifier: Assembly-CSharp::DesktopGame.AnonymousThreadContent
+  _board: "\u684C\u9762\u602A\u8C08"
+  _posts:
+  - _number: 44880434
+    _author: phKeaLx
+    _timestamp: "2026-11-30(\u4E00) 20:14:03"
+    _quote: 0
+    _body: "\u6709\u4EBA\u7528\u8FC7\u90A3\u6B3E AI \u684C\u5BA0\u5417\uFF1F\u6628\u665A\u5173\u673A\u524D\u968F\u53E3\u8BF4\u60F3\u628A\u53F0\u706F\u632A\u5230\u5DE6\u8FB9\uFF0C\u4ECA\u65E9\u6CA1\u8054\u7F51\uFF0C\u5B83\u4E00\u5F00\u673A\u5C31\u95EE\u6211\u632A\u597D\u4E86\u6CA1\u6709\u3002"
+    _attachment: {fileID: 21300000, guid: 0fb2d5537298401439a1e64a8dddcac2, type: 3}
+    _attachmentName: "\u6628\u665A\u7684\u5BF9\u8BDD.png"
+  - _number: 44880451
+    _author: v4T8qR1c
+    _timestamp: "2026-11-30(\u4E00) 20:15:47"
+    _quote: 44880434
+    _body: "\u8FD9\u4E0D\u5C31\u662F\u8BFB\u53D6\u672C\u5730\u8BB0\u5F55\u5417\uFF1F\u8BBE\u7F6E\u91CC\u6709\u4E2A\u300C\u8BB0\u4F4F\u5BF9\u8BDD\u300D\uFF0C\u6211\u90A3\u7248\u88C5\u5B8C\u9ED8\u8BA4\u662F\u5F00\u7684\u3002"
+    _attachment: {fileID: 0}
+    _attachmentName: 
+  - _number: 44880469
+    _author: m2W7nL9e
+    _timestamp: "2026-11-30(\u4E00) 20:18:12"
+    _quote: 44880451
+    _body: "\u6211\u8FD9\u8FB9\u8BD5\u8FC7\u5173\u6389\uFF0C\u7F13\u5B58\u4E5F\u662F\u7A7A\u7684\u3002\u65E5\u5FD7\u8FD8\u5728\uFF0C\u7559\u8A00\u6BD4\u7F51\u5361\u8FDE\u4E0A\u65E9\u4E86\u6574\u6574\u516D\u79D2\u3002"
+    _attachment: {fileID: 21300000, guid: d3f269a978ee0714a9ef1d8814c460ae, type: 3}
+    _attachmentName: "\u5F00\u673A\u65E5\u5FD7.png"
+  - _number: 44880482
+    _author: phKeaLx
+    _timestamp: "2026-11-30(\u4E00) 20:21:39"
+    _quote: 44880469
+    _body: "\u4F60\u6253\u5F00\u65E5\u5FD7\u770B\u8FC7\u6765\u6E90\u90A3\u680F\u5417\uFF1F\u6211\u7684\u4E5F\u662F\u7A7A\u7684\u3002\u5B83\u8BF4\u8981\u5728\u6211\u56DE\u6765\u524D\u8BB0\u4F4F\uFF0C\u540E\u6765\u90A3\u6761\u56DE\u590D\u5C31\u4E00\u76F4\u5728\u6700\u4E0A\u9762\u3002"
+    _attachment: {fileID: 0}
+    _attachmentName: 
+  - _number: 44880495
+    _author: q9X2mP0q
+    _timestamp: "2026-11-30(\u4E00) 20:23:05"
+    _quote: 44880482
+    _body: "\u662F\u4E0D\u662F\u6628\u665A\u90A3\u4E2A\u7248\u672C\uFF1F\u6211\u8FDE\u53F0\u706F\u90FD\u6CA1\u6709\u3002\u4ECA\u65E9\u5B83\u4E5F\u95EE\u6211\u632A\u597D\u4E86\u5417\u3002"
+    _attachment: {fileID: 0}
+    _attachmentName: 

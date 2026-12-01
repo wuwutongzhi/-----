@@ -22,6 +22,7 @@ namespace WWWeb
         public WebNavigationEntry OpenHome() => Push(_catalog.OpenHome());
 
         public WebNavigationEntry Navigate(string input) => Push(_catalog.Resolve(input));
+        public WebNavigationEntry NavigateAddressInput(string input) => Push(_catalog.ResolveAddressInput(input));
 
         public WebNavigationEntry GoBack()
         {

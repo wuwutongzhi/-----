@@ -29,7 +29,7 @@ namespace DesktopGame
         public string MaterialId;
         public string PackRecipeId;
         public string PackSummary;
-        public long UploadedAt;
+        public bool SearchOnly;
         [Min(0)] public int InitialDownloads;
 
         public ComputerFileKind Kind => ComputerFileExtensions.ResolveKind(Extension);

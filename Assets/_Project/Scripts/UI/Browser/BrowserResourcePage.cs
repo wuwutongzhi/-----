@@ -14,6 +14,9 @@ namespace DesktopGame
 {
     public sealed class BrowserResourcePage : WebPageView
     {
+        private const int BrowseBatches = 3;
+        private const float LoadAheadDistance = 96f;
+
         private static readonly ComputerFileKind?[] Categories =
         {
             null, ComputerFileKind.Image, ComputerFileKind.Video, ComputerFileKind.Material,
@@ -33,17 +36,10 @@ namespace DesktopGame
         [SerializeField] private Button _upload;
         [SerializeField] private TMP_InputField _search;
         [SerializeField] private Button _clearSearch;
-        [SerializeField] private Button _format;
-        [SerializeField] private TMP_Text _formatLabel;
-        [SerializeField] private GameObject _formatMenu;
-        [SerializeField] private Button _formatOption;
-        [SerializeField] private Button _sort;
-        [SerializeField] private GameObject _sortMenu;
-        [SerializeField] private Button _newest;
-        [SerializeField] private Button _oldest;
         [SerializeField] private ScrollRect _results;
         [SerializeField] private GridLayoutGroup _grid;
         [SerializeField] private BrowserResourceRow _cardTemplate;
+        [SerializeField] private GameObject _membershipNotice;
         [SerializeField] private TMP_Text _empty;
         [SerializeField] private TMP_Text _status;
         [SerializeField] private Sprite _actionThumbnail;
@@ -84,7 +80,7 @@ namespace DesktopGame
         [Inject] private DesktopMediaCatalog _media;
 
         private readonly List<BrowserResourceRow> _cards = new();
-        private readonly List<Button> _formatOptions = new();
+        private readonly List<BrowserResource> _listing = new();
         private readonly List<Button> _fileOptions = new();
         private readonly Dictionary<Selectable, Navigation> _browseNavigation = new();
         private WebPageContext _context;
@@ -92,9 +88,10 @@ namespace DesktopGame
         private GameObject _visibleOverlay;
         private GameObject _previousSelection;
         private ComputerFileKind? _category;
-        private string _extension;
         private bool _favoritesOnly;
-        private bool _newestFirst = true;
+        private int _shownBatches = 1;
+        private int _itemsPerBatch;
+        private bool _limitedBrowse;
         private bool _publishing;
         private bool _playRequested;
         private float _gridWidth = -1;
@@ -131,10 +128,7 @@ namespace DesktopGame
 
             _search.onValueChanged.AddListener(_ => RefreshFromStart());
             _clearSearch.onClick.AddListener(() => _search.text = string.Empty);
-            _format.onClick.AddListener(ToggleFormatMenu);
-            _sort.onClick.AddListener(ToggleSortMenu);
-            _newest.onClick.AddListener(() => SetOrder(true));
-            _oldest.onClick.AddListener(() => SetOrder(false));
+            _results.onValueChanged.AddListener(LoadNextBatch);
             _favorites.onClick.AddListener(ShowFavorites);
             _signIn.onClick.AddListener(ShowAccount);
             _accountConfirm.onClick.AddListener(() => ChangeSignInAsync().Forget());
@@ -163,6 +157,7 @@ namespace DesktopGame
         {
             _store.Changed -= Refresh;
             _files.Changed -= RefreshFileState;
+            _results.onValueChanged.RemoveListener(LoadNextBatch);
             _player.prepareCompleted -= OnVideoPrepared;
             _player.loopPointReached -= OnVideoEnded;
             if (_visibleOverlay != null)
@@ -189,34 +184,45 @@ namespace DesktopGame
             _store.Published.Where(resource => BrowserResourceStore.SiteOf(resource) == SiteId).Concat(_catalog.Resources);
 
         internal static bool MatchesExactName(BrowserResource resource, string search) =>
-            search.Length == 0 || string.Equals(resource.FullName, search, StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(resource.FileName, search, StringComparison.OrdinalIgnoreCase);
+            string.Equals(resource.FullName, search, StringComparison.Ordinal);
 
         private void Refresh()
         {
             bool signedIn = _store.IsSignedIn(SiteId);
             _signInLabel.text = signedIn ? "已登录 · 我" : "登录";
-            string search = _search.text.Trim();
-            _clearSearch.gameObject.SetActive(search.Length != 0);
-            _formatLabel.text = string.IsNullOrEmpty(_extension) ? "文件格式" : _extension.ToUpperInvariant();
-            SetSelected(_favorites, _favoritesOnly, transparent: true);
+            string search = _search.text;
+            bool searching = !string.IsNullOrEmpty(search);
+            _clearSearch.gameObject.SetActive(searching);
+            SetSelected(_favorites, !searching && _favoritesOnly, transparent: true);
             for (int i = 0; i < _categoryButtons.Length; i++)
-                SetSelected(_categoryButtons[i], !_favoritesOnly && _category == Categories[i], transparent: true);
-            SetSelected(_newest, _newestFirst);
-            SetSelected(_oldest, !_newestFirst);
+                SetSelected(_categoryButtons[i], !searching && !_favoritesOnly && _category == Categories[i], transparent: true);
 
             ClearInstances(_cards);
-            var matching = SiteResources().Where(resource =>
-                (!_category.HasValue || resource.Kind == _category.Value) &&
-                (!_favoritesOnly || _store.IsFavorite(SiteId, resource)) &&
-                (string.IsNullOrEmpty(_extension) || resource.Extension == _extension) &&
-                MatchesExactName(resource, search));
-            var ordered = _newestFirst
-                ? matching.OrderByDescending(resource => resource.UploadedAt)
-                : matching.OrderBy(resource => resource.UploadedAt);
+            _listing.Clear();
+            var resources = SiteResources();
+            _listing.AddRange(searching
+                ? resources.Where(resource => MatchesExactName(resource, search))
+                : resources.Where(resource => !resource.SearchOnly &&
+                    (!_category.HasValue || resource.Kind == _category.Value) &&
+                    (!_favoritesOnly || _store.IsFavorite(SiteId, resource))));
+            _limitedBrowse = !searching && !_favoritesOnly && _listing.Count >= BrowseBatches &&
+                (!_category.HasValue || _category == ComputerFileKind.Image) &&
+                _listing.Any(resource => resource.Kind == ComputerFileKind.Image);
+            _itemsPerBatch = Mathf.CeilToInt((float)_listing.Count / BrowseBatches);
+            AppendVisibleCards();
 
-            foreach (var resource in ordered)
+            _empty.text = searching ? "未找到此文件，请核对完整文件名和后缀。" :
+                _favoritesOnly ? "还没有收藏的素材。" : "这个分类暂时没有资源。";
+            _empty.gameObject.SetActive(_listing.Count == 0);
+            RefreshFileState();
+        }
+
+        private void AppendVisibleCards()
+        {
+            int visible = _limitedBrowse ? Mathf.Min(_itemsPerBatch * _shownBatches, _listing.Count) : _listing.Count;
+            for (int i = _cards.Count; i < visible; i++)
             {
+                var resource = _listing[i];
                 var card = Instantiate(_cardTemplate, _grid.transform);
                 var cover = CoverFor(resource);
                 string text = resource.Kind == ComputerFileKind.Text ? resource.Text : resource.Extension.ToUpperInvariant();
@@ -226,16 +232,28 @@ namespace DesktopGame
                 _cards.Add(card);
             }
 
-            _empty.text = search.Length > 0 ? "本站没有这个名字的素材。" :
-                _favoritesOnly ? "还没有收藏的素材。" : "这个分类暂时没有资源。";
-            _empty.gameObject.SetActive(_cards.Count == 0);
+            _membershipNotice.SetActive(_limitedBrowse && visible == _listing.Count);
             if (_visibleOverlay != null)
                 LockBrowseNavigation();
-            RefreshFileState();
+        }
+
+        private void LoadNextBatch(Vector2 position)
+        {
+            if (!_limitedBrowse || _cards.Count >= _listing.Count || _visibleOverlay != null ||
+                _context?.IsActive != true)
+                return;
+
+            float distance = Mathf.Max(0f, _results.content.rect.height - _results.viewport.rect.height);
+            if (position.y * distance > LoadAheadDistance)
+                return;
+
+            _shownBatches++;
+            AppendVisibleCards();
         }
 
         private void RefreshFromStart()
         {
+            _shownBatches = 1;
             Refresh();
             _results.StopMovement();
             _results.verticalNormalizedPosition = 1;
@@ -256,8 +274,7 @@ namespace DesktopGame
         {
             _category = category;
             _favoritesOnly = false;
-            _extension = null;
-            CloseMenus();
+            _search.SetTextWithoutNotify(string.Empty);
             RefreshFromStart();
         }
 
@@ -272,64 +289,12 @@ namespace DesktopGame
         {
             _favoritesOnly = true;
             _category = null;
-            _extension = null;
             _search.SetTextWithoutNotify(string.Empty);
-            CloseMenus();
             RefreshFromStart();
-        }
-
-        private void ToggleFormatMenu()
-        {
-            bool opening = !_formatMenu.activeSelf;
-            CloseMenus();
-            if (!opening)
-                return;
-            ClearInstances(_formatOptions);
-            AddFormatOption(null);
-            foreach (var ext in SiteResources().Where(resource => !_category.HasValue || resource.Kind == _category)
-                         .Select(resource => resource.Extension).Distinct().OrderBy(ext => ext, StringComparer.Ordinal))
-                AddFormatOption(ext);
-            _formatMenu.SetActive(true);
-        }
-
-        private void AddFormatOption(string ext)
-        {
-            var button = Instantiate(_formatOption, _formatOption.transform.parent);
-            button.GetComponentInChildren<TMP_Text>(true).text = ext ?? "全部格式";
-            SetSelected(button, _extension == ext);
-            button.onClick.AddListener(() =>
-            {
-                _extension = ext;
-                CloseMenus();
-                RefreshFromStart();
-            });
-            button.gameObject.SetActive(true);
-            _formatOptions.Add(button);
-        }
-
-        private void ToggleSortMenu()
-        {
-            bool opening = !_sortMenu.activeSelf;
-            CloseMenus();
-            _sortMenu.SetActive(opening);
-        }
-
-        private void SetOrder(bool newestFirst)
-        {
-            _newestFirst = newestFirst;
-            CloseMenus();
-            RefreshFromStart();
-        }
-
-        private void CloseMenus()
-        {
-            _formatMenu.SetActive(false);
-            _sortMenu.SetActive(false);
         }
 
         private void ShowAccount()
         {
-            CloseMenus();
             bool signedIn = _store.IsSignedIn(SiteId);
             _accountText.text = signedIn ? "当前以「我」登录此站点。" : "以当前游戏身份「我」登录素材港。";
             _accountConfirmLabel.text = signedIn ? "退出登录" : "登录";
@@ -350,7 +315,6 @@ namespace DesktopGame
 
         private void RequestUpload()
         {
-            CloseMenus();
             if (!_store.IsSignedIn(SiteId))
             {
                 ShowAccount();
@@ -402,7 +366,6 @@ namespace DesktopGame
                 bool saved = await _store.PublishAsync(SiteId, file);
                 if (_context != null)
                 {
-                    _search.SetTextWithoutNotify(string.Empty);
                     SelectCategory(file.Kind);
                     SetStatus(saved ? $"已上传「{file.Name}」。" : "资源已加入当前游戏，自动存档未完成。");
                 }
@@ -415,7 +378,6 @@ namespace DesktopGame
 
         private void ShowDetail(BrowserResource resource)
         {
-            CloseMenus();
             CloseDetail();
             _selected = resource;
             _detailTitle.text = resource.FullName;

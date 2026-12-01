@@ -137,15 +137,19 @@ namespace WWWeb
         public void ShowHistory(IReadOnlyList<string> entries, WebSiteCatalog catalog)
         {
             bool resetScroll = !ShowingHistory;
-            ShowList(true, "搜索历史", "还没有搜索记录。", entries.Count == 0);
+            ShowList(true, "搜索历史", "还没有搜索记录。");
             foreach (var query in entries)
             {
+                if (catalog.ResolveAddressInput(query).Page?.AddressInputOnly == true)
+                    continue;
+
                 bool invalid = catalog.Resolve(query).IsError;
                 var row = Instantiate(_linkTemplate, _listRows, false);
                 row.Bind(query, query, invalid ? InvalidLinkColor : LinkColor,
                     () => HistorySelected?.Invoke(query), invalid, () => HistoryDeleteSelected?.Invoke(query));
                 ActivateRow(_listLinks, row);
             }
+            _emptyList.gameObject.SetActive(_listLinks.Count == 0);
             if (resetScroll)
                 ResetListScroll();
         }
@@ -153,12 +157,16 @@ namespace WWWeb
         public void ShowFavorites(IReadOnlyList<string> addresses, WebSiteCatalog catalog, Func<string, bool> isVisited)
         {
             bool resetScroll = !ShowingFavorites;
-            ShowList(false, "收藏夹", "还没有收藏的网页。", addresses.Count == 0);
+            ShowList(false, "收藏夹", "还没有收藏的网页。");
             foreach (string address in addresses)
             {
+                if (catalog.ResolveAddressInput(address).Page?.AddressInputOnly == true)
+                    continue;
+
                 var entry = catalog.Resolve(address);
                 AddLink(_listLinks, _listRows, entry.IsError ? address : entry.Title, address, isVisited);
             }
+            _emptyList.gameObject.SetActive(_listLinks.Count == 0);
             if (resetScroll)
                 ResetListScroll();
         }
@@ -180,7 +188,7 @@ namespace WWWeb
             CloseList();
         }
 
-        private void ShowList(bool history, string title, string emptyMessage, bool empty)
+        private void ShowList(bool history, string title, string emptyMessage)
         {
             ShowingHistory = history;
             ShowingFavorites = !history;
@@ -191,7 +199,6 @@ namespace WWWeb
             _favorite.interactable = false;
             _listTitle.text = title;
             _emptyList.text = emptyMessage;
-            _emptyList.gameObject.SetActive(empty);
             ClearRows(_listLinks);
         }
 

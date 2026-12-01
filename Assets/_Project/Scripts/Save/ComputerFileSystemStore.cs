@@ -28,6 +28,7 @@ namespace DesktopGame
         public const string Md = ".md";
         public const string Img = ".img";
         public const string Png = ".png";
+        public const string Jpg = ".jpg";
         public const string Mp4 = ".mp4";
         public const string Vid = ".vid";
         public const string Err = ".err";
@@ -53,7 +54,7 @@ namespace DesktopGame
             {
                 Txt => ComputerFileKind.Text,
                 Story or Md => ComputerFileKind.Story,
-                Img or Png => ComputerFileKind.Image,
+                Img or Png or Jpg => ComputerFileKind.Image,
                 Mp4 or Vid => ComputerFileKind.Video,
                 Zip => ComputerFileKind.Archive,
                 Fbx => ComputerFileKind.Model,
@@ -1005,6 +1006,7 @@ namespace DesktopGame
 
             string baseName = string.IsNullOrWhiteSpace(desiredBaseName) ? "聊天图片" : desiredBaseName.Trim();
             if (baseName.EndsWith(ComputerFileExtensions.Png, StringComparison.OrdinalIgnoreCase) ||
+                baseName.EndsWith(ComputerFileExtensions.Jpg, StringComparison.OrdinalIgnoreCase) ||
                 baseName.EndsWith(ComputerFileExtensions.Img, StringComparison.OrdinalIgnoreCase))
             {
                 baseName = baseName.Substring(0, baseName.Length - 4).Trim();

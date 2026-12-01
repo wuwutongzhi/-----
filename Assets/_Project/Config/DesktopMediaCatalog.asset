@@ -28,6 +28,11 @@ MonoBehaviour:
   - Key: gallery_fuji
     Sprite: {fileID: 21300000, guid: ca034cb4762a5314d81973f25e2bd513, type: 3}
     DefaultCaption: "\u6E05\u6668\u8584\u96FE\u4E2D\u7684\u5BCC\u58EB\u5C71\u526A\u5F71\u3002"
+  _imageSheets:
+  - KeyPrefix: fileharbor-stock-
+    Texture: {fileID: 2800000, guid: c3cd340cfdad4ec89f8183fd2a82c285, type: 3}
+    Columns: 6
+    Rows: 4
   _videos:
   - Key: demo_clip
     Clip: {fileID: 32900000, guid: 4f3c9f051cf13f041b4a9318435861d5, type: 3}

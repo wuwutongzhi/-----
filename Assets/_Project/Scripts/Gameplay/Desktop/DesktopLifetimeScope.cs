@@ -33,6 +33,7 @@ namespace DesktopGame
             builder.Register<DesktopSession>(Lifetime.Singleton);
             builder.Register<DesktopNetworkService>(Lifetime.Scoped);
             builder.Register<DesktopBrowserService>(Lifetime.Scoped);
+            builder.Register<AnonymousThreadSession>(Lifetime.Scoped);
             builder.Register<DesktopMediaWindowService>(Lifetime.Scoped);
             if (_webSiteCatalog != null)
                 builder.RegisterInstance(_webSiteCatalog);

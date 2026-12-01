@@ -31,7 +31,7 @@ namespace WWWeb.Editor
         private int _pageCount;
         private bool _showDiagnostics;
 
-        [MenuItem("Tools/WWWeb/站点编辑器")]
+        [MenuItem("web/站点编辑器", false, 0)]
         public static void Open() => Open(Selection.activeObject as WebSiteCatalog);
 
         private static void Open(WebSiteCatalog catalog)
@@ -287,6 +287,8 @@ namespace WWWeb.Editor
                 _details.Add(heading);
                 _details.Add(new PropertyField(page.FindPropertyRelative("_url"), "地址"));
                 _details.Add(new PropertyField(page.FindPropertyRelative("_title"), "标题"));
+                if (_selectedIndex != HomeIndex)
+                    _details.Add(new PropertyField(page.FindPropertyRelative("_addressInputOnly"), "仅限输入完整地址"));
                 _details.Add(new PropertyField(page.FindPropertyRelative("_aliases"), "搜索别名"));
                 _details.Add(new PropertyField(page.FindPropertyRelative("_pagePrefab"), "页面 Prefab"));
                 _details.Add(new PropertyField(page.FindPropertyRelative("_body"), "正文"));
@@ -310,6 +312,7 @@ namespace WWWeb.Editor
             var page = pages.GetArrayElementAtIndex(index);
             page.FindPropertyRelative("_url").stringValue = string.Empty;
             page.FindPropertyRelative("_title").stringValue = "新网页";
+            page.FindPropertyRelative("_addressInputOnly").boolValue = false;
             page.FindPropertyRelative("_aliases").ClearArray();
             page.FindPropertyRelative("_body").stringValue = string.Empty;
             page.FindPropertyRelative("_links").ClearArray();

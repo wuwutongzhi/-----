@@ -91,8 +91,7 @@ namespace DesktopGame
                 VideoKey = file.VideoKey,
                 MaterialId = file.MaterialId,
                 PackRecipeId = file.PackRecipeId,
-                PackSummary = file.PackSummary,
-                UploadedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+                PackSummary = file.PackSummary
             });
             return await CommitAsync("publish browser resource");
         }
