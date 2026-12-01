@@ -28,6 +28,7 @@ namespace DesktopGame
         public string[] SlotActionIds;
         public string ActiveOutfitId = VivianOutfitIds.Default;
         public List<DialogueProgressRecord> DialogueProgress = new();
+        public PetGrowthState Growth;
     }
 
     public readonly struct ManualSlotInfo
@@ -77,10 +78,12 @@ namespace DesktopGame
         public IReadOnlyList<string> RadialSlotIds => _radialSlotIds;
         public string ActiveOutfitId => _activeOutfitId;
         public IReadOnlyList<DialogueProgressRecord> DialogueProgress => _dialogueProgress;
+        public PetGrowthState PetGrowth { get; internal set; } = new();
 
         public event Action RadialSlotsChanged;
         public event Action<string> OutfitChanged;
         public event Action<IReadOnlyList<DialogueProgressRecord>> DialogueProgressRestored;
+        public event Action PetGrowthChanged;
         public event Action<bool> SaveModeChanged;
         public event Action<bool> DirtyStateChanged;
 
@@ -290,7 +293,8 @@ namespace DesktopGame
             {
                 SlotActionIds = copy,
                 ActiveOutfitId = _activeOutfitId,
-                DialogueProgress = new List<DialogueProgressRecord>(_dialogueProgress)
+                DialogueProgress = new List<DialogueProgressRecord>(_dialogueProgress),
+                Growth = PetGrowth.Copy()
             };
         }
 
@@ -301,10 +305,14 @@ namespace DesktopGame
             _dialogueProgress = state?.DialogueProgress != null
                 ? new List<DialogueProgressRecord>(state.DialogueProgress)
                 : new List<DialogueProgressRecord>();
+            PetGrowth = state?.Growth?.Copy() ?? (state == null ? new PetGrowthState() : PetGrowthState.Legacy());
             RadialSlotsChanged?.Invoke();
             OutfitChanged?.Invoke(_activeOutfitId);
             DialogueProgressRestored?.Invoke(_dialogueProgress);
+            NotifyPetGrowthChanged();
         }
+
+        internal void NotifyPetGrowthChanged() => PetGrowthChanged?.Invoke();
 
         private void SetDirty(bool dirty)
         {

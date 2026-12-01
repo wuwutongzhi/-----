@@ -27,7 +27,7 @@ public sealed class SceneLifetimeScope : LifetimeScope
 
 `RegisterUIManager` 将 `IUIManager` 注册为该容器的单例。打开 UI 时，管理器创建 Presenter，并用当前容器填充它的 `[Inject]` 成员。Presenter 需要无参构造函数。
 
-把 UI Prefab 加到本地 Addressables 分组，并把 Address 填入 Presenter 的 `[UIPrefab]`。同时使用音频时，按 [WWFrame 接入指南](../../../README.md)在项目中注册 SoundService。
+把 UI Prefab 加到本地 Addressables 分组，并把 Address 填入 Presenter 的 `[UIPrefab]`。
 
 ## Canvas 与层级
 

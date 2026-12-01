@@ -5,9 +5,7 @@ using UnityEngine.Rendering;
 namespace DesktopGame
 {
     /// <summary>
-    /// Hosts the 3D Desktop Pet Vivian in World Space on the DesktopPet layer,
-    /// rendering her via a dedicated camera to a transparent HDR+Alpha RenderTexture
-    /// displayed inside UIManager's [DesktopPet] layer.
+    /// Renders the active desktop pet form and supplies its input and dialogue anchors.
     /// </summary>
     public sealed class PetWorldStage : MonoBehaviour
     {
@@ -31,9 +29,15 @@ namespace DesktopGame
         private int _lastWidth;
         private int _lastHeight;
         private bool _isSummoned;
+        private PetFormOption _form;
+        private GameObject _formObject;
+        private BoxCollider _formBounds;
+        private Animator _formAnimator;
+        private PetPixelVisual _pixelVisual;
 
         public RenderTexture OutputTexture => _renderTexture;
-        public VivianCharacterController Character => _character;
+        public VivianCharacterController Character => UsesVivian ? _character : null;
+        public bool UsesVivian => _form == null || _form.Mode == PetFormMode.Vivian;
         public string ActiveOutfitId => _activeOutfitId;
         public bool HasSwimsuitOutfit => _swimsuitPrefab != null;
         public Camera PetCamera => _petCamera;
@@ -97,9 +101,108 @@ namespace DesktopGame
                 _character.CopyStateFrom(prev);
                 prev.gameObject.SetActive(false);
             }
-            _character.gameObject.SetActive(_isSummoned);
-            if (_isSummoned && prev != null)
+            _character.gameObject.SetActive(_isSummoned && UsesVivian);
+            if (_isSummoned && UsesVivian && prev != null)
                 _character.CopyStateFrom(prev);
+        }
+
+        public void SetForm(PetFormOption form)
+        {
+            if (form?.IsReady != true || _form?.Id == form.Id)
+                return;
+
+            Vector3 position = _formObject != null
+                ? _formObject.transform.localPosition
+                : _character != null ? transform.InverseTransformPoint(_character.transform.position) : new(0, 0, _petPlaneZ);
+            ClearFormVisual();
+            _form = form;
+
+            if (UsesVivian)
+            {
+                _character?.SetBasePosition(position);
+            }
+            else
+            {
+                _formObject = new GameObject(form.Id);
+                _formObject.SetActive(false);
+                _formObject.transform.SetParent(transform, false);
+                _formObject.transform.localPosition = position;
+                _formObject.transform.localScale = Vector3.one * Mathf.Max(0.01f, form.Scale);
+                int layer = LayerMask.NameToLayer(PetLayerName);
+                if (layer >= 0)
+                    _formObject.layer = layer;
+                _formBounds = _formObject.AddComponent<BoxCollider>();
+
+                if (form.Mode == PetFormMode.Prefab)
+                {
+                    var visual = Instantiate(form.Prefab, _formObject.transform, false);
+                    foreach (var child in visual.GetComponentsInChildren<Transform>(true))
+                        child.gameObject.layer = _formObject.layer;
+                    _formAnimator = visual.GetComponentInChildren<Animator>(true);
+                    SetFormBounds(form.Bounds.x, form.Bounds.y, form.Bounds.y * 0.5f);
+                }
+                else
+                {
+                    bool person = form.Mode == PetFormMode.PixelPerson;
+                    _pixelVisual = new PetPixelVisual(_formObject.transform, person);
+                    SetFormBounds(person ? 1.25f : 0.88f, person ? 1.6f : 0.9f, person ? 0.77f : 0.63f);
+                }
+            }
+
+            SetSummonedInternal(_isSummoned);
+        }
+
+        private void SetFormBounds(float width, float height, float centerY)
+        {
+            _formBounds.size = new Vector3(Mathf.Max(0.05f, width), Mathf.Max(0.05f, height), 0.5f);
+            _formBounds.center = new Vector3(0, centerY, 0);
+        }
+
+        private void ClearFormVisual()
+        {
+            if (_formObject != null)
+            {
+                _formObject.SetActive(false);
+                Destroy(_formObject);
+            }
+            _pixelVisual?.Dispose();
+            _formObject = null;
+            _formBounds = null;
+            _formAnimator = null;
+            _pixelVisual = null;
+        }
+
+        public bool SupportsAction(PetActionDefinition action)
+        {
+            if (action.Kind == PetActionKind.Dismiss)
+                return true;
+            if (UsesVivian)
+                return _character != null && action.Kind != PetActionKind.Pixel;
+            if (_pixelVisual != null)
+                return action.Id == "pet_sway" || action.Id == "pet_hop" ||
+                    (_form.Mode == PetFormMode.PixelPerson && action.Id == "pet_wave");
+            return FindAnimatorTrigger(action.Id) != null;
+        }
+
+        public void PlayFormAction(string actionId)
+        {
+            if (_pixelVisual != null)
+                _pixelVisual.Play(actionId);
+            else if (FindAnimatorTrigger(actionId) is string trigger)
+                _formAnimator.SetTrigger(trigger);
+        }
+
+        private string FindAnimatorTrigger(string actionId)
+        {
+            if (_formAnimator == null)
+                return null;
+            string trigger = _form.Actions?.Find(action => action != null && action.ActionId == actionId)?.AnimatorTrigger;
+            if (string.IsNullOrEmpty(trigger))
+                return null;
+            foreach (var parameter in _formAnimator.parameters)
+                if (parameter.name == trigger && parameter.type == AnimatorControllerParameterType.Trigger)
+                    return trigger;
+            return null;
         }
 
         private void OnEnable()
@@ -114,6 +217,7 @@ namespace DesktopGame
 
         private void OnDestroy()
         {
+            ClearFormVisual();
             if (_petCamera != null)
                 _petCamera.targetTexture = null;
 
@@ -130,6 +234,7 @@ namespace DesktopGame
             if (!_isSummoned)
                 return;
 
+            _pixelVisual?.Tick(Time.unscaledDeltaTime);
             int w = Mathf.Max(Screen.width, 64);
             int h = Mathf.Max(Screen.height, 64);
             CalculateTargetResolution(w, h, out int targetW, out int targetH);
@@ -141,7 +246,7 @@ namespace DesktopGame
         {
             EnsureRenderTexture(Mathf.Max(Screen.width, 1280), Mathf.Max(Screen.height, 720));
             SetSummonedInternal(true);
-            if (_character != null)
+            if (Character != null)
             {
                 _character.FaceFront();
                 _character.ResetToDefaultPose();
@@ -159,20 +264,23 @@ namespace DesktopGame
                 return false;
 
             Ray ray = ScreenPointToPetRay(screenPoint);
-            return Physics.Raycast(ray, 50f, _petLayerMask);
+            return _formBounds != null ? _formBounds.Raycast(ray, out _, 50f) : Physics.Raycast(ray, 50f, _petLayerMask);
         }
 
         public Vector2 GetPetScreenAnchor()
         {
-            if (_petCamera == null || _character == null)
+            var anchor = _formObject != null ? _formObject.transform : Character != null ? Character.transform : null;
+            if (_petCamera == null || anchor == null)
                 return new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
 
-            return WorldToScreenPoint(_character.transform.position);
+            return WorldToScreenPoint(anchor.position);
         }
 
         public Vector2 GetSpeechAnchorScreenPoint()
         {
-            if (_petCamera == null || _character == null)
+            if (_petCamera != null && _formBounds != null)
+                return WorldToScreenPoint(_formBounds.bounds.center + Vector3.up * _formBounds.bounds.extents.y);
+            if (_petCamera == null || Character == null)
                 return new Vector2(Screen.width * 0.5f, Screen.height * 0.6f);
 
             return WorldToScreenPoint(_character.GetSpeechAnchorWorldPosition());
@@ -193,7 +301,7 @@ namespace DesktopGame
 
         public void MoveToScreenPoint(Vector2 targetScreenPoint, float bottomTaskbarPixels = 64f)
         {
-            if (_petCamera == null || _character == null)
+            if (_petCamera == null || (_formObject == null && Character == null))
                 return;
 
             float padX = Mathf.Max(Screen.width * 0.06f, 60f);
@@ -208,7 +316,10 @@ namespace DesktopGame
             {
                 Vector3 localPos = transform.InverseTransformPoint(worldPos);
                 localPos.z = _petPlaneZ;
-                _character.SetBasePosition(localPos);
+                if (_formObject != null)
+                    _formObject.transform.localPosition = localPos;
+                else
+                    _character.SetBasePosition(localPos);
             }
         }
 
@@ -295,7 +406,9 @@ namespace DesktopGame
         {
             _isSummoned = summoned;
             if (_character != null)
-                _character.gameObject.SetActive(summoned);
+                _character.gameObject.SetActive(summoned && UsesVivian);
+            if (_formObject != null)
+                _formObject.SetActive(summoned);
             if (_petCamera != null)
                 _petCamera.enabled = summoned;
         }

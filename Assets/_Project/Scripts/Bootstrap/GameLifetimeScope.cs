@@ -22,6 +22,7 @@ public sealed class GameLifetimeScope : LifetimeScope
         builder.Register<XSiteLikeStore>(Lifetime.Singleton);
         builder.Register<XSiteFollowStore>(Lifetime.Singleton);
         builder.Register<ComputerFileSystemStore>(Lifetime.Singleton);
+        builder.Register<DesktopPetGrowth>(Lifetime.Singleton);
         builder.Register<ChatSaveStore>(Lifetime.Singleton);
         builder.Register<DesktopAppStore>(Lifetime.Singleton);
         builder.Register<StoryProgressService>(Lifetime.Singleton);

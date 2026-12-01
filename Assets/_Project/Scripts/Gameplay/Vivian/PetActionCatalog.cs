@@ -9,7 +9,8 @@ namespace DesktopGame
         Rotate90,
         FaceFront,
         ToggleAutoSpin,
-        Dismiss
+        Dismiss,
+        Pixel
     }
 
     public readonly struct PetActionDefinition
@@ -92,7 +93,11 @@ namespace DesktopGame
             new("util_rotate90", "旋转 90°", "控制 · 旋转 90°", PetActionKind.Rotate90),
             new("util_face_front", "面向正面", "控制 · 面向正面", PetActionKind.FaceFront),
             new("util_auto_spin", "自动旋转", "控制 · 开关自动旋转", PetActionKind.ToggleAutoSpin),
-            new("util_dismiss", "收起桌宠", "控制 · 收起桌宠", PetActionKind.Dismiss)
+            new("util_dismiss", "收起桌宠", "控制 · 收起桌宠", PetActionKind.Dismiss),
+
+            new("pet_sway", "摇摆", "摇摆", PetActionKind.Pixel),
+            new("pet_hop", "跳一下", "跳一下", PetActionKind.Pixel),
+            new("pet_wave", "挥手", "挥手", PetActionKind.Pixel)
         };
 
         private static Dictionary<string, PetActionDefinition> _lookup;

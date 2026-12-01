@@ -19,6 +19,9 @@ namespace DesktopGame
         [Inject] private VivianDialogueActor _vivianDialogueActor;
         [Inject] private DesktopSession _session;
         [Inject] private GameSaveManager _saveManager;
+        [Inject] private DesktopPetGrowth _growth;
+        [Inject] private DesktopOsOverlayHost _osOverlay;
+        [Inject] private IUIManager _ui;
 
         private readonly List<UnityAction> _radialSlotListeners = new();
         private readonly List<UnityAction> _editorSlotListeners = new();
@@ -27,11 +30,14 @@ namespace DesktopGame
 
         private Vector2 _dragOffsetScreen;
         private bool _updatingBubble;
+        private Vector2 _menuPoint;
+        private int _speechIndex;
 
         protected override void OnBeforeShow()
         {
             View.ResetOverlays();
             View.SetSuppressed(_session != null && _session.IsStageFullscreen);
+            _petStage.SetForm(_growth.ActiveForm);
             _petStage.Summon();
             View.SetTexture(_petStage.OutputTexture);
             View.Viewport.SetHitTester(_petStage.HitTestScreenPoint);
@@ -43,6 +49,7 @@ namespace DesktopGame
                 _saveManager.RadialSlotsChanged += RefreshRadialLabels;
                 _saveManager.OutfitChanged += OnOutfitChanged;
                 _saveManager.DialogueProgressRestored += OnDialogueProgressRestored;
+                _saveManager.PetGrowthChanged += OnGrowthChanged;
                 _petStage.SetOutfit(_saveManager.ActiveOutfitId);
                 if (_dialogueService != null && _saveManager.DialogueProgress.Count > 0)
                     _dialogueService.RestoreProgress(_saveManager.DialogueProgress);
@@ -116,7 +123,7 @@ namespace DesktopGame
 
             BindRadialSlotButtons();
             BindEditorSlotButtons();
-            View.BuildEditorCatalog(PetActionCatalog.All, OnCatalogActionPicked);
+            BuildActionPicker();
             RefreshRadialLabels();
             SyncCharacterStatesToView();
 
@@ -136,6 +143,7 @@ namespace DesktopGame
                 _saveManager.RadialSlotsChanged -= RefreshRadialLabels;
                 _saveManager.OutfitChanged -= OnOutfitChanged;
                 _saveManager.DialogueProgressRestored -= OnDialogueProgressRestored;
+                _saveManager.PetGrowthChanged -= OnGrowthChanged;
             }
 
             if (View != null)
@@ -227,54 +235,85 @@ namespace DesktopGame
 
         public void Greet()
         {
-            if (_petStage == null || _petStage.Character == null)
-                return;
-
-            _petStage.Character.FaceFront();
-            _petStage.Character.PlayBodyById(VivianCharacterController.UiMainPageId);
+            _petStage.Character?.FaceFront();
+            if (_growth.KnowsAction("ui_mainpage"))
+                _petStage.Character?.PlayBodyById(VivianCharacterController.UiMainPageId);
             if (_dialogueService != null && !_dialogueService.IsPlaying)
                 StartDialogue();
         }
 
-        public void ReceiveArchiveGift(string speechLine, string bodyClipId, string facialClipId)
+        public void ReceiveArchiveGift(PetFeedResult result, string bodyClipId, string facialClipId)
         {
-            if (_petStage == null || _petStage.Character == null || !_petStage.IsSummoned)
+            if (!_petStage.IsSummoned)
                 return;
 
             if (_dialogueService != null && _dialogueService.IsPlaying)
                 _dialogueService.Cancel();
 
-            _petStage.Character.FaceFront();
+            _petStage.Character?.FaceFront();
             if (!string.IsNullOrWhiteSpace(bodyClipId))
-                _petStage.Character.PlayBodyById(bodyClipId);
+                _petStage.Character?.PlayBodyById(bodyClipId);
             if (!string.IsNullOrWhiteSpace(facialClipId))
-                _petStage.Character.PlayFacialById(facialClipId);
+                _petStage.Character?.PlayFacialById(facialClipId);
 
-            if (View != null && !string.IsNullOrWhiteSpace(speechLine))
+            if (!_petStage.UsesVivian)
             {
-                View.HideRadialMenu();
-                View.ShowDialogue("薇薇安", speechLine, hasMoreLines: false);
-                View.PositionDialogueBubble(_petStage.GetSpeechAnchorScreenPoint());
+                foreach (string id in result.NewActions)
+                {
+                    if (!_petStage.SupportsAction(PetActionCatalog.GetOrDefault(id)))
+                        continue;
+                    PlayLearnedAction(id);
+                    break;
+                }
             }
+            ShowPetLine(result.Speech);
         }
 
         public void ReactToRejectedFile(string speechLine)
         {
-            if (_petStage == null || _petStage.Character == null || !_petStage.IsSummoned)
+            if (!_petStage.IsSummoned)
                 return;
 
             if (_dialogueService != null && _dialogueService.IsPlaying)
                 return;
 
-            _petStage.Character.FaceFront();
-            _petStage.Character.PlayFacialById(VivianCharacterController.FacialThinkId);
+            _petStage.Character?.FaceFront();
+            _petStage.Character?.PlayFacialById(VivianCharacterController.FacialThinkId);
 
-            if (View != null && !string.IsNullOrWhiteSpace(speechLine))
-            {
-                View.HideRadialMenu();
-                View.ShowDialogue("薇薇安", speechLine, hasMoreLines: false);
+            if (_growth.UsesVivianDialogue || _growth.Speech?.Lines?.Length > 0)
+                ShowPetLine(speechLine);
+        }
+
+        private void ShowPetLine(string line)
+        {
+            if (View == null || string.IsNullOrWhiteSpace(line))
+                return;
+            View.HideRadialMenu();
+            View.ShowDialogue(_growth.Speech?.Speaker ?? "薇薇安", line, hasMoreLines: false);
+            View.PositionDialogueBubble(_petStage.GetSpeechAnchorScreenPoint());
+        }
+
+        private void OnGrowthChanged()
+        {
+            _petStage.SetForm(_growth.ActiveForm);
+            if (!_growth.UsesVivianDialogue && _dialogueService?.IsPlaying == true)
+                _dialogueService.Cancel();
+            _speechIndex = 0;
+            BuildActionPicker();
+            RefreshRadialLabels();
+            if (View != null && View.IsDialogueVisible)
                 View.PositionDialogueBubble(_petStage.GetSpeechAnchorScreenPoint());
-            }
+        }
+
+        private void BuildActionPicker() => View?.BuildEditorCatalog(CollectUsableActions(), OnCatalogActionPicked);
+
+        private List<PetActionDefinition> CollectUsableActions()
+        {
+            var actions = new List<PetActionDefinition>();
+            foreach (var action in PetActionCatalog.All)
+                if (_growth.KnowsAction(action.Id) && _petStage.SupportsAction(action))
+                    actions.Add(action);
+            return actions;
         }
 
         private void SyncCharacterStatesToView()
@@ -323,6 +362,12 @@ namespace DesktopGame
 
         private void OpenOutfitPanel()
         {
+            View.HideRadialMenu();
+            ShowGrowthMenu(_menuPoint);
+        }
+
+        private void ShowVivianOutfits()
+        {
             SyncCharacterStatesToView();
             View.ShowOutfitPanel();
         }
@@ -342,7 +387,7 @@ namespace DesktopGame
             View.HideRadialMenu();
             if (_dialogueService != null && _dialogueService.IsPlaying)
                 AdvanceDialogue();
-            else
+            else if (_growth.Speech?.Lines?.Length == 0 || !StartVivianDialogue())
                 StartDialogue();
         }
 
@@ -450,33 +495,74 @@ namespace DesktopGame
             if (View == null)
                 return;
 
-            var slotIds = _saveManager != null
-                ? _saveManager.RadialSlotIds
-                : PetActionCatalog.DefaultSlotIds;
+            var slotIds = GetVisibleSlotIds();
             bool autoSpin = _petStage != null && _petStage.Character != null && _petStage.Character.AutoSpin;
 
             var labels = new string[PetActionCatalog.RadialSlotCount];
             for (int i = 0; i < labels.Length; i++)
             {
                 string id = i < slotIds.Count ? slotIds[i] : PetActionCatalog.DefaultSlotIds[i];
+                if (id == null)
+                    continue;
                 var def = PetActionCatalog.GetOrDefault(id);
                 labels[i] = def.Kind == PetActionKind.ToggleAutoSpin && autoSpin
                     ? "停止旋转"
                     : def.WheelLabel;
             }
             View.SetRadialSlotLabels(labels);
+            for (int i = 0; View.RadialSlotButtons != null && i < View.RadialSlotButtons.Length && i < slotIds.Count; i++)
+                if (View.RadialSlotButtons[i] != null)
+                    View.RadialSlotButtons[i].interactable = slotIds[i] != null;
+        }
+
+        private IReadOnlyList<string> GetVisibleSlotIds()
+        {
+            var configured = _saveManager.RadialSlotIds;
+            var usable = CollectUsableActions();
+            var slots = new string[PetActionCatalog.RadialSlotCount];
+            var used = new HashSet<string>();
+            for (int i = 0; i < slots.Length && i < configured.Count; i++)
+            {
+                string id = configured[i];
+                if (usable.Exists(action => action.Id == id))
+                {
+                    slots[i] = id;
+                    used.Add(id);
+                }
+            }
+            int free = 0;
+            foreach (var action in usable)
+            {
+                if (!used.Add(action.Id))
+                    continue;
+                while (free < slots.Length && slots[free] != null)
+                    free++;
+                if (free == slots.Length)
+                    break;
+                slots[free] = action.Id;
+            }
+            return slots;
         }
 
         private void ExecuteRadialSlot(int slotIndex)
         {
             View.HideRadialMenu();
-            var slotIds = _saveManager != null
-                ? _saveManager.RadialSlotIds
-                : PetActionCatalog.DefaultSlotIds;
-            if (slotIndex < 0 || slotIndex >= slotIds.Count)
+            var slotIds = GetVisibleSlotIds();
+            if (slotIndex < 0 || slotIndex >= slotIds.Count || slotIds[slotIndex] == null)
                 return;
+            PlayLearnedAction(slotIds[slotIndex]);
+        }
 
-            var def = PetActionCatalog.GetOrDefault(slotIds[slotIndex]);
+        private void PlayLearnedAction(string id)
+        {
+            var def = PetActionCatalog.GetOrDefault(id);
+            if (!_growth.KnowsAction(id) || !_petStage.SupportsAction(def))
+                return;
+            if (!_petStage.UsesVivian && def.Kind != PetActionKind.Dismiss)
+            {
+                _petStage.PlayFormAction(id);
+                return;
+            }
             switch (def.Kind)
             {
                 case PetActionKind.Body:
@@ -565,18 +651,39 @@ namespace DesktopGame
             View.HideRadialMenu();
             if (_dialogueService != null && _dialogueService.IsPlaying)
                 AdvanceDialogue();
+            else if (View.IsDialogueVisible)
+                View.HideDialogue();
             else
                 StartDialogue();
         }
 
         private void StartDialogue()
         {
-            if (_dialogueService == null || _vivianDialogueCharacter == null)
+            var lines = _growth.Speech?.Lines;
+            if (lines?.Length > 0)
+            {
+                ShowPetLine(lines[_speechIndex++ % lines.Length]);
                 return;
+            }
+            if (!_growth.UsesVivianDialogue)
+            {
+                if (_growth.KnowsAction("pet_sway") && _petStage.SupportsAction(PetActionCatalog.GetOrDefault("pet_sway")))
+                    _petStage.PlayFormAction("pet_sway");
+                return;
+            }
+            StartVivianDialogue();
+        }
+
+        private bool StartVivianDialogue()
+        {
+            if (!_petStage.UsesVivian || _dialogueService == null || _vivianDialogueCharacter == null)
+                return false;
 
             var result = _dialogueService.RequestInteraction(_vivianDialogueCharacter, DialogueTrigger.Click);
-            if (result == DialogueStartResult.Started)
-                RefreshDialogueView();
+            if (result != DialogueStartResult.Started)
+                return false;
+            RefreshDialogueView();
+            return true;
         }
 
         private void AdvanceDialogue()
@@ -681,9 +788,73 @@ namespace DesktopGame
 
         private void OnRightClicked(Vector2 screenPos)
         {
+            _menuPoint = screenPos;
+            if (!_petStage.UsesVivian)
+            {
+                ShowGrowthMenu(screenPos);
+                return;
+            }
             RefreshRadialLabels();
             SyncCharacterStatesToView();
             View.ShowRadialMenu(screenPos);
+        }
+
+        private void ShowGrowthMenu(Vector2 screenPos)
+        {
+            var options = new List<OsContextMenuOption>();
+            if (_petStage.UsesVivian)
+                options.Add(new("3D 服装…", ShowVivianOutfits));
+            else
+                foreach (var action in CollectUsableActions())
+                    if (action.Kind != PetActionKind.Dismiss)
+                        options.Add(new(action.WheelLabel, () => PlayLearnedAction(action.Id)));
+
+            foreach (var form in _growth.Catalog.Forms)
+            {
+                if (form?.IsReady != true || form.Id == _growth.ActiveForm?.Id || !_growth.State.UnlockedForms.Contains(form.Id))
+                    continue;
+                options.Add(new($"变为{form.Label}", () => SelectPetFormAsync(form.Id).Forget()));
+            }
+            foreach (var skill in _growth.Catalog.Skills)
+            {
+                if (skill == null || !_growth.State.LearnedSkills.Contains(skill.Id))
+                    continue;
+                options.Add(new(skill.Label, () => UseSkillAsync(skill).Forget()));
+            }
+            if (!string.IsNullOrEmpty(_growth.State.WallpaperSkillId))
+                options.Add(new("恢复原壁纸", () => ApplyWallpaperAsync(null).Forget()));
+
+            options.Add(new("收起桌宠", Hide));
+            _osOverlay.ShowContextMenu(screenPos, options.ToArray());
+        }
+
+        private async UniTask SelectPetFormAsync(string id)
+        {
+            if (!await _growth.SelectFormAsync(id))
+                _osOverlay.Notify("桌宠", "暂时无法切换形态。");
+        }
+
+        private async UniTask UseSkillAsync(PetSkillOption skill)
+        {
+            switch (skill.Kind)
+            {
+                case PetSkillKind.MakeNumberGame:
+                    _ui.Modal<PetNumberGamePresenter>().With(skill);
+                    break;
+                case PetSkillKind.RemodelWallpaper:
+                    await ApplyWallpaperAsync(skill);
+                    break;
+            }
+        }
+
+        private async UniTask ApplyWallpaperAsync(PetSkillOption skill)
+        {
+            if (!await _growth.ApplyWallpaperAsync(skill?.Id))
+                _osOverlay.Notify("桌宠", "暂时无法保存桌面改造。");
+            else if (_growth.UsesVivianDialogue || _growth.Speech?.Lines?.Length > 0)
+                ShowPetLine(skill?.ResultLine);
+            else
+                _osOverlay.Notify("桌面改造", skill != null ? "已应用新壁纸。" : "已恢复原壁纸。");
         }
 
         private void OnStageFullscreenChanged(bool fullscreen)

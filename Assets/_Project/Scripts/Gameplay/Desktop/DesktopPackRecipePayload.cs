@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using WWCraft;
 
@@ -21,6 +22,8 @@ namespace DesktopGame
         [Header("喂给桌宠后的反馈")]
         [Tooltip("勾选后，喂给桌宠后会消耗该压缩包。")]
         public bool ConsumeArchiveOnFeed = true;
+
+        public List<PetGrowthEffect> PetEffects = new();
 
         [TextArea(2, 4)]
         public string PetSpeechLine = "哇，这是你亲手整理打包好的压缩包吗？谢谢你，我好好收下啦~";

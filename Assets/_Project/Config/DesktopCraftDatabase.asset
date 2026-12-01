@@ -1,5 +1,150 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!114 &-8737872829628896041
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 831157ba59e0a3a44a802429a65ee732, type: 3}
+  m_Name: pet_demo_skills
+  m_EditorClassIdentifier: WWCraft.Runtime::WWCraft.CraftRecipe
+  Id: pet_demo_skills
+  DisplayName: "\u684C\u9762\u5DE5\u5177\u7BB1"
+  Group: "\u684C\u5BA0\u6253\u5305"
+  Description: 
+  Enabled: 1
+  Priority: 5
+  TriggerMode: 0
+  PoolMatchMode: 1
+  MaxExecutions: 0
+  Ingredients:
+  - MatchMode: 0
+    TargetKey: txt_code_glow_driver
+    Count: 1
+    DistinctById: 0
+    Consume: 0
+    CustomParameter: 
+  Conditions: []
+  Outputs: []
+  Payload:
+    rid: 81356198258933832
+  references:
+    version: 2
+    RefIds:
+    - rid: 81356198258933832
+      type: {class: DesktopPackRecipePayload, ns: DesktopGame, asm: Assembly-CSharp}
+      data:
+        OutputBaseName: "\u684C\u9762\u5DE5\u5177\u7BB1"
+        ConsumeSourceFolder: 0
+        ConsumeArchiveOnFeed: 1
+        PetEffects:
+        - Kind: 3
+          TargetId: make_number_game
+        - Kind: 3
+          TargetId: remodel_night
+        PetSpeechLine: 
+        PetBodyClipId: 
+        PetFacialClipId: 
+--- !u!114 &-5335832647932060733
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 831157ba59e0a3a44a802429a65ee732, type: 3}
+  m_Name: pet_demo_rhythm
+  m_EditorClassIdentifier: WWCraft.Runtime::WWCraft.CraftRecipe
+  Id: pet_demo_rhythm
+  DisplayName: "\u8282\u62CD\u7EC3\u4E60"
+  Group: "\u684C\u5BA0\u6253\u5305"
+  Description: 
+  Enabled: 1
+  Priority: 5
+  TriggerMode: 0
+  PoolMatchMode: 1
+  MaxExecutions: 0
+  Ingredients:
+  - MatchMode: 0
+    TargetKey: act_vivian_happy
+    Count: 1
+    DistinctById: 0
+    Consume: 0
+    CustomParameter: 
+  Conditions: []
+  Outputs: []
+  Payload:
+    rid: 81356198258933833
+  references:
+    version: 2
+    RefIds:
+    - rid: 81356198258933833
+      type: {class: DesktopPackRecipePayload, ns: DesktopGame, asm: Assembly-CSharp}
+      data:
+        OutputBaseName: "\u8282\u62CD\u7EC3\u4E60"
+        ConsumeSourceFolder: 0
+        ConsumeArchiveOnFeed: 1
+        PetEffects:
+        - Kind: 2
+          TargetId: rhythm
+        - Kind: 2
+          TargetId: greeting
+        PetSpeechLine: 
+        PetBodyClipId: 
+        PetFacialClipId: 
+--- !u!114 &-4726162236987759542
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 831157ba59e0a3a44a802429a65ee732, type: 3}
+  m_Name: pet_demo_pixel
+  m_EditorClassIdentifier: WWCraft.Runtime::WWCraft.CraftRecipe
+  Id: pet_demo_pixel
+  DisplayName: "\u50CF\u7D20\u4EBA\u5F62"
+  Group: "\u684C\u5BA0\u6253\u5305"
+  Description: 
+  Enabled: 1
+  Priority: 5
+  TriggerMode: 0
+  PoolMatchMode: 1
+  MaxExecutions: 0
+  Ingredients:
+  - MatchMode: 0
+    TargetKey: img_vivian_poster
+    Count: 1
+    DistinctById: 0
+    Consume: 0
+    CustomParameter: 
+  Conditions: []
+  Outputs: []
+  Payload:
+    rid: 81356198258933834
+  references:
+    version: 2
+    RefIds:
+    - rid: 81356198258933834
+      type: {class: DesktopPackRecipePayload, ns: DesktopGame, asm: Assembly-CSharp}
+      data:
+        OutputBaseName: "\u50CF\u7D20\u4EBA\u5F62"
+        ConsumeSourceFolder: 0
+        ConsumeArchiveOnFeed: 1
+        PetEffects:
+        - Kind: 0
+          TargetId: pixel_person
+        PetSpeechLine: 
+        PetBodyClipId: 
+        PetFacialClipId: 
 --- !u!114 &-3199239035249082541
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -110,6 +255,11 @@ MonoBehaviour:
         OutputBaseName: "\u8587\u8587\u5B89\u9A71\u52A8\u793C\u76D2"
         ConsumeSourceFolder: 0
         ConsumeArchiveOnFeed: 1
+        PetEffects:
+        - Kind: 0
+          TargetId: vivian_3d
+        - Kind: 2
+          TargetId: vivian_basics
         PetSpeechLine: "\u54C7\uFF01\u4F60\u628A .fbx \u6A21\u578B\u548C\u53D1\u5149\u9A71\u52A8\u4EE3\u7801\u6253\u5305\u597D\u9001\u7ED9\u6211\u5566\uFF0C\u6211\u8D85\u559C\u6B22\u7684~"
         PetBodyClipId: pose_happy
         PetFacialClipId: expr_happy
@@ -209,6 +359,10 @@ MonoBehaviour:
   - {fileID: -3199239035249082541}
   - {fileID: 6867526582518840067}
   - {fileID: -1880874949765891215}
+  - {fileID: -5335832647932060733}
+  - {fileID: 674777182545344424}
+  - {fileID: -4726162236987759542}
+  - {fileID: -8737872829628896041}
   references:
     version: 2
     RefIds:
@@ -276,6 +430,53 @@ MonoBehaviour:
         BadgeColor: {r: 0.08, g: 0.68, b: 0.86, a: 0.98}
         BadgeText: "\u2605TXT"
         CompileSuccessToast: "\u2726 \u4EE3\u7801\u6821\u9A8C\u901A\u8FC7\uFF01\u5DF2\u751F\u6210\u7279\u6B8A\u53D1\u5149\u811A\u672C\u300C{name}\u300D"
+--- !u!114 &674777182545344424
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 831157ba59e0a3a44a802429a65ee732, type: 3}
+  m_Name: pet_demo_speech
+  m_EditorClassIdentifier: WWCraft.Runtime::WWCraft.CraftRecipe
+  Id: pet_demo_speech
+  DisplayName: "\u62DB\u547C\u8BB0\u5F55"
+  Group: "\u684C\u5BA0\u6253\u5305"
+  Description: 
+  Enabled: 1
+  Priority: 5
+  TriggerMode: 0
+  PoolMatchMode: 1
+  MaxExecutions: 0
+  Ingredients:
+  - MatchMode: 0
+    TargetKey: txt_note_builtin
+    Count: 1
+    DistinctById: 0
+    Consume: 0
+    CustomParameter: 
+  Conditions: []
+  Outputs: []
+  Payload:
+    rid: 81356198258933835
+  references:
+    version: 2
+    RefIds:
+    - rid: 81356198258933835
+      type: {class: DesktopPackRecipePayload, ns: DesktopGame, asm: Assembly-CSharp}
+      data:
+        OutputBaseName: "\u62DB\u547C\u8BB0\u5F55"
+        ConsumeSourceFolder: 0
+        ConsumeArchiveOnFeed: 1
+        PetEffects:
+        - Kind: 1
+          TargetId: first_words
+        PetSpeechLine: 
+        PetBodyClipId: 
+        PetFacialClipId: 
 --- !u!114 &6867526582518840067
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -70,6 +70,11 @@ namespace DesktopGame
         private RectTransform _desktopItemsLayer;
         private ScrollRect _openApplicationsScroll;
         private DesktopThemeConfig _theme;
+        private RawImage _wallpaper;
+        private AspectRatioFitter _wallpaperFitter;
+        private Texture _defaultWallpaper;
+        private Color _defaultWallpaperTint;
+        private float _defaultWallpaperAspect;
         private bool _desktopFolderUiInitialized;
         private DesktopShortcut[] _appShortcuts;
         private DesktopIconHighlight _selectedDesktopItem;
@@ -117,19 +122,34 @@ namespace DesktopGame
         public void SetTheme(DesktopThemeConfig theme)
         {
             _theme = theme;
-            if (_theme == null)
-                return;
-
             var wallpaperTransform = transform.Find("Container/Content/Wallpaper");
-            if (wallpaperTransform != null)
+            if (_wallpaper == null && wallpaperTransform != null)
             {
-                var rawImg = wallpaperTransform.GetComponent<RawImage>();
-                var fitter = wallpaperTransform.GetComponent<AspectRatioFitter>();
-                _theme.ApplyDesktopBackground(rawImg, fitter);
+                _wallpaper = wallpaperTransform.GetComponent<RawImage>();
+                _wallpaperFitter = wallpaperTransform.GetComponent<AspectRatioFitter>();
+                if (_wallpaper != null)
+                {
+                    _theme?.ApplyDesktopBackground(_wallpaper, _wallpaperFitter);
+                    _defaultWallpaper = _wallpaper.texture;
+                    _defaultWallpaperTint = _wallpaper.color;
+                    _defaultWallpaperAspect = _wallpaperFitter != null ? _wallpaperFitter.aspectRatio : 1f;
+                }
             }
 
             if (_startMenu != null)
-                _theme.AttachSoftShadow(_startMenu.transform, spread: 16f, offset: new Vector2(0f, -3f), rounded: true, alphaScale: 0.9f);
+                _theme?.AttachSoftShadow(_startMenu.transform, spread: 16f, offset: new Vector2(0f, -3f), rounded: true, alphaScale: 0.9f);
+        }
+
+        public void SetPetWallpaper(PetSkillOption skill)
+        {
+            if (_wallpaper == null)
+                return;
+            bool remodel = skill?.Kind == PetSkillKind.RemodelWallpaper;
+            var custom = remodel ? skill.Wallpaper : null;
+            _wallpaper.texture = custom != null ? custom : _defaultWallpaper;
+            _wallpaper.color = remodel ? skill.WallpaperTint : _defaultWallpaperTint;
+            if (_wallpaperFitter != null)
+                _wallpaperFitter.aspectRatio = custom != null ? (float)custom.width / custom.height : _defaultWallpaperAspect;
         }
 
         public void EnsureDesktopFolderUi()

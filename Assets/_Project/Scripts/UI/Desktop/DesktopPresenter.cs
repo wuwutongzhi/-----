@@ -28,6 +28,7 @@ namespace DesktopGame
         [Inject] private DesktopOsOverlayHost _osOverlay;
         [Inject] private ChatService _chatService;
         [Inject] private PetWorldStage _petStage;
+        [Inject] private DesktopPetGrowth _petGrowth;
         [Inject] private IObjectResolver _resolver;
 
         private IAudioService _audio;
@@ -54,6 +55,8 @@ namespace DesktopGame
             }
 
             View.SetTheme(_theme);
+            _saveManager.PetGrowthChanged += RefreshPetWallpaper;
+            RefreshPetWallpaper();
             _session.Taskbar = View.Taskbar;
             View.ResetDesktop();
             View.EnsureDesktopFolderUi();
@@ -142,6 +145,7 @@ namespace DesktopGame
             if (View != null && _session.Taskbar == View.Taskbar)
                 _session.Taskbar = null;
             _apps.Changed -= RefreshAppVisibility;
+            _saveManager.PetGrowthChanged -= RefreshPetWallpaper;
             _slotListRequest++;
             _network.Changed -= RefreshNetworkStatus;
             if (_saveManager != null)
@@ -318,9 +322,14 @@ namespace DesktopGame
             _osOverlay?.BeginFileDrag(file.Id, file.Name, iconSprite, eventData, file.Kind);
         }
 
-        private void OnArchiveFedToPet(string fileId)
+        private void RefreshPetWallpaper() =>
+            View?.SetPetWallpaper(_petGrowth.Catalog.FindSkill(_petGrowth.State.WallpaperSkillId));
+
+        private void OnArchiveFedToPet(string fileId) => FeedPetAsync(fileId).Forget();
+
+        private async UniTask FeedPetAsync(string fileId)
         {
-            if (_fileSystem == null || !_fileSystem.TryGetFile(fileId, out var file))
+            if (_pet == null || !_petStage.IsSummoned || !_fileSystem.TryGetFile(fileId, out var file))
                 return;
             if (file.Kind != ComputerFileKind.Archive)
             {
@@ -332,25 +341,14 @@ namespace DesktopGame
             var craftRecipe = craftDb != null ? craftDb.GetRecipeById(file.PackRecipeId) : null;
             var craftPayload = craftRecipe != null ? craftRecipe.GetPayload<DesktopPackRecipePayload>() : null;
 
-            bool consume = craftPayload == null || craftPayload.ConsumeArchiveOnFeed;
-            string speech = craftPayload != null && !string.IsNullOrWhiteSpace(craftPayload.PetSpeechLine)
-                ? craftPayload.PetSpeechLine
-                : "收到你打包好的压缩包啦，谢谢你！";
-            string bodyClip = craftPayload != null
-                ? craftPayload.PetBodyClipId
-                : VivianCharacterController.BodyHappyId;
-            string facialClip = craftPayload != null
-                ? craftPayload.PetFacialClipId
-                : VivianCharacterController.FacialHappyId;
-
-            if (consume)
-                _fileSystem.DeleteFileAsync(file.Id).Forget();
-
-            _pet?.ReceiveArchiveGift(speech, bodyClip, facialClip);
+            var result = await _petGrowth.FeedAsync(file, craftPayload);
+            if (result.Accepted)
+                _pet?.ReceiveArchiveGift(result, craftPayload.PetBodyClipId, craftPayload.PetFacialClipId);
             if (_osOverlay != null)
-                _osOverlay.Notify("投喂成功", $"已将「{file.Name}」喂给桌宠薇薇安 ✓", DesktopNotificationKind.Success);
+                _osOverlay.Notify(result.Accepted ? "投喂成功" : "投喂提示", result.Message,
+                    result.Accepted ? DesktopNotificationKind.Success : DesktopNotificationKind.Info);
             else
-                View?.ShowToast($"已将「{file.Name}」喂给桌宠薇薇安 ✓");
+                View?.ShowToast(result.Message);
         }
 
         private void OnNonArchiveRejectedByPet(string _, DraggedItemKind __)

@@ -20,7 +20,7 @@ namespace WWShader.Editor
         [MenuItem("Tools/WWShader/ZZZ/Generate Default 32^3 Character LUT Asset")]
         public static void GenerateDefaultLutAsset()
         {
-            const string outputPath = "Assets/Plugins/WWShader/Textures/LUTs/ZZZ_DefaultWardrobeLUT_32.asset";
+            const string outputPath = "Assets/_Project/Art/Textures/Rendering/LUTs/ZZZ_DefaultWardrobeLUT_32.asset";
             GenerateDefaultLutAssetAt(outputPath);
         }
 

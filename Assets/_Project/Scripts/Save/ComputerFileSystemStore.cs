@@ -162,6 +162,7 @@ namespace DesktopGame
     {
         public List<ComputerFolderRecord> Folders = new();
         public List<ComputerFileRecord> Files = new();
+        public bool PetConsumedDemoArchive;
     }
 
     public readonly struct ComputerFolderEntry
@@ -277,6 +278,7 @@ namespace DesktopGame
         public const string DocumentsId = "documents";
         public const string DownloadsId = "downloads";
         public const int BuiltInDesktopIconCount = 8;
+        private const string DemoPetArchiveId = "demo_desktop_zip";
 
         public const string ImageKeyVivianSwimsuit = "vivian_swimsuit";
         public const string ImageKeyVivianCombat = "vivian_combat";
@@ -300,6 +302,7 @@ namespace DesktopGame
         private readonly List<ComputerFileRecord> _files = new();
         private string _clipboardFileId;
         private bool _clipboardCut;
+        private bool _petConsumedDemoArchive;
 
         public string SaveId => "computer_fs";
         public int DataVersion => 1;
@@ -1218,6 +1221,33 @@ namespace DesktopGame
             return await _saveManager.CommitChangeAsync("delete file");
         }
 
+        internal (ComputerFileRecord Record, int Index) TakeArchiveForPet(string fileId)
+        {
+            var record = FindFileRecord(fileId);
+            if (record == null || record.IsBuiltIn || GetEffectiveKind(record) != ComputerFileKind.Archive)
+                return (null, -1);
+
+            int index = _files.IndexOf(record);
+            _files.RemoveAt(index);
+            if (record.Id == DemoPetArchiveId)
+                _petConsumedDemoArchive = true;
+            return (record, index);
+        }
+
+        internal void FinishPetArchiveConsumption(ComputerFileRecord record, int index, bool committed)
+        {
+            if (record == null)
+                return;
+            if (committed)
+                Changed?.Invoke();
+            else
+            {
+                if (record.Id == DemoPetArchiveId)
+                    _petConsumedDemoArchive = false;
+                _files.Insert(Math.Min(index, _files.Count), record);
+            }
+        }
+
         private static void ApplyExtensionConversion(ComputerFileRecord record, string targetExt)
         {
             record.CrossPayloads ??= new List<ComputerFileCrossPayload>();
@@ -1387,7 +1417,8 @@ namespace DesktopGame
             return new ComputerFileSystemSaveState
             {
                 Folders = folderCopy,
-                Files = fileCopy
+                Files = fileCopy,
+                PetConsumedDemoArchive = _petConsumedDemoArchive
             };
         }
 
@@ -1397,6 +1428,7 @@ namespace DesktopGame
             _clipboardCut = false;
             _userFolders.Clear();
             _files.Clear();
+            _petConsumedDemoArchive = state?.PetConsumedDemoArchive == true;
 
             var validFolderIds = new HashSet<string>(StringComparer.Ordinal) { RootId };
             for (int i = 0; i < BuiltInFolders.Length; i++)
@@ -1488,6 +1520,8 @@ namespace DesktopGame
             var defaults = CreateDefaultFiles();
             for (int i = 0; i < defaults.Count; i++)
             {
+                if (_petConsumedDemoArchive && defaults[i].Id == DemoPetArchiveId)
+                    continue;
                 if (existingIds.Add(defaults[i].Id))
                     _files.Add(defaults[i]);
             }
@@ -1640,9 +1674,13 @@ namespace DesktopGame
                     Subtitle = "雪山风景测试录像（位于「文档」目录，可测试「指定文件夹」筛选）"
                 },
                 // ==================== Desktop WWCraft Demo Files ====================
+                PetSampleArchive("rhythm", "节拍练习", "学会摇摆、跳一下和挥手。"),
+                PetSampleArchive("speech", "招呼记录", "学会说第一句话。"),
+                PetSampleArchive("pixel", "像素人形", "解锁像素人形。"),
+                PetSampleArchive("skills", "桌面工具箱", "学会做小游戏和改造桌面。"),
                 new()
                 {
-                    Id = "demo_desktop_zip",
+                    Id = DemoPetArchiveId,
                     ParentId = DesktopId,
                     BaseName = "测试礼盒",
                     Extension = ComputerFileExtensions.Zip,
@@ -1692,6 +1730,18 @@ namespace DesktopGame
                 }
             };
         }
+
+        private static ComputerFileRecord PetSampleArchive(string id, string name, string summary) => new()
+        {
+            Id = "pet_sample_" + id,
+            ParentId = DownloadsId,
+            BaseName = name,
+            Extension = ComputerFileExtensions.Zip,
+            IsBuiltIn = true,
+            PackRecipeId = "pet_demo_" + id,
+            PackSummary = summary,
+            Subtitle = "桌宠投喂样例"
+        };
 
         private void NormalizeDesktopGridPositions()
         {
