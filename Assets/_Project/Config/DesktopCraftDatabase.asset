@@ -260,6 +260,8 @@ MonoBehaviour:
           TargetId: vivian_3d
         - Kind: 2
           TargetId: vivian_basics
+        - Kind: 3
+          TargetId: remodel_night
         PetSpeechLine: "\u54C7\uFF01\u4F60\u628A .fbx \u6A21\u578B\u548C\u53D1\u5149\u9A71\u52A8\u4EE3\u7801\u6253\u5305\u597D\u9001\u7ED9\u6211\u5566\uFF0C\u6211\u8D85\u559C\u6B22\u7684~"
         PetBodyClipId: pose_happy
         PetFacialClipId: expr_happy

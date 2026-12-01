@@ -1,0 +1,10 @@
+{
+    "name": "WWItem.Editor",
+    "rootNamespace": "WWItem.Editor",
+    "references": [
+        "WWItem.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ]
+}

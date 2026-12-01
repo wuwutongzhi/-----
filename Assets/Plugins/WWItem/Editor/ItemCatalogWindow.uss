@@ -1,0 +1,140 @@
+.wwitem {
+    --wwitem-list-surface: rgb(38, 39, 42);
+    --wwitem-panel-surface: rgb(44, 45, 48);
+    --wwitem-line: rgb(66, 68, 73);
+    --wwitem-accent: rgb(74, 155, 146);
+}
+
+.wwitem-light {
+    --wwitem-list-surface: rgb(222, 225, 228);
+    --wwitem-panel-surface: rgb(238, 239, 241);
+    --wwitem-line: rgb(178, 183, 188);
+    --wwitem-accent: rgb(31, 105, 96);
+}
+
+.wwitem-catalog-field {
+    flex-grow: 1;
+    max-width: 480px;
+    margin-left: 6px;
+    margin-right: 6px;
+}
+
+.wwitem-catalog-field > .unity-base-field__label {
+    min-width: 52px;
+}
+
+.wwitem-split {
+    flex-grow: 1;
+}
+
+.wwitem-list-pane {
+    min-width: 205px;
+    padding: 8px;
+    background-color: var(--wwitem-list-surface);
+}
+
+.wwitem-detail-pane {
+    min-width: 325px;
+    background-color: var(--wwitem-panel-surface);
+}
+
+.wwitem-list-commands {
+    flex-direction: row;
+    margin-top: 5px;
+    margin-bottom: 7px;
+}
+
+.wwitem-list-commands > Button {
+    margin-right: 4px;
+}
+
+.wwitem-primary {
+    border-bottom-color: var(--wwitem-accent);
+    border-bottom-width: 2px;
+}
+
+#item-list {
+    flex-grow: 1;
+}
+
+.wwitem-row {
+    flex-grow: 1;
+    flex-direction: row;
+    align-items: center;
+    padding-left: 7px;
+    padding-right: 6px;
+}
+
+.wwitem-row-icon {
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+    margin-right: 7px;
+}
+
+.wwitem-row-text {
+    min-width: 0;
+    flex-grow: 1;
+}
+
+.wwitem-row-text > Label, .wwitem-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wwitem-muted, .wwitem-count {
+    opacity: 0.72;
+    font-size: 11px;
+}
+
+.wwitem-count {
+    margin-top: 6px;
+}
+
+.wwitem-details {
+    flex-grow: 1;
+    padding: 13px 15px 15px 15px;
+}
+
+.wwitem-header {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+.wwitem-preview {
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    margin-right: 9px;
+}
+
+.wwitem-title {
+    min-width: 0;
+    font-size: 17px;
+    -unity-font-style: bold;
+}
+
+.wwitem-payload, .wwitem-issues {
+    margin-top: 11px;
+    padding-top: 8px;
+    border-top-color: var(--wwitem-line);
+    border-top-width: 1px;
+}
+
+.wwitem-section-title {
+    margin-bottom: 5px;
+    -unity-font-style: bold;
+}
+
+.wwitem-issues {
+    max-height: 145px;
+    flex-shrink: 0;
+    padding: 6px 10px;
+}
+
+.wwitem-issue {
+    -unity-text-align: middle-left;
+    white-space: normal;
+}
