@@ -27,7 +27,12 @@ MonoBehaviour:
     languageName: Turkish
     localizedName: Turkish
     localizationLanguage: {fileID: 11400000, guid: 4e26f7f1322fb5d4eac1bd5279162d93, type: 2}
-    isExpanded: 0
+    isExpanded: 1
+  - languageID: null
+    languageName: New Language
+    localizedName: English (US)
+    localizationLanguage: {fileID: 0}
+    isExpanded: 1
   tables:
   - tableID: UI
     localizationTable: {fileID: 11400000, guid: 3a533ebcf12a719498067d0c32240e88, type: 2}

@@ -17,7 +17,8 @@ namespace DesktopGame
         Archive = 4,
         Model = 5,
         Action = 6,
-        Video = 7
+        Video = 7,
+        Material = 8
     }
 
     public static class ComputerFileExtensions
@@ -33,6 +34,7 @@ namespace DesktopGame
         public const string Zip = ".zip";
         public const string Fbx = ".fbx";
         public const string Act = ".act";
+        public const string Mat = ".mat";
 
         public static string NormalizeExtension(string rawExtension)
         {
@@ -56,6 +58,7 @@ namespace DesktopGame
                 Zip => ComputerFileKind.Archive,
                 Fbx => ComputerFileKind.Model,
                 Act => ComputerFileKind.Action,
+                Mat => ComputerFileKind.Material,
                 _ => ComputerFileKind.Corrupted
             };
         }
@@ -78,6 +81,7 @@ namespace DesktopGame
             ComputerFileKind.Archive => "压缩包",
             ComputerFileKind.Model => "3D 模型素材",
             ComputerFileKind.Action => "动作素材",
+            ComputerFileKind.Material => "材质文件",
             _ => "损坏 / 未知格式"
         };
 
@@ -799,6 +803,29 @@ namespace DesktopGame
                 ? FindNearestFreeDesktopCell(1, 0, 12, 7)
                 : (-1, -1);
             return StoreTextFileAsync(destination, column, row, fileName, contents, fileId);
+        }
+
+        internal bool TryAddWebDownload(string id, string baseName, string extension, string text,
+            string imageKey, string videoKey, string materialId, string packRecipeId, string packSummary)
+        {
+            if (FindFileRecord(id) != null)
+                return false;
+
+            _files.Add(new ComputerFileRecord
+            {
+                Id = id,
+                ParentId = DownloadsId,
+                BaseName = MakeUniqueFileBaseName(DownloadsId, baseName, extension, excludeFileId: null),
+                Extension = extension,
+                TextContent = text,
+                ImageKey = imageKey,
+                VideoKey = videoKey,
+                MaterialId = materialId,
+                PackRecipeId = packRecipeId,
+                PackSummary = packSummary
+            });
+            Changed?.Invoke();
+            return true;
         }
 
         private async UniTask<ComputerFileRecord> StoreTextFileAsync(

@@ -6,6 +6,7 @@ namespace WWWeb
     public abstract class WebPageView : MonoBehaviour
     {
         public virtual bool AllowOuterScroll => true;
+        public virtual bool FillViewport => false;
 
         public virtual void OnPageEnter(WebPageContext context) { }
 

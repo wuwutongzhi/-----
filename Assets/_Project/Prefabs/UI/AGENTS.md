@@ -19,5 +19,7 @@
 ## 输入与验收
 
 - 可编辑的 TMP 输入框使用 `DesktopTextInput`，并在 Prefab 将 `Transition` 设为 `None`。背景色由界面配置，按压和选中时保持稳定，鼠标悬停时通过桌面光标服务显示 I 形光标。运行时生成的输入框也挂载同一组件。
-- 业务禁用使用 `Button.interactable`，背景压暗和模态输入阻挡由 UIManager 处理。装饰和文字默认关闭 `Raycast Target`，需要接收或阻挡输入的元素按需开启。
+- 业务禁用使用 `Button.interactable`。全桌面模态的背景压暗和输入阻挡由 UIManager 处理。装饰和文字默认关闭 `Raycast Target`，需要接收或阻挡输入的元素按需开启。
+- 窗口内模态用覆盖对应区域的遮罩统一压暗背景并拦截指针。背景有独立 `CanvasGroup` 时可在打开期间关闭 `blocksRaycasts`，同时暂停背景 `Selectable.navigation`，把 `EventSystem` 焦点移入浮层。关闭时恢复射线、导航和仍有效的原焦点。`CanvasGroup.interactable = false` 会把子控件切到禁用配色，留给整组确实需要业务禁用的情况。
+- 验收窗口内模态时，打开前后对照背景按钮的默认、选中和禁用样式，确认画面差异来自统一遮罩。分别验证鼠标点击、滚轮和键盘提交无法触发背景操作，以及关闭后背景恢复输入。
 - 在 Prefab Mode 检查布局、缩放和绑定。接入实际场景后，在 Play Mode 验证首次打开、关闭重开及对应输入。弹窗检查背景点击与焦点，资源组变动检查退出后的清理。

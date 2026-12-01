@@ -18,12 +18,16 @@ public sealed class GameLifetimeScope : LifetimeScope
         builder.Register<ISceneNavigator, SceneNavigator>(Lifetime.Singleton);
         builder.Register<GameSaveManager>(Lifetime.Singleton);
         builder.Register<BrowserHistoryStore>(Lifetime.Singleton);
+        builder.Register<BrowserResourceStore>(Lifetime.Singleton);
+        builder.Register<XSiteLikeStore>(Lifetime.Singleton);
         builder.Register<ComputerFileSystemStore>(Lifetime.Singleton);
         builder.Register<ChatSaveStore>(Lifetime.Singleton);
         builder.Register<DesktopAppStore>(Lifetime.Singleton);
         builder.RegisterBuildCallback(container =>
         {
             container.Resolve<BrowserHistoryStore>();
+            container.Resolve<BrowserResourceStore>();
+            container.Resolve<XSiteLikeStore>();
             container.Resolve<ComputerFileSystemStore>();
             container.Resolve<ChatSaveStore>();
             container.Resolve<DesktopAppStore>();

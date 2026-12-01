@@ -1,0 +1,148 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e8f75b0502f395f4787702f0bf5be456, type: 3}
+  m_Name: BrowserResourceCatalog
+  m_EditorClassIdentifier: Assembly-CSharp::DesktopGame.BrowserResourceCatalog
+  _siteId: fileharbor
+  _resources:
+  - Id: city-evening
+    SiteId: 
+    FileName: "\u65E7\u57CE\u508D\u665A"
+    Extension: .png
+    Uploader: "\u94C3"
+    Description: "\u4ECE\u65E7\u57CE\u5929\u53F0\u62CD\u7684\uFF0C\u8DEF\u706F\u521A\u4EAE\u3002"
+    Text: 
+    ImageKey: gallery_evening
+    VideoKey: 
+    MaterialId: 
+    PackRecipeId: 
+    PackSummary: 
+    UploadedAt: 1796029200000
+    InitialDownloads: 12
+  - Id: vivian-poster
+    SiteId: 
+    FileName: "\u8587\u8587\u5B89\u5BA3\u4F20\u7167"
+    Extension: .png
+    Uploader: "\u6A90\u4E0B\u5DE5\u4F5C\u5BA4"
+    Description: "\u4F9B\u5236\u4F5C\u7D20\u6750\u5305\u4F7F\u7528\u7684\u5BA3\u4F20\u56FE\u3002"
+    Text: 
+    ImageKey: vivian_combat
+    VideoKey: 
+    MaterialId: 
+    PackRecipeId: 
+    PackSummary: 
+    UploadedAt: 1796004000000
+    InitialDownloads: 31
+  - Id: fuji-photo
+    SiteId: 
+    FileName: "\u5C71\u95F4\u53C2\u8003\u56FE"
+    Extension: .png
+    Uploader: "\u8FDC\u5C71\u6863\u6848\u5BA4"
+    Description: 
+    Text: 
+    ImageKey: gallery_fuji
+    VideoKey: 
+    MaterialId: 
+    PackRecipeId: 
+    PackSummary: 
+    UploadedAt: 1796007600000
+    InitialDownloads: 8
+  - Id: city-clip
+    SiteId: 
+    FileName: "\u591C\u95F4\u8857\u666F"
+    Extension: .mp4
+    Uploader: "\u94C3"
+    Description: "\u4E00\u6BB5\u591C\u95F4\u53D6\u666F\u53C2\u8003\u3002"
+    Text: 
+    ImageKey: 
+    VideoKey: demo_clip_night
+    MaterialId: 
+    PackRecipeId: 
+    PackSummary: 
+    UploadedAt: 1796025600000
+    InitialDownloads: 9
+  - Id: studio-clip
+    SiteId: 
+    FileName: "\u7247\u6BB5\u6837\u4F8B"
+    Extension: .mp4
+    Uploader: "\u6A90\u4E0B\u5DE5\u4F5C\u5BA4"
+    Description: 
+    Text: 
+    ImageKey: 
+    VideoKey: demo_clip
+    MaterialId: 
+    PackRecipeId: 
+    PackSummary: 
+    UploadedAt: 1796000400000
+    InitialDownloads: 16
+  - Id: lighting-config
+    SiteId: 
+    FileName: "\u591C\u666F\u706F\u5149\u53C2\u6570"
+    Extension: .txt
+    Uploader: "\u6A90\u4E0B\u5DE5\u4F5C\u5BA4"
+    Description: 
+    Text: 'preset=night_street
+
+      key_intensity=0.75
+
+      fill_intensity=0.22
+
+      color_temperature=4200'
+    ImageKey: 
+    VideoKey: 
+    MaterialId: 
+    PackRecipeId: 
+    PackSummary: 
+    UploadedAt: 1796014800000
+    InitialDownloads: 21
+  - Id: wet-paving
+    SiteId: 
+    FileName: "\u6E7F\u77F3\u8DEF\u9762"
+    Extension: .mat
+    Uploader: "\u6A90\u4E0B\u5DE5\u4F5C\u5BA4"
+    Description: "\u96E8\u591C\u8DEF\u9762\u6750\u8D28\u3002"
+    Text: 
+    ImageKey: 
+    VideoKey: 
+    MaterialId: 
+    PackRecipeId: 
+    PackSummary: 
+    UploadedAt: 1796022000000
+    InitialDownloads: 7
+  - Id: street-walk
+    SiteId: 
+    FileName: "\u5DE1\u8857\u6B65\u884C"
+    Extension: .act
+    Uploader: "\u8FDC\u5C71\u6863\u6848\u5BA4"
+    Description: "\u7528\u4E8E\u8857\u666F\u7684\u6B65\u884C\u52A8\u4F5C\u7D20\u6750\u3002"
+    Text: 
+    ImageKey: 
+    VideoKey: 
+    MaterialId: 
+    PackRecipeId: 
+    PackSummary: 
+    UploadedAt: 1796018400000
+    InitialDownloads: 6
+  - Id: night-pack
+    SiteId: 
+    FileName: "\u591C\u666F\u7D20\u6750\u5305"
+    Extension: .zip
+    Uploader: "\u6A90\u4E0B\u5DE5\u4F5C\u5BA4"
+    Description: 
+    Text: 
+    ImageKey: 
+    VideoKey: 
+    MaterialId: 
+    PackRecipeId: 
+    PackSummary: "\u5305\u542B\u591C\u666F\u53C2\u8003\u548C\u706F\u5149\u8BBE\u7F6E\u3002"
+    UploadedAt: 1796011200000
+    InitialDownloads: 4

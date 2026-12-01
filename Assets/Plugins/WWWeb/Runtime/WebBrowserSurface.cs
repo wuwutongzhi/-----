@@ -26,8 +26,10 @@ namespace WWWeb
             var prefab = entry.Page?.PagePrefab;
             if (prefab != null && _customPageRoot != null)
             {
-                _customPageRoot.gameObject.SetActive(true);
-                var page = instantiate != null ? instantiate(prefab, _customPageRoot) : Instantiate(prefab, _customPageRoot);
+                var viewport = prefab.FillViewport ? _scrollRect?.viewport : null;
+                var parent = viewport != null ? viewport : _customPageRoot;
+                _customPageRoot.gameObject.SetActive(viewport == null);
+                var page = instantiate != null ? instantiate(prefab, parent) : Instantiate(prefab, parent);
                 _page = page;
                 _context = new WebPageContext(entry, target =>
                 {
