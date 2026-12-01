@@ -20,6 +20,7 @@ public sealed class GameLifetimeScope : LifetimeScope
         builder.Register<BrowserHistoryStore>(Lifetime.Singleton);
         builder.Register<BrowserResourceStore>(Lifetime.Singleton);
         builder.Register<XSiteLikeStore>(Lifetime.Singleton);
+        builder.Register<XSiteFollowStore>(Lifetime.Singleton);
         builder.Register<ComputerFileSystemStore>(Lifetime.Singleton);
         builder.Register<ChatSaveStore>(Lifetime.Singleton);
         builder.Register<DesktopAppStore>(Lifetime.Singleton);
@@ -28,6 +29,7 @@ public sealed class GameLifetimeScope : LifetimeScope
             container.Resolve<BrowserHistoryStore>();
             container.Resolve<BrowserResourceStore>();
             container.Resolve<XSiteLikeStore>();
+            container.Resolve<XSiteFollowStore>();
             container.Resolve<ComputerFileSystemStore>();
             container.Resolve<ChatSaveStore>();
             container.Resolve<DesktopAppStore>();

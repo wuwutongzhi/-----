@@ -1,0 +1,59 @@
+.wwweb-catalog {
+    flex-grow: 1;
+}
+
+.wwweb-catalog > .unity-base-field__label {
+    min-width: 64px;
+}
+
+.wwweb-workspace,
+.wwweb-pages,
+.wwweb-details,
+.wwweb-sidebar .unity-toolbar-search-field {
+    flex-grow: 1;
+}
+
+.wwweb-sidebar {
+    min-width: 170px;
+}
+
+.wwweb-editor {
+    min-width: 330px;
+}
+
+.wwweb-pane-content {
+    padding: 6px 8px;
+}
+
+.wwweb-diagnostics {
+    max-height: 150px;
+}
+
+.wwweb-domain {
+    margin: 9px 4px 3px;
+    -unity-font-style: bold;
+}
+
+.wwweb-page {
+    align-items: flex-start;
+    margin: 1px 0;
+    padding: 4px 8px;
+    overflow: hidden;
+}
+
+.wwweb-page--selected {
+    background-color: rgba(73, 137, 202, 0.36);
+}
+
+.wwweb-page-title,
+.wwweb-page-address {
+    max-width: 100%;
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wwweb-page-address {
+    opacity: 0.75;
+}

@@ -10,13 +10,16 @@ namespace DesktopGame
     {
         private static readonly Color Ink = new Color32(87, 98, 101, 255);
         private static readonly Color Red = new Color32(174, 53, 73, 255);
+        private const float MaxPhotoHeight = 360f;
 
+        [SerializeField] private VerticalLayoutGroup _layout;
         [SerializeField] private Image _avatar;
         [SerializeField] private Button _avatarButton;
         [SerializeField] private Button _authorButton;
         [SerializeField] private TMP_Text _author;
         [SerializeField] private TMP_Text _body;
         [SerializeField] private Image _photo;
+        [SerializeField] private LayoutElement _photoFrame;
         [SerializeField] private AspectRatioFitter _photoAspect;
         [SerializeField] private Button _likeButton;
         [SerializeField] private Image _heart;
@@ -36,11 +39,12 @@ namespace DesktopGame
             _author.richText = true;
             _author.text = $"<b>{author.Name}</b>  <color=#647074>{author.Handle} · {post.TimeLabel}</color>";
             _body.text = post.Text;
-            _photo.transform.parent.gameObject.SetActive(post.Photo != null);
+            _photoFrame.gameObject.SetActive(post.Photo != null);
             if (post.Photo != null)
             {
                 _photo.sprite = post.Photo;
                 _photoAspect.aspectRatio = post.Photo.rect.width / post.Photo.rect.height;
+                UpdatePhotoHeight();
             }
 
             _avatarButton.onClick.AddListener(() => openProfile());
@@ -57,6 +61,19 @@ namespace DesktopGame
             _heart.sprite = liked ? _heartFilled : _heartOutline;
             _likeCount.text = (_post.Likes + (liked ? 1 : 0)).ToString("N0", CultureInfo.InvariantCulture);
             _heart.color = _likeCount.color = liked ? Red : Ink;
+        }
+
+        private void OnRectTransformDimensionsChange()
+        {
+            if (_post?.Photo != null)
+                UpdatePhotoHeight();
+        }
+
+        private void UpdatePhotoHeight()
+        {
+            float width = ((RectTransform)transform).rect.width - _layout.padding.horizontal;
+            if (width > 0f)
+                _photoFrame.preferredHeight = Mathf.Min(width / _photoAspect.aspectRatio, MaxPhotoHeight);
         }
 
         private void Update()

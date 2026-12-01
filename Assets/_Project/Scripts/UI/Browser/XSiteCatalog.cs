@@ -35,6 +35,7 @@ namespace DesktopGame
         [SerializeField] private XSitePost[] _posts;
 
         public XSiteProfile LocalProfile => FindProfile(_localProfileId);
+        public IReadOnlyList<XSiteProfile> Profiles => _profiles;
         public IReadOnlyList<XSitePost> Posts => _posts;
 
         public XSiteProfile FindProfile(string id)

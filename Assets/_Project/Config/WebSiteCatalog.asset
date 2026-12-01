@@ -22,12 +22,24 @@ MonoBehaviour:
     - http://desk.local
     _body: "\u4ECE\u9996\u9875\u65B0\u95FB\u8FDB\u5165\u7F51\u9875\uFF0C\u6216\u5728\u5730\u5740\u680F\u8F93\u5165\u7F51\u5740\u548C\u62A5\u9053\u4E2D\u7684\u5B8C\u6574\u5173\u952E\u8BCD\u3002"
     _links:
+    - _label: "\u8FDB\u5165\u4ECA\u65E5\u65B0\u95FB"
+      _target: desk.local/news/home
     - _label: "\u6253\u5F00\u7D20\u6750\u6E2F"
       _target: www.fileharbor.com
     - _label: "\u7A97\u8FB9\u624B\u8BB0 \xB7 \u4E2A\u4EBA\u535A\u5BA2"
       _target: www.inkwindow.com
     _pagePrefab: {fileID: 0}
   _pages:
+  - _url: desk.local/news/home
+    _title: "\u4ECA\u65E5\u65B0\u95FB"
+    _aliases:
+    - "\u4ECA\u65E5\u65B0\u95FB"
+    - https://desk.local/news/home
+    - http://desk.local/news/home
+    - desk.local/news/home/
+    _body:
+    _links: []
+    _pagePrefab: {fileID: 100040, guid: 10c08d5d14eb4c10aef08e63c3c0326c, type: 3}
   - _url: desk.local/news
     _title: "\u65E7\u57CE\u533A\u591C\u95F4\u7535\u53F0\u6062\u590D\u64AD\u62A5"
     _aliases:
@@ -44,7 +56,7 @@ MonoBehaviour:
       _target: desk.local/downloads
     - _label: "\u6253\u5F00\u9891\u6BB5\u6821\u9A8C\u7EC8\u7AEF"
       _target: desk.local/game
-    _pagePrefab: {fileID: 0}
+    _pagePrefab: {fileID: 100040, guid: 10c08d5d14eb4c10aef08e63c3c0326c, type: 3}
   - _url: desk.local/downloads
     _title: "\u7535\u53F0\u8D44\u6599\u4E0B\u8F7D"
     _aliases:
@@ -149,7 +161,7 @@ MonoBehaviour:
     _links: []
     _pagePrefab: {fileID: 1000010002, guid: 431b878c5f8e48fc8b3571c76343319e, type: 3}
   - _url: www.xdesk.com
-    _title: "X \xB7 \u9996\u9875"
+    _title: "X \xB7 \u4E3B\u9875"
     _aliases:
     - X
     - https://www.xdesk.com
@@ -159,6 +171,15 @@ MonoBehaviour:
     - https://www.inkwindow.com/x
     - http://www.inkwindow.com/x
     - www.inkwindow.com/x/
+    _body:
+    _links: []
+    _pagePrefab: {fileID: 1000020242, guid: ac093eb871c546beb285e3daf2e0f369, type: 3}
+  - _url: www.xdesk.com/following
+    _title: "X \xB7 \u5173\u6CE8\u5217\u8868"
+    _aliases:
+    - https://www.xdesk.com/following
+    - http://www.xdesk.com/following
+    - www.xdesk.com/following/
     _body:
     _links: []
     _pagePrefab: {fileID: 1000020242, guid: ac093eb871c546beb285e3daf2e0f369, type: 3}

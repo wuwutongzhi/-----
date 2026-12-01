@@ -1,0 +1,10 @@
+{
+    "name": "WWWeb.Editor",
+    "rootNamespace": "WWWeb.Editor",
+    "references": [
+        "WWWeb.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ]
+}
