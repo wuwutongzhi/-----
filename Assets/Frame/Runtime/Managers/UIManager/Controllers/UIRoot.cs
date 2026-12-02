@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace WWFrame.Managers.UIManager
 {
@@ -9,7 +10,8 @@ namespace WWFrame.Managers.UIManager
         [SerializeField] private RectTransform _pageLayer;
         [SerializeField] private RectTransform _belowOverlayLayer;
         [SerializeField] private RectTransform _aboveOverlayHudLayer;
-        [SerializeField] private RectTransform _desktopPetLayer;
+        [FormerlySerializedAs("_desktopPetLayer")]
+        [SerializeField] private RectTransform _aboveOverlayFloatingLayer;
         [SerializeField] private RectTransform _aboveOverlayWindowLayer;
         [SerializeField] private RectTransform _aboveOverlayDrawerLayer;
         [SerializeField] private RectTransform _modalLayer;
@@ -20,17 +22,17 @@ namespace WWFrame.Managers.UIManager
         internal RectTransform PageLayer => _pageLayer;
         internal RectTransform BelowOverlayLayer => _belowOverlayLayer;
         internal RectTransform AboveOverlayHudLayer => _aboveOverlayHudLayer;
-        internal RectTransform DesktopPetLayer
+        internal RectTransform AboveOverlayFloatingLayer
         {
             get
             {
-                if (_desktopPetLayer == null)
+                if (_aboveOverlayFloatingLayer == null)
                 {
-                    _desktopPetLayer = CreateLayer("[DesktopPet]", _aboveOverlayWindowLayer.parent);
-                    _desktopPetLayer.SetSiblingIndex(_aboveOverlayWindowLayer.GetSiblingIndex());
+                    _aboveOverlayFloatingLayer = CreateLayer("[Floating]", _aboveOverlayWindowLayer.parent);
+                    _aboveOverlayFloatingLayer.SetSiblingIndex(_aboveOverlayWindowLayer.GetSiblingIndex());
                 }
 
-                return _desktopPetLayer;
+                return _aboveOverlayFloatingLayer;
             }
         }
         internal RectTransform AboveOverlayWindowLayer => _aboveOverlayWindowLayer;

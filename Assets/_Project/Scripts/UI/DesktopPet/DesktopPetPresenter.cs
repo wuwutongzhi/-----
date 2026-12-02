@@ -13,7 +13,7 @@ namespace DesktopGame
     [UIPrefab("Game/UI/DesktopPet")]
     public sealed class DesktopPetPresenter : UIOverlayPresenter<DesktopPetView>
     {
-        public override UIOverlayArea Area => UIOverlayArea.DesktopPet;
+        public override UIOverlayArea Area => UIOverlayArea.Floating;
 
         [Inject] private PetWorldStage _petStage;
         [Inject] private DialogueService _dialogueService;
@@ -25,9 +25,7 @@ namespace DesktopGame
         [Inject] private DesktopPetGrowth _growth;
         [Inject] private DesktopOsOverlayHost _osOverlay;
         [Inject] private IUIManager _ui;
-        [Inject] private IObjectResolver _resolver;
-
-        private IEventBus _eventBus;
+        [Inject] private IEventBus _eventBus;
 
         private readonly List<UnityAction> _radialSlotListeners = new();
         private readonly List<UnityAction> _editorSlotListeners = new();
@@ -47,9 +45,6 @@ namespace DesktopGame
 
         protected override void OnBeforeShow()
         {
-            if (_eventBus == null && _resolver != null && _resolver.TryResolve(typeof(IEventBus), out var busObj))
-                _eventBus = busObj as IEventBus;
-
             View.ResetOverlays();
             View.SetSuppressed(_session != null && _session.IsStageFullscreen);
             _petStage.SetForm(_growth.ActiveForm);

@@ -1,13 +1,32 @@
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEditor;
+using UnityEngine;
 using WWCraft;
+using WWFrame.Managers.UIManager;
 using WWItem;
 
 namespace DesktopGame.Tests.Editor
 {
     public sealed class AssetSerializationIntegrityTests
     {
+        [Test]
+        public void DesktopUIRootPrefab_DeserializesFloatingLayerIntact()
+        {
+            const string path = "Assets/_Project/Prefabs/UI/DesktopScene/Desktop/DesktopUIRoot.prefab";
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            Assert.IsNotNull(prefab, $"Expected DesktopUIRoot prefab at '{path}'.");
+
+            var uiRoot = prefab.GetComponent<UIRoot>();
+            Assert.IsNotNull(uiRoot, "DesktopUIRoot prefab must contain UIRoot component.");
+
+            var field = typeof(UIRoot).GetField("_aboveOverlayFloatingLayer", BindingFlags.NonPublic | BindingFlags.Instance);
+            Assert.IsNotNull(field, "Expected _aboveOverlayFloatingLayer field on UIRoot.");
+
+            var layer = field.GetValue(uiRoot) as RectTransform;
+            Assert.IsNotNull(layer, "Serialized _aboveOverlayFloatingLayer reference must be preserved via [FormerlySerializedAs].");
+        }
         [Test]
         public void ItemCatalogAssets_DeserializeDesktopFilePayloadsIntact()
         {

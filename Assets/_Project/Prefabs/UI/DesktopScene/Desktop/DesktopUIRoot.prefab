@@ -44,7 +44,7 @@ PrefabInstance:
     m_TransformParent: {fileID: 0}
     m_Modifications:
     - target: {fileID: 607017899191751729, guid: 02cba8364bc7ac142a3574cb56dca6d4, type: 3}
-      propertyPath: _desktopPetLayer
+      propertyPath: _aboveOverlayFloatingLayer
       value: 
       objectReference: {fileID: 745535195237403471}
     - target: {fileID: 738786534850393964, guid: 02cba8364bc7ac142a3574cb56dca6d4, type: 3}

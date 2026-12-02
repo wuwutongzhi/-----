@@ -1,0 +1,63 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb281ee3bf0b054c82ac2347e9e782c, type: 3}
+  m_Name: MiniGame Local
+  m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
+  m_GroupName: MiniGame Local
+  m_GUID: f879ce0d740f606468bb795ed347fb68
+  m_SerializeEntries:
+  - m_GUID: 03de687184e39b449b653f05768fdab5
+    m_Address: Game/UI/MiniGame/OrchardSnake
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 0a7739737544fc54c8c33b7975b322a7
+    m_Address: Game/UI/MiniGame/MoonBalance
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 3066098a195a60b4ba9793f1ec350c30
+    m_Address: Game/UI/MiniGame/MemoryMatch
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 3b9b022f0f9ae35489719b751814fa7d
+    m_Address: Game/UI/MiniGame/PaperPlane
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 3c91ffcde3b37f544843861222129265
+    m_Address: Game/UI/MiniGame/RainyPostOffice
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 40cf5a5e9492a104b98ad9b6ca37209e
+    m_Address: Game/UI/MiniGame/AnimalMeadow
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c61bb4ba2ea96f24b943d11f463a6f83
+    m_Address: Game/UI/MiniGame/WhackAMole
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: cc59cd0f4f9d9664583594b54289ee92
+    m_Address: Game/UI/MiniGame/PastryCatch
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  m_ReadOnly: 0
+  m_Settings: {fileID: 11400000, guid: 3822848ad3938b24f92f7fb06a890597, type: 2}
+  m_SchemaSet:
+    m_Schemas:
+    - {fileID: 11400000, guid: 1fb5ac0650c21ac48ab80d9b0e3fa19b, type: 2}
+    - {fileID: 11400000, guid: 1a8fa04592d3d864d86ac35761f368d9, type: 2}

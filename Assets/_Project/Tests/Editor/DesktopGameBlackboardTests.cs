@@ -96,6 +96,8 @@ namespace DesktopGame.Tests.Editor
             Assert.AreEqual("WWChat", captured[0].Source);
             Assert.AreEqual("web.visit", captured[1].Key);
             Assert.AreEqual("WWWeb", captured[1].Source);
+
+            await UniTask.WaitUntil(() => _saveManager.PendingOperations == 0);
         });
     }
 }

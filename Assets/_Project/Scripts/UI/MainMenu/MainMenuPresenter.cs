@@ -12,17 +12,13 @@ namespace DesktopGame
     {
         [Inject] private ISceneNavigator _scenes;
         [Inject] private GameSaveManager _saveManager;
-        [Inject] private IObjectResolver _resolver;
+        [Inject] private IAudioService _audio;
         [Inject] private IUIManager _ui;
 
-        private IAudioService _audio;
         private bool _slotActionInProgress;
 
         protected override void OnBeforeShow()
         {
-            if (_audio == null && _resolver != null && _resolver.TryResolve(typeof(IAudioService), out var audioObj))
-                _audio = audioObj as IAudioService;
-
             View.SetButtonsInteractable(true);
             View.CloseAllModals();
 

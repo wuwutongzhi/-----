@@ -30,10 +30,8 @@ namespace DesktopGame
         [Inject] private ChatService _chatService;
         [Inject] private PetWorldStage _petStage;
         [Inject] private DesktopPetGrowth _petGrowth;
-        [Inject] private IObjectResolver _resolver;
-
-        private IAudioService _audio;
-        private DesktopThemeConfig _theme;
+        [Inject] private IAudioService _audio;
+        [Inject] private DesktopThemeConfig _theme;
         private int _lastChatUnreadCount;
         private SaveSlotPresenter _slotPicker;
         private int _slotListRequest;
@@ -47,14 +45,6 @@ namespace DesktopGame
 
         protected override void OnBeforeShow()
         {
-            if (_resolver != null)
-            {
-                if (_audio == null && _resolver.TryResolve(typeof(IAudioService), out var audioObj))
-                    _audio = audioObj as IAudioService;
-                if (_theme == null && _resolver.TryResolve(typeof(DesktopThemeConfig), out var themeObj))
-                    _theme = themeObj as DesktopThemeConfig;
-            }
-
             View.SetTheme(_theme);
             if (_petState != null)
                 _petState.PetGrowthChanged += RefreshPetWallpaper;

@@ -2,7 +2,11 @@
     "name": "DesktopGame.MiniGame",
     "rootNamespace": "MiniGames",
     "references": [
-        "Unity.TextMeshPro"
+        "Unity.TextMeshPro",
+        "Unity.InputSystem",
+        "UniTask",
+        "VContainer",
+        "WWFrame"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

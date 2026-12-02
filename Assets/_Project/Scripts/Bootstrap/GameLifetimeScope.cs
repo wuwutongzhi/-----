@@ -17,6 +17,9 @@ namespace DesktopGame
         [SerializeField] private EventCatalog _eventCatalog;
         [SerializeField] private SceneTransitionOverlay _transitionOverlayPrefab;
 
+        private DesktopThemeConfig _fallbackTheme;
+        private DesktopMediaCatalog _fallbackMedia;
+
         internal static void RegisterDomainEventBrokers(IContainerBuilder builder, MessagePipeOptions options)
         {
             builder.RegisterMessageBroker<PetArchiveFedEvent>(options);
@@ -81,10 +84,34 @@ namespace DesktopGame
                 builder.RegisterInstance(_audioDatabase);
             builder.Register<IAudioService>(_ => new AudioService(_audioDatabase), Lifetime.Singleton);
 
-            if (_desktopTheme != null)
-                builder.RegisterInstance(_desktopTheme);
-            if (_mediaCatalog != null)
-                builder.RegisterInstance(_mediaCatalog);
+            var theme = _desktopTheme != null
+                ? _desktopTheme
+                : (_fallbackTheme = ScriptableObject.CreateInstance<DesktopThemeConfig>());
+            builder.RegisterInstance(theme);
+
+            var media = _mediaCatalog != null
+                ? _mediaCatalog
+                : (_fallbackMedia = ScriptableObject.CreateInstance<DesktopMediaCatalog>());
+            builder.RegisterInstance(media);
+        }
+
+        protected override void OnDestroy()
+        {
+            base.OnDestroy();
+            DestroyFallback(_fallbackTheme);
+            _fallbackTheme = null;
+            DestroyFallback(_fallbackMedia);
+            _fallbackMedia = null;
+        }
+
+        private static void DestroyFallback(Object obj)
+        {
+            if (obj == null)
+                return;
+            if (Application.isPlaying)
+                Destroy(obj);
+            else
+                DestroyImmediate(obj);
         }
     }
 }

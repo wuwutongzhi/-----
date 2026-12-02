@@ -15,6 +15,7 @@ namespace DesktopGame
         [Inject] private WebSiteCatalog _catalog;
         [Inject] private BrowserHistoryStore _historyStore;
         [Inject] private DesktopNetworkService _network;
+        [Inject] private IWebExternalContext _externalContext;
 
         private WebBrowserSession _session;
         private string _initialTarget;
@@ -31,10 +32,7 @@ namespace DesktopGame
         {
             base.OnBeforeShow();
             View.RectTransform.anchoredPosition += _offset;
-            IWebExternalContext externalContext = null;
-            if (_resolver != null && _resolver.TryResolve(typeof(IWebExternalContext), out var ctxObj))
-                externalContext = ctxObj as IWebExternalContext;
-            _session = new WebBrowserSession(_catalog, externalContext);
+            _session = new WebBrowserSession(_catalog, _externalContext);
             _minimized = false;
             var browser = View.Browser;
             browser.Back.onClick.AddListener(Back);

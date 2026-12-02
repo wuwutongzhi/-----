@@ -32,9 +32,15 @@ namespace DesktopGame
         [SerializeField] private DesktopThemeConfig _fallbackDesktopTheme;
         [SerializeField] private DesktopMediaCatalog _fallbackMediaCatalog;
 
+        private DesktopThemeConfig _runtimeFallbackTheme;
+        private DesktopMediaCatalog _runtimeFallbackMedia;
+
+        private bool HasParentService<T>() =>
+            Parent != null && Parent.Container != null && Parent.Container.TryResolve(typeof(T), out _);
+
         protected override void Configure(IContainerBuilder builder)
         {
-            if (Parent == null || Parent.Container == null || !Parent.Container.TryResolve(typeof(IEventBus), out _))
+            if (!HasParentService<IEventBus>())
             {
                 var mpOptions = builder.RegisterWWEvent(_fallbackEventCatalog);
                 GameLifetimeScope.RegisterDomainEventBrokers(builder, mpOptions);
@@ -53,22 +59,27 @@ namespace DesktopGame
             builder.Register(_ => new DesktopCursorService(_cursorCatalog), Lifetime.Scoped);
             builder.RegisterBuildCallback(container => container.Resolve<DesktopCursorService>());
 
-            if (Parent == null)
+            if (!HasParentService<IAudioService>())
             {
                 if (_fallbackAudioDatabase != null)
                     builder.RegisterInstance(_fallbackAudioDatabase);
                 builder.Register<IAudioService>(_ => new AudioService(_fallbackAudioDatabase), Lifetime.Scoped);
-                if (_fallbackDesktopTheme != null)
-                    builder.RegisterInstance(_fallbackDesktopTheme);
-                if (_fallbackMediaCatalog != null)
-                    builder.RegisterInstance(_fallbackMediaCatalog);
             }
-            else
+
+            if (!HasParentService<DesktopThemeConfig>())
             {
-                if (_fallbackDesktopTheme != null && (Parent.Container == null || !Parent.Container.TryResolve(typeof(DesktopThemeConfig), out _)))
-                    builder.RegisterInstance(_fallbackDesktopTheme);
-                if (_fallbackMediaCatalog != null && (Parent.Container == null || !Parent.Container.TryResolve(typeof(DesktopMediaCatalog), out _)))
-                    builder.RegisterInstance(_fallbackMediaCatalog);
+                var theme = _fallbackDesktopTheme != null
+                    ? _fallbackDesktopTheme
+                    : (_runtimeFallbackTheme = ScriptableObject.CreateInstance<DesktopThemeConfig>());
+                builder.RegisterInstance(theme);
+            }
+
+            if (!HasParentService<DesktopMediaCatalog>())
+            {
+                var media = _fallbackMediaCatalog != null
+                    ? _fallbackMediaCatalog
+                    : (_runtimeFallbackMedia = ScriptableObject.CreateInstance<DesktopMediaCatalog>());
+                builder.RegisterInstance(media);
             }
 
             if (_itemCatalog != null)
@@ -80,30 +91,20 @@ namespace DesktopGame
             if (craftService != null)
                 builder.RegisterInstance(craftService);
 
-            builder.Register(container =>
-            {
-                container.TryResolve(typeof(IEventBus), out var busObj);
-                return new DesktopPackService(
-                    container.Resolve<ComputerFileSystemStore>(),
-                    _itemCatalog,
-                    _craftDatabase,
-                    craftService,
-                    busObj as IEventBus);
-            }, Lifetime.Scoped);
+            builder.Register(container => new DesktopPackService(
+                container.Resolve<ComputerFileSystemStore>(),
+                _itemCatalog,
+                _craftDatabase,
+                craftService,
+                container.Resolve<IEventBus>()), Lifetime.Scoped);
 
-            builder.Register(container =>
-            {
-                container.TryResolve(typeof(DesktopThemeConfig), out var themeObj);
-                container.TryResolve(typeof(IAudioService), out var audioObj);
-                container.TryResolve(typeof(DesktopMediaCatalog), out var mediaObj);
-                return new DesktopOsOverlayHost(
-                    container.Resolve<ComputerFileSystemStore>(),
-                    container.Resolve<IUIManager>(),
-                    container.Resolve<DesktopPackService>(),
-                    themeObj as DesktopThemeConfig,
-                    audioObj as IAudioService,
-                    mediaObj as DesktopMediaCatalog);
-            }, Lifetime.Scoped);
+            builder.Register(container => new DesktopOsOverlayHost(
+                container.Resolve<ComputerFileSystemStore>(),
+                container.Resolve<IUIManager>(),
+                container.Resolve<DesktopPackService>(),
+                container.Resolve<DesktopThemeConfig>(),
+                container.Resolve<IAudioService>(),
+                container.Resolve<DesktopMediaCatalog>()), Lifetime.Scoped);
 
             if (_cursorCatalog != null)
                 builder.RegisterInstance(_cursorCatalog);
@@ -145,10 +146,8 @@ namespace DesktopGame
                 if (_petStage != null)
                 {
                     builder.Register(container =>
-                    {
-                        container.TryResolve(typeof(IAudioService), out var audioObj);
-                        return new VivianDialogueActor(_petStage, resolvedVivian, audioObj as IAudioService);
-                    }, Lifetime.Scoped).As<IDialogueActor>().AsSelf();
+                        new VivianDialogueActor(_petStage, resolvedVivian, container.Resolve<IAudioService>()),
+                        Lifetime.Scoped).As<IDialogueActor>().AsSelf();
                 }
             }
 
@@ -163,8 +162,39 @@ namespace DesktopGame
                 builder.RegisterEntryPoint<ChatServiceRuntimeDriver>();
             }
 
-            builder.RegisterEntryPoint<DesktopEventBridge>();
+            builder.RegisterEntryPoint(container =>
+            {
+                DialogueService dlg = _vivianDialogueDatabase != null ? container.Resolve<DialogueService>() : null;
+                ChatService chat = _vivianChatDatabase != null ? container.Resolve<ChatService>() : null;
+                return new DesktopEventBridge(
+                    container.Resolve<IEventBus>(),
+                    container.Resolve<IMutableStateBlackboard>(),
+                    container.Resolve<StoryProgressService>(),
+                    dlg,
+                    resolvedVivian,
+                    chat,
+                    _petStage);
+            }, Lifetime.Scoped);
             builder.RegisterEntryPoint<DesktopStartup>();
+        }
+
+        protected override void OnDestroy()
+        {
+            base.OnDestroy();
+            DestroyFallback(_runtimeFallbackTheme);
+            _runtimeFallbackTheme = null;
+            DestroyFallback(_runtimeFallbackMedia);
+            _runtimeFallbackMedia = null;
+        }
+
+        private static void DestroyFallback(UnityEngine.Object obj)
+        {
+            if (obj == null)
+                return;
+            if (Application.isPlaying)
+                Destroy(obj);
+            else
+                DestroyImmediate(obj);
         }
     }
 

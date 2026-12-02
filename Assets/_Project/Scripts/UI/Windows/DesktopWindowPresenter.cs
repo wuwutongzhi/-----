@@ -6,10 +6,9 @@ namespace DesktopGame
 {
     public abstract class DesktopWindowPresenter<TView> : UIWindowPresenter<TView> where TView : DesktopWindowView
     {
-        [Inject] private IObjectResolver _windowResolver;
-
-        private IAudioService _windowAudio;
-        private DesktopThemeConfig _windowTheme;
+        [Inject] private DesktopSession _windowSession;
+        [Inject] private IAudioService _windowAudio;
+        [Inject] private DesktopThemeConfig _windowTheme;
         private bool _shown;
 
         protected IAudioService WindowAudio => _windowAudio;
@@ -17,9 +16,8 @@ namespace DesktopGame
 
         protected override void OnBeforeShow()
         {
-            ResolveOptionalWindowServices();
-            if (_windowResolver != null && _windowResolver.TryResolve(typeof(DesktopSession), out var session))
-                View.SetTaskbar(((DesktopSession)session).Taskbar);
+            if (_windowSession != null)
+                View.SetTaskbar(_windowSession.Taskbar);
             View.ApplyThemeChrome(_windowTheme);
             View.ResetWindow();
             _windowAudio?.Play(DesktopAudioKeys.UiClick);
@@ -74,17 +72,6 @@ namespace DesktopGame
         {
             _windowAudio?.Play(DesktopAudioKeys.UiClick);
             View.SetVisible(false);
-        }
-
-        private void ResolveOptionalWindowServices()
-        {
-            if (_windowResolver == null)
-                return;
-
-            if (_windowAudio == null && _windowResolver.TryResolve(typeof(IAudioService), out var audioObj))
-                _windowAudio = audioObj as IAudioService;
-            if (_windowTheme == null && _windowResolver.TryResolve(typeof(DesktopThemeConfig), out var themeObj))
-                _windowTheme = themeObj as DesktopThemeConfig;
         }
     }
 }

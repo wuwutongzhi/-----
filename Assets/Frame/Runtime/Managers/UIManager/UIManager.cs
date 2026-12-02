@@ -149,7 +149,7 @@ namespace WWFrame.Managers.UIManager
             var layer = above ? area switch
             {
                 UIOverlayArea.HUD => _root.AboveOverlayHudLayer,
-                UIOverlayArea.DesktopPet => _root.DesktopPetLayer,
+                UIOverlayArea.Floating => _root.AboveOverlayFloatingLayer,
                 UIOverlayArea.Drawer => _root.AboveOverlayDrawerLayer,
                 _ => _root.AboveOverlayWindowLayer
             } : _root.BelowOverlayLayer;

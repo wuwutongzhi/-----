@@ -1,6 +1,5 @@
 using System;
 using Cysharp.Threading.Tasks;
-using VContainer;
 using VContainer.Unity;
 using WWChat;
 using WWDialogue;
@@ -22,34 +21,26 @@ namespace DesktopGame
         private readonly DialogueCharacter _vivianCharacter;
         private readonly ChatService _chatService;
         private readonly PetWorldStage _petStage;
-        private readonly IObjectResolver _resolver;
 
         private IDisposable _signalSubscription;
         private bool _disposed;
 
-        [Inject]
         public DesktopEventBridge(
             IEventBus eventBus,
             IMutableStateBlackboard blackboard,
             StoryProgressService storyProgress = null,
-            IObjectResolver resolver = null,
+            DialogueService dialogueService = null,
+            DialogueCharacter vivianCharacter = null,
+            ChatService chatService = null,
             PetWorldStage petStage = null)
         {
             _eventBus = eventBus;
             _blackboard = blackboard;
             _storyProgress = storyProgress;
-            _resolver = resolver;
+            _dialogueService = dialogueService;
+            _vivianCharacter = vivianCharacter;
+            _chatService = chatService;
             _petStage = petStage;
-
-            if (_resolver != null)
-            {
-                if (_resolver.TryResolve(typeof(DialogueService), out var dlgObj))
-                    _dialogueService = dlgObj as DialogueService;
-                if (_resolver.TryResolve(typeof(DialogueCharacter), out var charObj))
-                    _vivianCharacter = charObj as DialogueCharacter;
-                if (_resolver.TryResolve(typeof(ChatService), out var chatObj))
-                    _chatService = chatObj as ChatService;
-            }
         }
 
         public void Start()
