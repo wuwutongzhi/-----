@@ -33,7 +33,7 @@ namespace WWItem.Editor
         private Button _validate;
         private Button _locate;
 
-        [MenuItem("Tools/WWItem/物品编辑器")]
+        [MenuItem("WW/Item/物品编辑器", false, 100)]
         public static void Open()
         {
             var window = GetWindow<ItemCatalogWindow>("WWItem 物品编辑器");

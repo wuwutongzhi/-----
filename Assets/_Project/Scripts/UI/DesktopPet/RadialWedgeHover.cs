@@ -8,13 +8,15 @@ namespace DesktopGame
     /// Subtle hover feedback + tooltip emitter for each curved wedge of the hollow radial wheel.
     /// Smoothly scales the upright icon/content child on hover without disturbing the wedge raycast geometry.
     /// </summary>
-    public sealed class RadialWedgeHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+    public sealed class RadialWedgeHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler,
+        ISelectHandler, IDeselectHandler
     {
         [SerializeField] private RectTransform _contentTarget;
         [SerializeField] private string _tooltipText;
         [SerializeField] private float _hoverScale = 1.12f;
 
         private bool _hovered;
+        private bool _selected;
         private float _scaleCurrent = 1f;
 
         public event Action<string> HoverEntered;
@@ -36,6 +38,7 @@ namespace DesktopGame
         private void OnDisable()
         {
             _hovered = false;
+            _selected = false;
             _scaleCurrent = 1f;
             if (_contentTarget != null)
                 _contentTarget.localScale = Vector3.one;
@@ -51,7 +54,22 @@ namespace DesktopGame
         public void OnPointerExit(PointerEventData eventData)
         {
             _hovered = false;
-            HoverExited?.Invoke();
+            if (!_selected)
+                HoverExited?.Invoke();
+        }
+
+        public void OnSelect(BaseEventData eventData)
+        {
+            _selected = true;
+            if (!string.IsNullOrEmpty(_tooltipText))
+                HoverEntered?.Invoke(_tooltipText);
+        }
+
+        public void OnDeselect(BaseEventData eventData)
+        {
+            _selected = false;
+            if (!_hovered)
+                HoverExited?.Invoke();
         }
 
         private void Update()
@@ -59,7 +77,7 @@ namespace DesktopGame
             if (_contentTarget == null)
                 return;
 
-            float target = _hovered ? _hoverScale : 1f;
+            float target = _hovered || _selected ? _hoverScale : 1f;
             if (Mathf.Abs(_scaleCurrent - target) < 0.001f)
                 return;
 

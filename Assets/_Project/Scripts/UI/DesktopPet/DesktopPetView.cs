@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using WWFrame.Managers.UIManager;
@@ -93,6 +94,8 @@ namespace DesktopGame
         private DesktopPetCompactMenu _compactMenu;
         private PetFormUiStyle _presentationStyle;
         private float _bubbleScale = 1f;
+        private Transform _menuFocusRoot;
+        private GameObject _previousMenuSelection;
 
         private static readonly Color OsNavy = new(0.102f, 0.188f, 0.294f, 1f);
         private static readonly Color OsTextDark = new(0.090f, 0.188f, 0.290f, 1f);
@@ -156,6 +159,8 @@ namespace DesktopGame
         {
             UnbindHoverTooltips();
         }
+
+        private void OnDisable() => RestoreMenuFocus();
 
         private void Update()
         {
@@ -324,6 +329,9 @@ namespace DesktopGame
             {
                 if (_radialSlotLabels[i] != null)
                     _radialSlotLabels[i].text = labels[i];
+                if (_radialSlotButtons != null && i < _radialSlotButtons.Length && _radialSlotButtons[i] != null &&
+                    _radialSlotButtons[i].TryGetComponent<RadialWedgeHover>(out var wedge))
+                    wedge.TooltipText = labels[i];
             }
         }
 
@@ -377,6 +385,9 @@ namespace DesktopGame
 
         public void ShowRadialMenu(Vector2 screenPoint)
         {
+            if (_radialMenu == null)
+                return;
+
             BindHoverTooltips();
             HideCompactMenu();
             HideAllSubPanels();
@@ -384,9 +395,6 @@ namespace DesktopGame
 
             if (_menuBackdrop != null)
                 _menuBackdrop.gameObject.SetActive(true);
-            if (_radialMenu == null)
-                return;
-
             _radialMenu.gameObject.SetActive(true);
             SetRadialLevel(showActionSubWheel: false);
 
@@ -449,6 +457,62 @@ namespace DesktopGame
                 _radialMainWheel.SetActive(!showActionSubWheel);
             if (_radialActionWheel != null)
                 _radialActionWheel.SetActive(showActionSubWheel);
+
+            var wheel = showActionSubWheel ? _radialActionWheel : _radialMainWheel;
+            if (IsRadialVisible && wheel != null)
+                FocusRadialWheel(wheel, showActionSubWheel ? null : _mainActionWedge);
+        }
+
+        private void FocusRadialWheel(GameObject wheel, Button preferred)
+        {
+            var available = new List<Button>(wheel.GetComponentsInChildren<Button>());
+            available.RemoveAll(button => !button.IsActive() || !button.IsInteractable());
+            available.Sort((left, right) => ClockwiseAngle(left).CompareTo(ClockwiseAngle(right)));
+            for (int i = 0; i < available.Count; i++)
+            {
+                var prev = available[(i + available.Count - 1) % available.Count];
+                var next = available[(i + 1) % available.Count];
+                available[i].navigation = new Navigation
+                {
+                    mode = Navigation.Mode.Explicit,
+                    selectOnUp = prev,
+                    selectOnLeft = prev,
+                    selectOnDown = next,
+                    selectOnRight = next
+                };
+            }
+
+            FocusMenu(wheel.transform, available.Contains(preferred) ? preferred :
+                available.Count > 0 ? available[0] : null);
+        }
+
+        private static float ClockwiseAngle(Button button) => Mathf.Repeat(-button.transform.localEulerAngles.z, 360f);
+
+        private void FocusMenu(Transform root, Button next)
+        {
+            var events = EventSystem.current;
+            if (events == null)
+                return;
+
+            if (_menuFocusRoot == null)
+                _previousMenuSelection = events.currentSelectedGameObject;
+            _menuFocusRoot = root;
+            events.SetSelectedGameObject(next != null ? next.gameObject : null);
+        }
+
+        private void RestoreMenuFocus()
+        {
+            var root = _menuFocusRoot;
+            var previous = _previousMenuSelection;
+            _menuFocusRoot = null;
+            _previousMenuSelection = null;
+            var events = EventSystem.current;
+            if (root == null || events == null)
+                return;
+
+            var current = events.currentSelectedGameObject;
+            if (current == null || current.transform.IsChildOf(root))
+                events.SetSelectedGameObject(previous != null && previous.activeInHierarchy ? previous : null);
         }
 
         public void HideRadialMenu()
@@ -456,8 +520,7 @@ namespace DesktopGame
             HideTooltip();
             if (_radialMenu != null)
                 _radialMenu.gameObject.SetActive(false);
-            if (_menuBackdrop != null && !IsAnySubPanelVisible)
-                _menuBackdrop.gameObject.SetActive(false);
+            SyncBackdrop();
         }
 
         public void ShowRadialEditor(string modeHint)
@@ -471,7 +534,10 @@ namespace DesktopGame
             if (_editorModeHint != null)
                 _editorModeHint.text = modeHint;
             if (_radialEditorPanel != null)
+            {
                 _radialEditorPanel.SetActive(true);
+                FocusMenu(_radialEditorPanel.transform, _editorClose);
+            }
         }
 
         public void HideRadialEditor()
@@ -490,7 +556,10 @@ namespace DesktopGame
             if (_menuBackdrop != null)
                 _menuBackdrop.gameObject.SetActive(true);
             if (_outfitPanel != null)
+            {
                 _outfitPanel.SetActive(true);
+                FocusMenu(_outfitPanel.transform, _outfitClose);
+            }
         }
 
         public void HideOutfitPanel()
@@ -509,7 +578,10 @@ namespace DesktopGame
             if (_menuBackdrop != null)
                 _menuBackdrop.gameObject.SetActive(true);
             if (_settingsPanel != null)
+            {
                 _settingsPanel.SetActive(true);
+                FocusMenu(_settingsPanel.transform, _settingsClose);
+            }
         }
 
         public void HideSettingsPanel()
@@ -535,13 +607,16 @@ namespace DesktopGame
             if (_radialEditorPanel != null) _radialEditorPanel.SetActive(false);
             if (_outfitPanel != null) _outfitPanel.SetActive(false);
             if (_settingsPanel != null) _settingsPanel.SetActive(false);
-            if (_menuBackdrop != null) _menuBackdrop.gameObject.SetActive(false);
+            SyncBackdrop();
         }
 
         private void SyncBackdrop()
         {
-            if (_menuBackdrop != null && !IsRadialVisible && !IsCompactMenuVisible && !IsAnySubPanelVisible)
+            if (IsRadialVisible || IsCompactMenuVisible || IsAnySubPanelVisible)
+                return;
+            if (_menuBackdrop != null)
                 _menuBackdrop.gameObject.SetActive(false);
+            RestoreMenuFocus();
         }
 
         public void UpdateEditorSlotPreview(IReadOnlyList<string> slotActionIds)

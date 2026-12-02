@@ -20,7 +20,7 @@ namespace DesktopGame.Editor
         protected override bool ShowBodyLinks => false;
         protected override bool CanReorder => false;
 
-        [MenuItem("web/随笔", false, 22)]
+        [MenuItem("DesktopGame/网页内容/随笔", false, 102)]
         private static void Open() => OpenWindow<InkWindowEditor>("窗边手记编辑器");
 
         protected override bool Includes(SerializedProperty row) => At(row, "_pagePrefab").objectReferenceValue is InkWindowArticlePage;

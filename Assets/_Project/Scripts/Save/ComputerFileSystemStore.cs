@@ -283,6 +283,15 @@ namespace DesktopGame
         public const string DownloadsId = "downloads";
         public const int BuiltInDesktopIconCount = 8;
         private const string DemoPetArchiveId = "demo_desktop_zip";
+        internal const string PetGuideFileId = "pet_readme";
+        private const string LegacyPetGuideText = "双击桌面上的「桌宠」图标即可召唤薇薇安。\n右键桌宠可打开轮盘菜单切换动作、服装与设置。\n\n桌面网络：desk.local\n按住 Ctrl 单击网址，或右键选择「打开链接」。";
+        private const string PetGuideText = "双击桌面上的「桌宠」图标召唤薇薇安。把 ZIP 拖到她身上，看看她会学到什么。\n" +
+            "右键打开她当前形态的菜单。进化到 3D 后，按住右键拖动可以换个角度看。\n\n" +
+            "打包方法：把配方里的文件放进同一个空文件夹，再右键打包。\n" +
+            "像素萌芽：文档里的薇薇安纪念照。\n招呼记录：文档里的便笺。\n节拍练习：下载里的动作练习。\n" +
+            "数列侦探：便笺 + 薇薇安纪念照。\n薇薇安驱动礼盒：薇薇安模型 + 发光驱动脚本。\n" +
+            "夜色壁纸：薇薇安纪念照 + 发光驱动脚本。\n海岸衣装：把下载里的神秘附件改为 .img，再和发光驱动脚本一起打包。\n\n" +
+            "桌面网络：desk.local\n按住 Ctrl 单击网址，或右键选择「打开链接」。";
 
         public const string ImageKeyVivianSwimsuit = "vivian_swimsuit";
         public const string ImageKeyVivianCombat = "vivian_combat";
@@ -1517,6 +1526,9 @@ namespace DesktopGame
                     copy.Extension = ComputerFileExtensions.NormalizeExtension(
                         string.IsNullOrWhiteSpace(copy.Extension) ? ComputerFileExtensions.Txt : copy.Extension);
                     MigrateLegacyItemIds(copy);
+                    if (id == PetGuideFileId && copy.IsBuiltIn && !copy.IsCorrupted &&
+                        copy.Extension == ComputerFileExtensions.Txt && copy.TextContent == LegacyPetGuideText)
+                        copy.TextContent = PetGuideText;
                     _files.Add(copy);
                 }
             }
@@ -1597,18 +1609,12 @@ namespace DesktopGame
                 },
                 new()
                 {
-                    Id = "pet_readme",
+                    Id = PetGuideFileId,
                     ParentId = DownloadsId,
                     BaseName = "桌宠说明",
                     Extension = ComputerFileExtensions.Txt,
                     IsBuiltIn = true,
-                    TextContent = "双击桌面上的「桌宠」图标召唤薇薇安。把 ZIP 拖到她身上，看看她会学到什么。\n" +
-                        "右键打开她当前形态的菜单。进化到 3D 后，按住右键拖动可以换个角度看。\n\n" +
-                        "打包方法：把配方里的文件放进同一个空文件夹，再右键打包。\n" +
-                        "像素萌芽：文档里的薇薇安纪念照。\n招呼记录：文档里的便笺。\n节拍练习：下载里的动作练习。\n" +
-                        "数列侦探：便笺 + 薇薇安纪念照。\n薇薇安驱动礼盒：薇薇安模型 + 发光驱动脚本。\n" +
-                        "夜色壁纸：薇薇安纪念照 + 发光驱动脚本。\n海岸衣装：把下载里的神秘附件改为 .img，再和发光驱动脚本一起打包。\n\n" +
-                        "桌面网络：desk.local\n按住 Ctrl 单击网址，或右键选择「打开链接」。"
+                    TextContent = PetGuideText
                 },
                 new()
                 {

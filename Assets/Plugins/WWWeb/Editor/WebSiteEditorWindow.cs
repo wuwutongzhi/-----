@@ -31,7 +31,7 @@ namespace WWWeb.Editor
         private int _pageCount;
         private bool _showDiagnostics;
 
-        [MenuItem("web/站点编辑器", false, 0)]
+        [MenuItem("WW/Web/站点编辑器", false, 30)]
         public static void Open() => Open(Selection.activeObject as WebSiteCatalog);
 
         private static void Open(WebSiteCatalog catalog)

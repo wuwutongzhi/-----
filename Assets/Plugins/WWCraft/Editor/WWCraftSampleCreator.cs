@@ -6,7 +6,7 @@ namespace WWCraft.Editor
 {
     public static class WWCraftSampleCreator
     {
-        [MenuItem("Tools/WWCraft/创建综合示例库 (装备打造 + 自动升星 + 肉鸽天赋结算)")]
+        [MenuItem("WW/Craft/示例/创建综合示例库 (装备打造 + 自动升星 + 肉鸽天赋结算)", false, 119)]
         public static void CreateComprehensiveSample()
         {
             string path = EditorUtility.SaveFilePanelInProject(

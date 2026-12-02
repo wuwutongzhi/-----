@@ -23,7 +23,7 @@ namespace DesktopGame.Editor
         private static WebSiteCatalog LoadCatalog() => AssetDatabase.LoadAssetAtPath<WebSiteCatalog>(SitePageEditor.CatalogPath);
         private static string AddressOf(string id) => XSitePage.ProfilePath + (id ?? string.Empty).ToLowerInvariant();
 
-        [MenuItem("web/X", false, 20)]
+        [MenuItem("DesktopGame/网页内容/X", false, 100)]
         private static void Open() => OpenWindow<XSiteEditor>("X 内容编辑器");
 
         protected override void DrawSummary(VisualElement container)

@@ -85,7 +85,7 @@ namespace WWChat.Editor
         private bool _pendingScrollToBottom;
         private bool _pendingFocusComposer;
 
-        [MenuItem("Tools/WWChat/聊天编辑器")]
+        [MenuItem("WW/Chat/聊天编辑器", false, 20)]
         public static void Open() => Open(Selection.activeObject as ChatDatabase);
 
         public static void Open(ChatDatabase database)

@@ -83,7 +83,7 @@ namespace WWDialogue.Editor
         private string _characterSearch = string.Empty;
         private string _entrySearch = string.Empty;
 
-        [MenuItem("Tools/WWDialogue/对话编辑器")]
+        [MenuItem("WW/Dialogue/对话编辑器", false, 10)]
         public static void Open()
         {
             Open(Selection.activeObject as DialogueDatabase);

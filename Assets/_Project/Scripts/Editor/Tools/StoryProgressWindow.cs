@@ -18,7 +18,7 @@ namespace DesktopGame.Editor
         private TextField _requiredMilestone;
         private HelpBox _previewResult;
 
-        [MenuItem("Tools/剧情/天数与进度")]
+        [MenuItem("DesktopGame/剧情/天数与进度", false, 20)]
         private static void Open() => GetWindow<StoryProgressWindow>("天数与进度");
 
         private void OnEnable() => EditorApplication.playModeStateChanged += OnPlayModeChanged;

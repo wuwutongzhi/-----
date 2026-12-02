@@ -5,7 +5,7 @@ namespace WWChat.Editor
 {
     internal static class ChatSampleGenerator
     {
-        [MenuItem("Tools/WWChat/创建示例聊天库 (私聊+群聊+3选1+表情包)")]
+        [MenuItem("WW/Chat/示例/创建示例聊天库 (私聊+群聊+3选1+表情包)", false, 29)]
         public static void CreateSampleDatabase()
         {
             string path = EditorUtility.SaveFilePanelInProject(

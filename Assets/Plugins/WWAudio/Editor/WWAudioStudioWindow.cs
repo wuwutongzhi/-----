@@ -86,7 +86,7 @@ namespace WWAudio.Editor
         private Vector2 _detailScroll;
         private List<AudioValidationIssue> _lastValidation;
 
-        [MenuItem("Tools/WWAudio/音频编辑器 (WWAudio Studio)")]
+        [MenuItem("WW/Audio/音频编辑器 (WWAudio Studio)", false, 200)]
         public static void OpenEmpty()
         {
             var win = GetWindow<WWAudioStudioWindow>("WWAudio Studio");

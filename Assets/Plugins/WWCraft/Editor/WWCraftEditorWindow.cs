@@ -46,7 +46,7 @@ namespace WWCraft.Editor
         private string _recipeGroupFilter = "全部";
         private string _materialCategoryFilter = "全部";
 
-        [MenuItem("Tools/WWCraft/合成编辑器 (WWCraft Studio)")]
+        [MenuItem("WW/Craft/合成编辑器 (WWCraft Studio)", false, 110)]
         public static void Open()
         {
             if (Selection.activeObject is CraftDatabase db)

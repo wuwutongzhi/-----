@@ -11,7 +11,7 @@ namespace WWShader.Editor
     /// </summary>
     public static class WWZZZSmoothNormalBaker
     {
-        [MenuItem("Tools/WWShader/ZZZ/Bake Smooth Normals To UV3 (Selected Meshes)")]
+        [MenuItem("WW/Shader/ZZZ/Bake Smooth Normals To UV3 (Selected Meshes)", false, 213)]
         public static void BakeSelected()
         {
             int count = 0;

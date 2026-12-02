@@ -16,7 +16,7 @@ namespace WWDialogue.Editor
         private VisualElement _settings;
         private VisualElement _results;
 
-        [MenuItem("Tools/WWDialogue/校验与试算")]
+        [MenuItem("WW/Dialogue/校验与试算", false, 11)]
         private static void OpenSelected() => Open(Selection.activeObject as DialogueDatabase);
 
         internal static void Open(DialogueDatabase database)

@@ -20,7 +20,7 @@ namespace DesktopGame.Editor
         protected override string NewKeyLabel => Tab == 0 ? base.NewKeyLabel : null;
         protected override bool CanReorder => Tab == 1;
 
-        [MenuItem("web/新闻", false, 23)]
+        [MenuItem("DesktopGame/网页内容/新闻", false, 103)]
         private static void Open() => OpenWindow<NewsSiteEditor>("今日新闻编辑器");
 
         protected override bool Includes(SerializedProperty row) => Tab == 1 || IsArticle(row);

@@ -39,10 +39,10 @@ namespace DesktopGame.Editor
         private Vector2 _navigationScroll;
         private Vector2 _scroll;
 
-        [MenuItem("Tools/桌宠/桌宠编辑器")]
+        [MenuItem("DesktopGame/养成/桌宠编辑器", false, 10)]
         private static void Open() => GetWindow<DesktopPetGrowthWindow>("桌宠编辑器");
 
-        [MenuItem("Tools/桌宠/投喂编辑器")]
+        [MenuItem("DesktopGame/养成/投喂编辑器", false, 11)]
         private static void OpenFeeding()
         {
             var window = GetWindow<DesktopPetGrowthWindow>("桌宠编辑器");

@@ -10,7 +10,7 @@ namespace DesktopGame.Editor
 {
     internal abstract class SiteContentEditor : EditorWindow
     {
-        private const string LayoutPath = "Assets/_Project/Scripts/Editor/Web/SiteContentEditor.uxml";
+        private const string LayoutPath = "Assets/_Project/Scripts/Editor/WWExtensions/WWWeb/SiteContentEditor.uxml";
 
         [SerializeField] private int _tab;
         [SerializeField] private int _selected = -1;

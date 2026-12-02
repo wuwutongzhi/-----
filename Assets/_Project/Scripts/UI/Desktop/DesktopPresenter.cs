@@ -249,7 +249,17 @@ namespace DesktopGame
             if (_osOverlay == null || builtInButton == null || !builtInButton.IsInteractable())
                 return;
 
-            _osOverlay.ShowContextMenu(screenPos, new OsContextMenuOption("打开", builtInButton.onClick.Invoke));
+            var open = new OsContextMenuOption("打开", builtInButton.onClick.Invoke);
+            if (builtInButton == View.Pet &&
+                _fileSystem.TryGetFile(ComputerFileSystemStore.PetGuideFileId, out var guide) &&
+                guide.Kind == ComputerFileKind.Text)
+            {
+                _osOverlay.ShowContextMenu(screenPos, open,
+                    new OsContextMenuOption("投喂与配方", () => OpenTextEditor(guide.Id)));
+                return;
+            }
+
+            _osOverlay.ShowContextMenu(screenPos, open);
         }
 
         private void RefreshAppVisibility() => View.UpdateAppVisibility(_apps);

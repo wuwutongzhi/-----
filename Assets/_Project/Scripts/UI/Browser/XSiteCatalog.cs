@@ -27,7 +27,7 @@ namespace DesktopGame
         [Min(0)] public int Likes;
     }
 
-    [CreateAssetMenu(menuName = "Desktop Game/Browser/X Site Catalog")]
+    [CreateAssetMenu(menuName = "DesktopGame/Browser/X Site Catalog")]
     public sealed class XSiteCatalog : ScriptableObject
     {
         [SerializeField] private string _localProfileId;

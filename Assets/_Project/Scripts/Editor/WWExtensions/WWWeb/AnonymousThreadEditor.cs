@@ -16,7 +16,7 @@ namespace DesktopGame.Editor
         protected override SerializedProperty Records => Data.FindProperty("_posts");
         protected override bool CanReorder => false;
 
-        [MenuItem("web/nmb", false, 21)]
+        [MenuItem("DesktopGame/网页内容/nmb", false, 101)]
         private static void Open() => OpenWindow<AnonymousThreadEditor>("nmb 匿名帖编辑器");
 
         protected override void DrawSummary(VisualElement container) => Field(container, Data.FindProperty("_board"), "板块");

@@ -17,7 +17,7 @@ namespace WWShader.Editor
     /// </summary>
     public static class WWZZZMaterialJsonImporter
     {
-        [MenuItem("Tools/WWShader/ZZZ/Generate Default 32^3 Character LUT Asset")]
+        [MenuItem("WW/Shader/ZZZ/Generate Default 32^3 Character LUT Asset", false, 210)]
         public static void GenerateDefaultLutAsset()
         {
             const string outputPath = "Assets/_Project/Art/Textures/Rendering/LUTs/ZZZ_DefaultWardrobeLUT_32.asset";
@@ -47,7 +47,7 @@ namespace WWShader.Editor
             return lut;
         }
 
-        [MenuItem("Tools/WWShader/ZZZ/Convert Selected Strip LUT (1024x32) To Texture3D")]
+        [MenuItem("WW/Shader/ZZZ/Convert Selected Strip LUT (1024x32) To Texture3D", false, 211)]
         public static void ConvertSelectedStripLut()
         {
             Texture2D strip = Selection.activeObject as Texture2D;
@@ -71,7 +71,7 @@ namespace WWShader.Editor
             Debug.Log($"[WWZZZ] Converted strip LUT to Texture3D: {outPath}");
         }
 
-        [MenuItem("Tools/WWShader/ZZZ/Import ZZZ Material JSON Folder...")]
+        [MenuItem("WW/Shader/ZZZ/Import ZZZ Material JSON Folder...", false, 212)]
         public static void ImportJsonFolderInteractive()
         {
             string jsonDir = EditorUtility.OpenFolderPanel("Select ZZZ Materials JSON Folder", Application.dataPath, "");

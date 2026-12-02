@@ -87,7 +87,7 @@ namespace WWSave.Editor
 
         private string DirectoryPath => string.IsNullOrEmpty(_customDirectory) ? SavePaths.DefaultDirectory : _customDirectory;
 
-        [MenuItem("Tools/WWSave/存档工作台")]
+        [MenuItem("WW/Save/存档工作台", false, 120)]
         private static void Open() => OpenWindow();
 
         public static void OpenDisk()
