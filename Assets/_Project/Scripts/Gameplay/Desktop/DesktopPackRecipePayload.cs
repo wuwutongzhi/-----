@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.Scripting.APIUpdating;
 using WWCraft;
 
 namespace DesktopGame
@@ -8,6 +9,7 @@ namespace DesktopGame
     /// DesktopGame-specific payload attached to a WWCraft CraftRecipe via [SerializeReference].
     /// Only holds packing metadata; pet reactions are decoupled and resolved solely by the produced .zip item.
     /// </summary>
+    [MovedFrom(false, "DesktopGame", "Assembly-CSharp", "DesktopPackRecipePayload")]
     [Serializable]
     public sealed class DesktopPackRecipePayload : CraftRecipePayload
     {

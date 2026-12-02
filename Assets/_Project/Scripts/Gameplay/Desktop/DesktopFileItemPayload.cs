@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Text;
 using System.Text.RegularExpressions;
 using UnityEngine;
+using UnityEngine.Scripting.APIUpdating;
 using UnityEngine.Video;
 using WWItem;
 
@@ -182,6 +183,7 @@ namespace DesktopGame
         }
     }
 
+    [MovedFrom(false, "DesktopGame", "Assembly-CSharp", "DesktopFileItemPayload")]
     [Serializable, DisplayName("桌面文件")]
     public sealed class DesktopFileItemPayload : ItemPayload
     {

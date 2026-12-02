@@ -1,0 +1,38 @@
+{
+    "name": "DesktopGame.Editor",
+    "rootNamespace": "DesktopGame.Editor",
+    "references": [
+        "DesktopGame.Runtime",
+        "WWFrame",
+        "WWAudio.Runtime",
+        "WWAudio.Editor",
+        "WWChat.Runtime",
+        "WWChat.Editor",
+        "WWCraft.Runtime",
+        "WWCraft.Editor",
+        "WWDialogue.Runtime",
+        "WWDialogue.Editor",
+        "WWEvent.Runtime",
+        "WWEvent.Editor",
+        "WWItem.Runtime",
+        "WWItem.Editor",
+        "WWSave.Runtime",
+        "WWSave.Editor",
+        "WWWeb.Runtime",
+        "WWWeb.Editor",
+        "VContainer",
+        "UniTask",
+        "Unity.TextMeshPro"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -1,0 +1,36 @@
+{
+    "name": "DesktopGame.Tests.Editor",
+    "rootNamespace": "DesktopGame.Tests.Editor",
+    "references": [
+        "DesktopGame.Runtime",
+        "DesktopGame.Editor",
+        "WWFrame",
+        "WWEvent.Runtime",
+        "WWItem.Runtime",
+        "WWCraft.Runtime",
+        "WWSave.Runtime",
+        "WWDialogue.Runtime",
+        "WWChat.Runtime",
+        "WWWeb.Runtime",
+        "UniTask",
+        "VContainer",
+        "MessagePipe",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
