@@ -7,6 +7,7 @@ using WWAudio;
 using WWChat;
 using WWCraft;
 using WWDialogue;
+using WWEvent;
 using WWFrame.Managers.UIManager;
 using WWItem;
 using WWWeb;
@@ -26,12 +27,19 @@ namespace DesktopGame
         [SerializeField] private ItemCatalog _itemCatalog;
         [SerializeField] private WebSiteCatalog _webSiteCatalog;
         [SerializeField] private DesktopCursorCatalog _cursorCatalog;
+        [SerializeField] private EventCatalog _fallbackEventCatalog;
         [SerializeField] private AudioDatabase _fallbackAudioDatabase;
         [SerializeField] private DesktopThemeConfig _fallbackDesktopTheme;
         [SerializeField] private DesktopMediaCatalog _fallbackMediaCatalog;
 
         protected override void Configure(IContainerBuilder builder)
         {
+            if (Parent == null || Parent.Container == null || !Parent.Container.TryResolve(typeof(IEventBus), out _))
+            {
+                var mpOptions = builder.RegisterWWEvent(_fallbackEventCatalog);
+                GameLifetimeScope.RegisterDomainEventBrokers(builder, mpOptions);
+            }
+
             builder.RegisterUIManager(_uiSettings);
             builder.Register<DesktopSession>(Lifetime.Scoped);
             if (_craftItemPetTest)
@@ -72,11 +80,16 @@ namespace DesktopGame
             if (craftService != null)
                 builder.RegisterInstance(craftService);
 
-            builder.Register(container => new DesktopPackService(
-                container.Resolve<ComputerFileSystemStore>(),
-                _itemCatalog,
-                _craftDatabase,
-                craftService), Lifetime.Scoped);
+            builder.Register(container =>
+            {
+                container.TryResolve(typeof(IEventBus), out var busObj);
+                return new DesktopPackService(
+                    container.Resolve<ComputerFileSystemStore>(),
+                    _itemCatalog,
+                    _craftDatabase,
+                    craftService,
+                    busObj as IEventBus);
+            }, Lifetime.Scoped);
 
             builder.Register(container =>
             {
@@ -100,11 +113,25 @@ namespace DesktopGame
             if (_stagePreview != null)
                 builder.RegisterComponent(_stagePreview);
 
-            var conditions = new DesktopPetDialogueConditions(_petStage);
-            builder.RegisterInstance(conditions).As<IDialogueConditions>().AsSelf();
+            builder.Register(container => new DesktopGameBlackboard(
+                    container.Resolve<StateBlackboard>(),
+                    container.Resolve<IEventBus>(),
+                    container.Resolve<PetStateStore>(),
+                    container.Resolve<DesktopPetGrowth>(),
+                    container.Resolve<StoryProgressService>(),
+                    container.Resolve<DesktopAppStore>(),
+                    _petStage), Lifetime.Scoped)
+                .As<IDialogueConditions>()
+                .As<IChatExternalContext>()
+                .As<IWebExternalContext>()
+                .AsSelf();
 
             if (_vivianDialogueDatabase != null)
-                builder.RegisterInstance(new DialogueService(_vivianDialogueDatabase, conditions));
+            {
+                builder.Register(container =>
+                    new DialogueService(_vivianDialogueDatabase, container.Resolve<IDialogueConditions>()),
+                    Lifetime.Scoped);
+            }
 
             var resolvedVivian = _vivianCharacter != null
                 ? _vivianCharacter
@@ -127,10 +154,16 @@ namespace DesktopGame
 
             if (_vivianChatDatabase != null)
             {
-                builder.RegisterInstance(new ChatService(_vivianChatDatabase) { AutoDeliverCheckInterval = 1f, AllowStampAnytime = true });
+                builder.Register(container =>
+                    new ChatService(_vivianChatDatabase, container.Resolve<IChatExternalContext>())
+                    {
+                        AutoDeliverCheckInterval = 1f,
+                        AllowStampAnytime = true
+                    }, Lifetime.Scoped);
                 builder.RegisterEntryPoint<ChatServiceRuntimeDriver>();
             }
 
+            builder.RegisterEntryPoint<DesktopEventBridge>();
             builder.RegisterEntryPoint<DesktopStartup>();
         }
     }

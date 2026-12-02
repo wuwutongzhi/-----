@@ -1,0 +1,221 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 85ba21b6b6af8574397d7851469daaaa, type: 3}
+  m_Name: DesktopEventCatalog
+  m_EditorClassIdentifier: WWEvent.Runtime::WWEvent.EventCatalog
+  _events:
+  - _key: pet.fed.zip_pixel_person
+    _displayName: "\u6295\u5582\uFF1A\u50CF\u7D20\u4EBA\u5F62\u538B\u7F29\u5305"
+    _category: "\u684C\u5BA0\u6295\u5582"
+    _kind: 0
+    _description: "\u6295\u5582 zip_pixel_person \u540E\u89E6\u53D1\uFF08\u901A\u5E38\u89E3\u9501\u50CF\u7D20\u4EBA\u5F62\uFF09\u3002"
+    _payloadSchema: fileId
+    _defaultTestPayload: test_zip_pixel_person
+  - _key: pet.fed.zip_first_words
+    _displayName: "\u6295\u5582\uFF1A\u521D\u58F0\u538B\u7F29\u5305"
+    _category: "\u684C\u5BA0\u6295\u5582"
+    _kind: 0
+    _description: "\u6295\u5582 zip_first_words \u540E\u89E6\u53D1\uFF08\u5B66\u4E60\u8BF4\u8BDD\uFF09\u3002"
+    _payloadSchema: fileId
+    _defaultTestPayload: test_zip_first_words
+  - _key: pet.fed.zip_rhythm
+    _displayName: "\u6295\u5582\uFF1A\u50CF\u7D20\u8282\u62CD\u538B\u7F29\u5305"
+    _category: "\u684C\u5BA0\u6295\u5582"
+    _kind: 0
+    _description: "\u6295\u5582 zip_rhythm \u540E\u89E6\u53D1\uFF08\u89E3\u9501\u57FA\u7840\u50CF\u7D20\u52A8\u4F5C\uFF09\u3002"
+    _payloadSchema: fileId
+    _defaultTestPayload: test_zip_rhythm
+  - _key: pet.fed.zip_number_game
+    _displayName: "\u6295\u5582\uFF1A\u6570\u5217\u6E38\u620F\u538B\u7F29\u5305"
+    _category: "\u684C\u5BA0\u6295\u5582"
+    _kind: 0
+    _description: "\u6295\u5582 zip_number_game \u540E\u89E6\u53D1\uFF08\u5B66\u4F1A\u6570\u5217\u4FA6\u63A2\u5C0F\u6E38\u620F\uFF09\u3002"
+    _payloadSchema: fileId
+    _defaultTestPayload: test_zip_number_game
+  - _key: pet.fed.zip_vivian_driver
+    _displayName: "\u6295\u5582\uFF1A\u8587\u8587\u5B89\u9A71\u52A8\u5305"
+    _category: "\u684C\u5BA0\u6295\u5582"
+    _kind: 0
+    _description: "\u6295\u5582 zip_vivian_driver \u540E\u89E6\u53D1\uFF08\u8FDB\u5316\u4E3A
+      3D \u8587\u8587\u5B89\uFF09\u3002"
+    _payloadSchema: fileId
+    _defaultTestPayload: test_zip_vivian_driver
+  - _key: pet.fed.zip_night_wallpaper
+    _displayName: "\u6295\u5582\uFF1A\u591C\u8272\u58C1\u7EB8\u5305"
+    _category: "\u684C\u5BA0\u6295\u5582"
+    _kind: 0
+    _description: "\u6295\u5582 zip_night_wallpaper \u540E\u89E6\u53D1\uFF08\u89E3\u9501\u591C\u8272\u58C1\u7EB8\u6280\u80FD\uFF09\u3002"
+    _payloadSchema: fileId
+    _defaultTestPayload: test_zip_night_wallpaper
+  - _key: pet.fed.zip_summer_outfit
+    _displayName: "\u6295\u5582\uFF1A\u6D77\u5CB8\u8863\u88C5\u5305"
+    _category: "\u684C\u5BA0\u6295\u5582"
+    _kind: 0
+    _description: "\u6295\u5582 zip_summer_outfit \u540E\u89E6\u53D1\uFF08\u89E3\u9501\u5E76\u6362\u4E0A\u6CF3\u88C5\uFF09\u3002"
+    _payloadSchema: fileId
+    _defaultTestPayload: test_zip_summer_outfit
+  - _key: pet.fed.zip_skills
+    _displayName: "\u6295\u5582\uFF1A\u6280\u80FD\u5408\u96C6\u5305"
+    _category: "\u684C\u5BA0\u6295\u5582"
+    _kind: 0
+    _description: "\u6295\u5582 zip_skills \u540E\u89E6\u53D1\uFF08\u540C\u65F6\u5B66\u4E60\u6570\u5217\u6E38\u620F\u4E0E\u591C\u8272\u58C1\u7EB8\uFF09\u3002"
+    _payloadSchema: fileId
+    _defaultTestPayload: test_zip_skills
+  - _key: pet.fed.any
+    _displayName: "\u6295\u5582\uFF1A\u4EFB\u610F\u538B\u7F29\u5305\u6210\u529F"
+    _category: "\u684C\u5BA0\u6295\u5582"
+    _kind: 3
+    _description: "\u4EFB\u610F .zip \u6295\u5582\u6210\u529F\u540E\u53D1\u51FA\uFF0CPayload
+      \u4E3A ArchiveItemId\u3002"
+    _payloadSchema: archiveItemId
+    _defaultTestPayload: zip_pixel_person
+  - _key: pet.feed.rejected
+    _displayName: "\u6295\u5582\u62D2\u7EDD\uFF1A\u975E\u538B\u7F29\u5305\u6587\u4EF6"
+    _category: "\u684C\u5BA0\u6295\u5582"
+    _kind: 0
+    _description: "\u73A9\u5BB6\u628A\u975E .zip \u6587\u4EF6\u62D6\u7ED9\u684C\u5BA0\u65F6\u89E6\u53D1\u63D0\u793A\u53F0\u8BCD\u3002"
+    _payloadSchema: speechLine
+    _defaultTestPayload: 
+  - _key: pet.evolved.pixel_person
+    _displayName: "\u8FDB\u5316\uFF1A\u50CF\u7D20\u4EBA\u5F62"
+    _category: "\u684C\u5BA0\u5F62\u6001"
+    _kind: 3
+    _description: "\u684C\u5BA0\u9996\u6B21\u5207\u6362/\u89E3\u9501 pixel_person
+      \u5F62\u6001\u65F6\u53D1\u51FA\u3002"
+    _payloadSchema: archiveItemId
+    _defaultTestPayload: zip_pixel_person
+  - _key: pet.evolved.vivian_3d
+    _displayName: "\u8FDB\u5316\uFF1A3D \u8587\u8587\u5B89"
+    _category: "\u684C\u5BA0\u5F62\u6001"
+    _kind: 3
+    _description: "\u684C\u5BA0\u9996\u6B21\u8FDB\u5316\u4E3A vivian_3d \u5F62\u6001\u65F6\u53D1\u51FA\u3002"
+    _payloadSchema: archiveItemId
+    _defaultTestPayload: zip_vivian_driver
+  - _key: pet.form.changed
+    _displayName: "\u5F62\u6001\u5207\u6362"
+    _category: "\u684C\u5BA0\u5F62\u6001"
+    _kind: 3
+    _description: "\u684C\u5BA0\u5F62\u6001\u53D8\u5316\u6216\u624B\u52A8\u5207\u6362\u5F62\u6001\u540E\u53D1\u51FA\uFF0CPayload
+      \u4E3A FormId\u3002"
+    _payloadSchema: formId
+    _defaultTestPayload: vivian_3d
+  - _key: craft.packed.any
+    _displayName: "\u5408\u6210\u6253\u5305\uFF1A\u5B8C\u6210\u4EFB\u610F .zip"
+    _category: "\u5408\u6210\u6253\u5305"
+    _kind: 3
+    _description: "\u901A\u8FC7\u684C\u9762\u6587\u4EF6\u5939\u6210\u529F\u6253\u5305\u751F\u6210\u4EFB\u610F
+      .zip \u540E\u53D1\u51FA\u3002"
+    _payloadSchema: outputItemId
+    _defaultTestPayload: zip_vivian_driver
+  - _key: story.day.advanced
+    _displayName: "\u5267\u60C5\u63A8\u8FDB\uFF1A\u5929\u6570+1"
+    _category: "\u5267\u60C5\u8FDB\u5EA6"
+    _kind: 3
+    _description: "StoryProgressService \u63A8\u8FDB\u5929\u6570\u540E\u53D1\u51FA\uFF0CPayload
+      \u4E3A\u65B0\u5929\u6570\u3002"
+    _payloadSchema: currentDay
+    _defaultTestPayload: 2
+  - _key: pet.form
+    _displayName: "\u9ED1\u677FFlag\uFF1A\u5F53\u524D\u5F62\u6001 ID"
+    _category: "\u72B6\u6001\u9ED1\u677F"
+    _kind: 1
+    _description: "\u503C\u793A\u4F8B\uFF1Apixel_block / pixel_person / vivian_3d\u3002"
+    _payloadSchema: 
+    _defaultTestPayload: 
+  - _key: pet.speech_style
+    _displayName: "\u9ED1\u677FFlag\uFF1A\u8BF4\u8BDD\u98CE\u683C"
+    _category: "\u72B6\u6001\u9ED1\u677F"
+    _kind: 1
+    _description: "\u503C\u793A\u4F8B\uFF1Asilent / first_words / curious\u3002"
+    _payloadSchema: 
+    _defaultTestPayload: 
+  - _key: pet.outfit
+    _displayName: "\u9ED1\u677FFlag\uFF1A\u5F53\u524D\u670D\u88C5 (pet.outfit)"
+    _category: "\u72B6\u6001\u9ED1\u677F"
+    _kind: 1
+    _description: "\u503C\u793A\u4F8B\uFF1Adefault / swimsuit\u3002"
+    _payloadSchema: 
+    _defaultTestPayload: 
+  - _key: outfit
+    _displayName: "\u9ED1\u677FFlag\uFF1A\u5F53\u524D\u670D\u88C5 (\u517C\u5BB9 outfit)"
+    _category: "\u72B6\u6001\u9ED1\u677F"
+    _kind: 1
+    _description: "\u517C\u5BB9\u5DF2\u6709 WWDialogue \u6761\u4EF6\u5199\u6CD5\uFF1Adefault
+      / swimsuit\u3002"
+    _payloadSchema: 
+    _defaultTestPayload: 
+  - _key: pet.umbrella
+    _displayName: "\u9ED1\u677FFlag\uFF1A\u96E8\u4F1E\u5F00\u5173 (pet.umbrella)"
+    _category: "\u72B6\u6001\u9ED1\u677F"
+    _kind: 1
+    _description: "\u503C\u793A\u4F8B\uFF1Aopen / closed\u3002"
+    _payloadSchema: 
+    _defaultTestPayload: 
+  - _key: umbrella
+    _displayName: "\u9ED1\u677FFlag\uFF1A\u96E8\u4F1E\u5F00\u5173 (\u517C\u5BB9 umbrella)"
+    _category: "\u72B6\u6001\u9ED1\u677F"
+    _kind: 1
+    _description: "\u517C\u5BB9\u5DF2\u6709 WWDialogue \u6761\u4EF6\u5199\u6CD5\uFF1Aopen
+      / closed\u3002"
+    _payloadSchema: 
+    _defaultTestPayload: 
+  - _key: time.period
+    _displayName: "\u9ED1\u677FFlag\uFF1A\u5F53\u524D\u65F6\u6BB5 (time.period)"
+    _category: "\u72B6\u6001\u9ED1\u677F"
+    _kind: 1
+    _description: "\u503C\u793A\u4F8B\uFF1Amorning / afternoon / evening / night\u3002"
+    _payloadSchema: 
+    _defaultTestPayload: 
+  - _key: time
+    _displayName: "\u9ED1\u677FFlag\uFF1A\u5F53\u524D\u65F6\u6BB5 (\u517C\u5BB9 time)"
+    _category: "\u72B6\u6001\u9ED1\u677F"
+    _kind: 1
+    _description: "\u517C\u5BB9\u5DF2\u6709 WWDialogue \u6761\u4EF6\u5199\u6CD5\uFF1Amorning
+      / afternoon / evening / night\u3002"
+    _payloadSchema: 
+    _defaultTestPayload: 
+  - _key: story.day
+    _displayName: "\u9ED1\u677FStat\uFF1A\u5F53\u524D\u6E38\u620F\u5929\u6570"
+    _category: "\u72B6\u6001\u9ED1\u677F"
+    _kind: 2
+    _description: "\u7531 StoryProgressService.CurrentDay \u5B9E\u65F6\u63D0\u4F9B\u3002"
+    _payloadSchema: 
+    _defaultTestPayload: 
+  - _key: pet.forms_unlocked
+    _displayName: "\u9ED1\u677FStat\uFF1A\u5DF2\u89E3\u9501\u5F62\u6001\u6570"
+    _category: "\u72B6\u6001\u9ED1\u677F"
+    _kind: 2
+    _description: "\u7531 PetStateStore.PetGrowth.UnlockedForms.Count \u5B9E\u65F6\u63D0\u4F9B\u3002"
+    _payloadSchema: 
+    _defaultTestPayload: 
+  - _key: pet.skills_learned
+    _displayName: "\u9ED1\u677FStat\uFF1A\u5DF2\u5B66\u4F1A\u6280\u80FD\u6570"
+    _category: "\u72B6\u6001\u9ED1\u677F"
+    _kind: 2
+    _description: "\u7531 PetStateStore.PetGrowth.LearnedSkills.Count \u5B9E\u65F6\u63D0\u4F9B\u3002"
+    _payloadSchema: 
+    _defaultTestPayload: 
+  - _key: pet.actions_learned
+    _displayName: "\u9ED1\u677FStat\uFF1A\u5DF2\u5B66\u4F1A\u52A8\u4F5C\u6570"
+    _category: "\u72B6\u6001\u9ED1\u677F"
+    _kind: 2
+    _description: "\u7531 PetStateStore.PetGrowth.LearnedActions.Count \u5B9E\u65F6\u63D0\u4F9B\u3002"
+    _payloadSchema: 
+    _defaultTestPayload: 
+  - _key: vivian.affinity
+    _displayName: "\u9ED1\u677FStat\uFF1A\u8587\u8587\u5B89\u597D\u611F\u5EA6"
+    _category: "\u72B6\u6001\u9ED1\u677F"
+    _kind: 2
+    _description: "\u4F9B WWDialogue / WWChat \u8BFB\u53D6\u548C\u7D2F\u52A0\u7684\u597D\u611F\u5EA6\u6570\u503C\u3002"
+    _payloadSchema: 
+    _defaultTestPayload: 
+  _reactionRules: []

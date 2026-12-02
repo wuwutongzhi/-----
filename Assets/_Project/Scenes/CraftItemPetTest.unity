@@ -2772,6 +2772,7 @@ MonoBehaviour:
   _itemCatalog: {fileID: 11400000, guid: af016a9b8a9d80040b0e787950b5a5d0, type: 2}
   _webSiteCatalog: {fileID: 11400000, guid: c5fc9f6700c4a5249b23e2b90325fd38, type: 2}
   _cursorCatalog: {fileID: 11400000, guid: 584a04664a70d604e8c739e9049c9472, type: 2}
+  _fallbackEventCatalog: {fileID: 11400000, guid: 1e1dccc332d24ce459b99b1c6a099a03, type: 2}
   _fallbackAudioDatabase: {fileID: 11400000, guid: 994329f0c8c26ec4e89cb204a74479e0, type: 2}
   _fallbackDesktopTheme: {fileID: 11400000, guid: 5ca454be716ba7f4a87f55a07cf1a9a8, type: 2}
   _fallbackMediaCatalog: {fileID: 11400000, guid: 194566930d199a44ea9d6be0f446fe90, type: 2}

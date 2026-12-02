@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
+using VContainer;
+using WWEvent;
 using WWSave;
 
 namespace DesktopGame
@@ -14,31 +16,41 @@ namespace DesktopGame
     public sealed class DesktopAppStore : ISaveable<DesktopAppSaveState>, IDisposable
     {
         private readonly GameSaveManager _saveManager;
+        private readonly IEventBus _eventBus;
         private readonly IDisposable _registration;
         private readonly HashSet<string> _unlocked = new(StringComparer.Ordinal);
 
         public string SaveId => "desktop_apps";
         public event Action Changed;
 
-        public DesktopAppStore(GameSaveManager saveManager)
+        [Inject]
+        public DesktopAppStore(GameSaveManager saveManager, IEventBus eventBus = null)
         {
             _saveManager = saveManager;
+            _eventBus = eventBus;
             _registration = _saveManager.Register(this);
         }
 
         public bool IsUnlocked(string appId) => _unlocked.Contains(appId);
 
-        public UniTask<bool> UnlockAsync(string appId)
+        public async UniTask<bool> UnlockAsync(string appId)
         {
             if (string.IsNullOrWhiteSpace(appId))
-                return UniTask.FromResult(false);
+                return false;
 
-            if (_unlocked.Add(appId))
+            bool added = _unlocked.Add(appId);
+            if (added)
                 Changed?.Invoke();
             else if (!_saveManager.HasUnsavedChanges)
-                return UniTask.FromResult(true);
+                return true;
 
-            return _saveManager.CommitChangeAsync("unlock desktop app");
+            bool committed = await _saveManager.CommitChangeAsync("unlock desktop app");
+            if (added && committed)
+            {
+                _eventBus?.Publish(new DesktopAppUnlockedEvent(appId));
+                _eventBus?.EmitSignal(DesktopEventKeys.AppUnlocked(appId), nameof(DesktopAppStore), appId);
+            }
+            return committed;
         }
 
         public DesktopAppSaveState CaptureState() => new() { UnlockedIds = new List<string>(_unlocked) };

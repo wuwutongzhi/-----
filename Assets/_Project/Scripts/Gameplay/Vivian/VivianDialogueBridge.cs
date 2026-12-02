@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using UnityEngine;
 using WWAudio;
 using WWDialogue;
@@ -7,65 +6,8 @@ using WWDialogue;
 namespace DesktopGame
 {
     /// <summary>
-    /// Evaluates desktop pet state flags (outfit, time of day, umbrella, custom events) for WWDialogue conditions.
-    /// </summary>
-    public sealed class DesktopPetDialogueConditions : IDialogueConditions
-    {
-        private readonly PetWorldStage _petStage;
-        private readonly HashSet<string> _completedEvents = new(StringComparer.OrdinalIgnoreCase);
-
-        public DesktopPetDialogueConditions(PetWorldStage petStage)
-        {
-            _petStage = petStage;
-        }
-
-        public void MarkEventCompleted(string key)
-        {
-            if (!string.IsNullOrWhiteSpace(key))
-                _completedEvents.Add(key.Trim());
-        }
-
-        public bool IsEventCompleted(string key) =>
-            !string.IsNullOrWhiteSpace(key) && _completedEvents.Contains(key.Trim());
-
-        public int GetAffinity(DialogueCharacter character) => 0;
-
-        public bool MatchesCustomFlag(string key, string expectedValue)
-        {
-            if (string.IsNullOrWhiteSpace(key))
-                return false;
-
-            string expected = expectedValue?.Trim() ?? string.Empty;
-            switch (key.Trim().ToLowerInvariant())
-            {
-                case "outfit":
-                    string outfit = _petStage != null ? _petStage.ActiveOutfitId : VivianOutfitIds.Default;
-                    return string.Equals(outfit, expected, StringComparison.OrdinalIgnoreCase);
-
-                case "umbrella":
-                    bool visible = _petStage == null || _petStage.Character == null || _petStage.Character.IsUmbrellaVisible;
-                    return string.Equals(visible ? "open" : "closed", expected, StringComparison.OrdinalIgnoreCase);
-
-                case "time":
-                    int hour = DateTime.Now.Hour;
-                    string period = hour switch
-                    {
-                        >= 5 and < 12 => "morning",
-                        >= 12 and < 18 => "afternoon",
-                        >= 18 and < 23 => "evening",
-                        _ => "night"
-                    };
-                    return string.Equals(period, expected, StringComparison.OrdinalIgnoreCase);
-
-                default:
-                    return false;
-            }
-        }
-    }
-
-    /// <summary>
-    /// Bridges WWDialogue's decoupled IDialogueActor to PetWorldStage's Animancer-driven Vivian
-    /// (seamlessly surviving outfit swaps and driving facial expressions, body actions, voice, and SFX).
+    /// Bridges WWDialogue's decoupled IDialogueActor to PetWorldStage across all pet forms
+    /// (Animancer-driven 3D Vivian as well as 2D pixel / prefab forms, plus voice and SFX).
     /// </summary>
     public sealed class VivianDialogueActor : IDialogueActor, IDisposable
     {
@@ -78,9 +20,11 @@ namespace DesktopGame
         private bool _voicePlayedViaService;
 
         public DialogueCharacter Character => _character;
-        public Transform ActorTransform => _stage != null && _stage.Character != null ? _stage.Character.transform : null;
+        public Transform ActorTransform => _stage != null
+            ? (_stage.Character != null ? _stage.Character.transform : _stage.transform)
+            : null;
         public Transform SpeechAnchor => ActorTransform;
-        public bool IsAvailable => _stage != null && _stage.Character != null && _character != null;
+        public bool IsAvailable => _stage != null && _stage.IsSummoned && _character != null;
 
         public VivianDialogueActor(PetWorldStage stage, DialogueCharacter character, IAudioService audio = null)
         {
@@ -107,6 +51,10 @@ namespace DesktopGame
                 controller.SetExpressionByKey(line.ExpressionKey);
                 if (!string.IsNullOrWhiteSpace(line.ActionKey))
                     controller.PlayBodyById(line.ActionKey);
+            }
+            else if (!string.IsNullOrWhiteSpace(line.ActionKey))
+            {
+                _stage.PlayFormAction(line.ActionKey);
             }
 
             bool hasVoiceCue = !string.IsNullOrWhiteSpace(line.VoiceCueId);

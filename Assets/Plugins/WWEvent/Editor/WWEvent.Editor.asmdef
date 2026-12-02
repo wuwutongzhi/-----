@@ -1,0 +1,10 @@
+{
+    "name": "WWEvent.Editor",
+    "rootNamespace": "WWEvent.Editor",
+    "references": [
+        "WWEvent.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ]
+}

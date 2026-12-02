@@ -52,4 +52,5 @@ MonoBehaviour:
   _desktopTheme: {fileID: 11400000, guid: 5ca454be716ba7f4a87f55a07cf1a9a8, type: 2}
   _mediaCatalog: {fileID: 11400000, guid: 194566930d199a44ea9d6be0f446fe90, type: 2}
   _petGrowthCatalog: {fileID: 11400000, guid: 8a62cea6b59a19a4a80b74848aaa1e8c, type: 2}
+  _eventCatalog: {fileID: 11400000, guid: 1e1dccc332d24ce459b99b1c6a099a03, type: 2}
   _transitionOverlayPrefab: {fileID: 4641143279243386422, guid: bcd1ece40b9c3774a9b8d9770866ddda, type: 3}

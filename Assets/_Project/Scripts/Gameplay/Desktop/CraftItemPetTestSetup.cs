@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using UnityEngine;
 using VContainer;
+using WWEvent;
 using WWItem;
 
 namespace DesktopGame
@@ -32,7 +33,8 @@ namespace DesktopGame
             builder.Register(container => new DesktopPetGrowth(
                 container.Resolve<PetStateStore>(),
                 container.Resolve<ComputerFileSystemStore>(),
-                growthCatalog), Lifetime.Singleton);
+                growthCatalog,
+                container.Resolve<IEventBus>()), Lifetime.Singleton);
             builder.Register<ChatSaveStore>(Lifetime.Singleton);
             builder.Register<DesktopAppStore>(Lifetime.Singleton);
             builder.Register<StoryProgressService>(Lifetime.Singleton);

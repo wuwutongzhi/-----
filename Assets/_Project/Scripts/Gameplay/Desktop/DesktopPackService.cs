@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 using WWCraft;
+using WWEvent;
 using WWItem;
 
 namespace DesktopGame
@@ -55,6 +56,7 @@ namespace DesktopGame
         private readonly ItemCatalog _itemCatalog;
         private readonly CraftDatabase _craftDatabase;
         private readonly CraftService _craftService;
+        private readonly IEventBus _eventBus;
 
         public ItemCatalog ItemCatalog => _itemCatalog;
         public CraftDatabase CraftDatabase => _craftDatabase;
@@ -64,12 +66,14 @@ namespace DesktopGame
             ComputerFileSystemStore fileSystem,
             ItemCatalog itemCatalog = null,
             CraftDatabase craftDatabase = null,
-            CraftService craftService = null)
+            CraftService craftService = null,
+            IEventBus eventBus = null)
         {
             _fileSystem = fileSystem;
             _itemCatalog = itemCatalog;
             _craftDatabase = craftDatabase;
             _craftService = craftService ?? (craftDatabase != null ? new CraftService(craftDatabase) : null);
+            _eventBus = eventBus;
         }
 
         public ItemDefinition FindItem(string itemId)
@@ -233,6 +237,12 @@ namespace DesktopGame
 
             if (created == null)
                 return new PackFolderResult(false, "压缩失败", "无法创建压缩包，请重试。", null);
+
+            string outputItemId = archiveItem?.Id ?? string.Empty;
+            _eventBus?.Publish(new CraftArchivePackedEvent(recipeId, outputItemId, created.Id, created.FullName));
+            if (!string.IsNullOrEmpty(outputItemId))
+                _eventBus?.EmitSignal(DesktopEventKeys.CraftPacked(outputItemId), nameof(DesktopPackService), created.Id);
+            _eventBus?.EmitSignal(DesktopEventKeys.CraftPackedAny, nameof(DesktopPackService), outputItemId);
 
             return new PackFolderResult(true, null, null, created);
         }

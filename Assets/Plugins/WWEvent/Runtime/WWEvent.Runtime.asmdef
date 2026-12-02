@@ -1,0 +1,10 @@
+{
+    "name": "WWEvent.Runtime",
+    "rootNamespace": "WWEvent",
+    "references": [
+        "MessagePipe",
+        "MessagePipe.VContainer",
+        "VContainer",
+        "UniTask"
+    ]
+}

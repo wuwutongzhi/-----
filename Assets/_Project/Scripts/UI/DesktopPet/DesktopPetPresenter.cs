@@ -5,6 +5,7 @@ using UnityEngine;
 using UnityEngine.Events;
 using VContainer;
 using WWDialogue;
+using WWEvent;
 using WWFrame.Managers.UIManager;
 
 namespace DesktopGame
@@ -24,6 +25,9 @@ namespace DesktopGame
         [Inject] private DesktopPetGrowth _growth;
         [Inject] private DesktopOsOverlayHost _osOverlay;
         [Inject] private IUIManager _ui;
+        [Inject] private IObjectResolver _resolver;
+
+        private IEventBus _eventBus;
 
         private readonly List<UnityAction> _radialSlotListeners = new();
         private readonly List<UnityAction> _editorSlotListeners = new();
@@ -43,6 +47,9 @@ namespace DesktopGame
 
         protected override void OnBeforeShow()
         {
+            if (_eventBus == null && _resolver != null && _resolver.TryResolve(typeof(IEventBus), out var busObj))
+                _eventBus = busObj as IEventBus;
+
             View.ResetOverlays();
             View.SetSuppressed(_session != null && _session.IsStageFullscreen);
             _petStage.SetForm(_growth.ActiveForm);
@@ -259,44 +266,55 @@ namespace DesktopGame
                 return;
 
             View?.CloseAllMenus();
-            if (_dialogueService != null && _dialogueService.IsPlaying)
-                _dialogueService.Cancel();
+            if (CanRotate)
+                _petStage.Character.FaceFront();
+
+            bool dialogueDriving = _dialogueService != null && _dialogueService.IsPlaying;
+            bool lineHasAction = !string.IsNullOrWhiteSpace(_dialogueService?.CurrentLine?.ActionKey);
+
+            if (!dialogueDriving || !lineHasAction)
+                PlayGiftActionFallback(result.NewActions, playDefaultFeedWhenNone: !dialogueDriving);
+
+            if (dialogueDriving)
+            {
+                if (View != null && View.IsDialogueVisible)
+                    View.PositionDialogueBubble(_petStage.GetSpeechAnchorScreenPoint(), _petStage.GetPetScreenBounds());
+                return;
+            }
 
             if (_petStage.Character is { } character)
-            {
-                if (CanRotate)
-                    character.FaceFront();
-                if (!string.IsNullOrWhiteSpace(result.BodyClipId))
-                    character.PlayBodyById(result.BodyClipId);
-                else
-                {
-                    foreach (string id in result.NewActions ?? Array.Empty<string>())
-                    {
-                        var action = PetActionCatalog.GetOrDefault(id);
-                        if (action.Kind != PetActionKind.Body || !CanPlayAction(id))
-                            continue;
-                        character.PlayBodyById(action.ClipId);
-                        break;
-                    }
-                }
-                character.PlayFacialById(string.IsNullOrWhiteSpace(result.FacialClipId)
-                    ? VivianCharacterController.FacialHappyId : result.FacialClipId);
-            }
-            else
-            {
-                bool played = false;
-                foreach (string id in result.NewActions ?? Array.Empty<string>())
-                {
-                    if (!CanPlayAction(id))
-                        continue;
-                    PlayLearnedAction(id);
-                    played = true;
-                    break;
-                }
-                if (!played)
-                    _petStage.PlayFormAction("pet_feed");
-            }
+                character.PlayFacialById(VivianCharacterController.FacialHappyId);
+
             ShowPetLine(string.IsNullOrWhiteSpace(result.Speech) ? result.Message : result.Speech, isGift: true);
+        }
+
+        private void PlayGiftActionFallback(IReadOnlyList<string> newActions, bool playDefaultFeedWhenNone)
+        {
+            if (_petStage.Character is { } character)
+            {
+                foreach (string id in newActions ?? Array.Empty<string>())
+                {
+                    var action = PetActionCatalog.GetOrDefault(id);
+                    if (action.Kind != PetActionKind.Body || !CanPlayAction(id))
+                        continue;
+                    character.PlayBodyById(action.ClipId);
+                    return;
+                }
+                return;
+            }
+
+            bool played = false;
+            foreach (string id in newActions ?? Array.Empty<string>())
+            {
+                if (!CanPlayAction(id))
+                    continue;
+                PlayLearnedAction(id);
+                played = true;
+                break;
+            }
+
+            if (!played && playDefaultFeedWhenNone)
+                _petStage.PlayFormAction("pet_feed");
         }
 
         public void ReactToRejectedFile(string speechLine)
@@ -309,6 +327,13 @@ namespace DesktopGame
 
             if (CanRotate)
                 _petStage.Character.FaceFront();
+
+            _eventBus?.Publish(new PetRejectedFileEvent(string.Empty, string.Empty));
+            _eventBus?.EmitSignal(DesktopEventKeys.PetFeedRejected, nameof(DesktopPetPresenter), speechLine);
+
+            if (_dialogueService != null && _dialogueService.IsPlaying)
+                return;
+
             _petStage.Character?.PlayFacialById(VivianCharacterController.FacialThinkId);
 
             if (CanTalk)
@@ -332,9 +357,7 @@ namespace DesktopGame
             View?.Viewport.SetDragCapabilities(CanMove, CanRotate);
             View?.CloseAllMenus();
             View?.SetPresentation(_growth.ActiveForm?.UiStyle ?? PetFormUiStyle.Compact);
-            if (!_growth.UsesVivianDialogue && _dialogueService?.IsPlaying == true)
-                _dialogueService.Cancel();
-            else if (_dialogueService?.IsPlaying != true)
+            if (_dialogueService?.IsPlaying != true)
                 View?.HideDialogue();
             _speechIndex = 0;
             BuildActionPicker();
@@ -829,11 +852,15 @@ namespace DesktopGame
                 var context = _dialogueService.BuildCurrentContext(_vivianDialogueActor);
                 var line = context.Line;
                 _dialogueService.MarkCurrentLineDisplayed();
-                string speaker = line.Speaker != null && !string.IsNullOrEmpty(line.Speaker.DisplayName)
-                    ? line.Speaker.DisplayName
-                    : "薇薇安";
+                string speaker = !string.IsNullOrEmpty(context.DisplaySpeakerName)
+                    ? context.DisplaySpeakerName
+                    : (line.Speaker != null && !string.IsNullOrEmpty(line.Speaker.DisplayName)
+                        ? line.Speaker.DisplayName
+                        : "薇薇安");
+                bool isGift = string.Equals(context.EffectiveCustomStyleKey, "gift", StringComparison.OrdinalIgnoreCase) ||
+                              (_dialogueService.ActiveEntry?.TriggerEventKey?.StartsWith(DesktopEventKeys.PetFedPrefix, StringComparison.OrdinalIgnoreCase) == true);
 
-                View.ShowDialogue(speaker, line.Text, context.HasMoreLines);
+                View.ShowDialogue(speaker, context.DisplayText, context.HasMoreLines, isGift: isGift);
                 View.PositionDialogueBubble(_petStage.GetSpeechAnchorScreenPoint(), _petStage.GetPetScreenBounds());
 
                 if (_vivianDialogueActor != null && line.Speaker == _vivianDialogueCharacter)

@@ -1,7 +1,9 @@
+using MessagePipe;
 using UnityEngine;
 using VContainer;
 using VContainer.Unity;
 using WWAudio;
+using WWEvent;
 using WWFrame.Services.ResourceService;
 
 namespace DesktopGame
@@ -12,10 +14,25 @@ namespace DesktopGame
         [SerializeField] private DesktopThemeConfig _desktopTheme;
         [SerializeField] private DesktopMediaCatalog _mediaCatalog;
         [SerializeField] private DesktopPetGrowthCatalog _petGrowthCatalog;
+        [SerializeField] private EventCatalog _eventCatalog;
         [SerializeField] private SceneTransitionOverlay _transitionOverlayPrefab;
+
+        internal static void RegisterDomainEventBrokers(IContainerBuilder builder, MessagePipeOptions options)
+        {
+            builder.RegisterMessageBroker<PetArchiveFedEvent>(options);
+            builder.RegisterMessageBroker<PetFormChangedEvent>(options);
+            builder.RegisterMessageBroker<PetRejectedFileEvent>(options);
+            builder.RegisterMessageBroker<CraftArchivePackedEvent>(options);
+            builder.RegisterMessageBroker<StoryMilestoneCompletedEvent>(options);
+            builder.RegisterMessageBroker<StoryDayAdvancedEvent>(options);
+            builder.RegisterMessageBroker<DesktopAppUnlockedEvent>(options);
+        }
 
         protected override void Configure(IContainerBuilder builder)
         {
+            var mpOptions = builder.RegisterWWEvent(_eventCatalog);
+            RegisterDomainEventBrokers(builder, mpOptions);
+
             builder.Register<IResourceService, AddressablesResourceService>(Lifetime.Singleton);
             builder.Register<ISceneNavigator, SceneNavigator>(Lifetime.Singleton);
             builder.Register<GameSaveManager>(Lifetime.Singleton);
@@ -37,7 +54,8 @@ namespace DesktopGame
             builder.Register(container => new DesktopPetGrowth(
                 container.Resolve<PetStateStore>(),
                 container.Resolve<ComputerFileSystemStore>(),
-                growthCatalog), Lifetime.Singleton);
+                growthCatalog,
+                container.Resolve<IEventBus>()), Lifetime.Singleton);
 
             builder.RegisterBuildCallback(container =>
             {

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 using VContainer;
+using WWEvent;
 
 namespace DesktopGame
 {
@@ -44,23 +45,23 @@ namespace DesktopGame
         public readonly string Message;
         public readonly string Speech;
         public readonly IReadOnlyList<string> NewActions;
-        public readonly string BodyClipId;
-        public readonly string FacialClipId;
+        public readonly string ArchiveItemId;
+        public readonly bool EvolvedForm;
 
         public PetFeedResult(
             bool accepted,
             string message,
             string speech = null,
             IReadOnlyList<string> newActions = null,
-            string bodyClipId = null,
-            string facialClipId = null)
+            string archiveItemId = null,
+            bool evolvedForm = false)
         {
             Accepted = accepted;
             Message = message;
             Speech = speech;
             NewActions = newActions;
-            BodyClipId = bodyClipId;
-            FacialClipId = facialClipId;
+            ArchiveItemId = archiveItemId;
+            EvolvedForm = evolvedForm;
         }
     }
 
@@ -68,16 +69,19 @@ namespace DesktopGame
     {
         private readonly PetStateStore _petState;
         private readonly ComputerFileSystemStore _files;
+        private readonly IEventBus _eventBus;
         private bool _changing;
 
         [Inject]
         public DesktopPetGrowth(
             PetStateStore petState,
             ComputerFileSystemStore files,
-            DesktopPetGrowthCatalog catalog = null)
+            DesktopPetGrowthCatalog catalog = null,
+            IEventBus eventBus = null)
         {
             _petState = petState;
             _files = files;
+            _eventBus = eventBus;
             Catalog = catalog
                 ?? Resources.Load<DesktopPetGrowthCatalog>(DesktopPetGrowthCatalog.ResourceName)
                 ?? ScriptableObject.CreateInstance<DesktopPetGrowthCatalog>();
@@ -129,6 +133,7 @@ namespace DesktopGame
             }
 
             var previous = State;
+            string previousFormId = ActiveForm?.Id ?? previous.FormId;
             var next = previous.Copy();
             var learned = new List<string>();
             string speech = null;
@@ -150,26 +155,60 @@ namespace DesktopGame
             if ((consume || learned.Count > 0) && !await CommitAsync(next, consume ? file.Id : null, outfit))
                 return new(false, "投喂保存失败，可以重试。");
 
-            string feedLine = !string.IsNullOrWhiteSpace(rule.FeedLine) ? rule.FeedLine : speech;
+            var newActions = next.LearnedActions.FindAll(id => !previous.LearnedActions.Contains(id));
+            var newSkills = next.LearnedSkills.FindAll(id => !previous.LearnedSkills.Contains(id));
+            string activeFormId = ActiveForm?.Id ?? next.FormId;
+            bool evolvedForm = !string.Equals(previousFormId, activeFormId, StringComparison.Ordinal);
+
+            if (evolvedForm)
+            {
+                _eventBus?.Publish(new PetFormChangedEvent(previousFormId, activeFormId, isNewUnlock: true));
+                _eventBus?.EmitSignal(DesktopEventKeys.PetEvolved(activeFormId), nameof(DesktopPetGrowth), rule.ArchiveItemId);
+                _eventBus?.EmitSignal(DesktopEventKeys.PetFormChanged, nameof(DesktopPetGrowth), activeFormId);
+            }
+
+            string resultMessage = learned.Count > 0 ? string.Join("、", learned) : $"已收到「{file.Name}」";
+            _eventBus?.Publish(new PetArchiveFedEvent(
+                rule.ArchiveItemId,
+                file.Id,
+                file.Name,
+                previousFormId,
+                activeFormId,
+                evolvedForm,
+                newActions,
+                newSkills,
+                outfit,
+                speech,
+                resultMessage));
+            _eventBus?.EmitSignal(DesktopEventKeys.PetFed(rule.ArchiveItemId), nameof(DesktopPetGrowth), file.Id);
+            _eventBus?.EmitSignal(DesktopEventKeys.PetFedAny, nameof(DesktopPetGrowth), rule.ArchiveItemId);
+
             return new(
                 true,
-                learned.Count > 0 ? string.Join("、", learned) : $"已收到「{file.Name}」",
-                feedLine,
-                next.LearnedActions.FindAll(id => !previous.LearnedActions.Contains(id)),
-                rule.BodyClipId,
-                rule.FacialClipId);
+                resultMessage,
+                speech,
+                newActions,
+                rule.ArchiveItemId,
+                evolvedForm);
         }
 
-        public UniTask<bool> SelectFormAsync(string id)
+        public async UniTask<bool> SelectFormAsync(string id)
         {
             if (_changing || Catalog.FindForm(id)?.IsReady != true || !State.UnlockedForms.Contains(id))
-                return UniTask.FromResult(false);
+                return false;
             if (State.FormId == id)
-                return UniTask.FromResult(true);
+                return true;
 
+            string previousFormId = State.FormId;
             var next = State.Copy();
             next.FormId = id;
-            return CommitAsync(next);
+            bool committed = await CommitAsync(next);
+            if (committed)
+            {
+                _eventBus?.Publish(new PetFormChangedEvent(previousFormId, id, isNewUnlock: false));
+                _eventBus?.EmitSignal(DesktopEventKeys.PetFormChanged, nameof(DesktopPetGrowth), id);
+            }
+            return committed;
         }
 
         public UniTask<bool> ApplyWallpaperAsync(string skillId)

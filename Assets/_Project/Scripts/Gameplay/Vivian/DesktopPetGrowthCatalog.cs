@@ -27,15 +27,6 @@ namespace DesktopGame
 
         public bool ConsumeOnFeed = true;
 
-        [TextArea(2, 5)]
-        public string FeedLine;
-
-        [Tooltip("3D 薇薇安形态下投喂成功时播放的身体动作 ID（留空则自动挑选新学动作）。")]
-        public string BodyClipId;
-
-        [Tooltip("3D 薇薇安形态下投喂成功时播放的表情 ID（留空使用默认开心表情）。")]
-        public string FacialClipId;
-
         public List<PetGrowthEffect> Effects = new();
     }
 

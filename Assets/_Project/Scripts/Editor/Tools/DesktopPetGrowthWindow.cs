@@ -6,6 +6,10 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using WWCraft;
 using WWCraft.Editor;
+using WWDialogue;
+using WWDialogue.Editor;
+using WWEvent;
+using WWEvent.Editor;
 using WWItem;
 using WWItem.Editor;
 
@@ -346,9 +350,6 @@ namespace DesktopGame.Editor
                         created.FindPropertyRelative("ArchiveItemId").stringValue = archive.Id;
                         created.FindPropertyRelative("RequiredFormId").stringValue = string.Empty;
                         created.FindPropertyRelative("ConsumeOnFeed").boolValue = true;
-                        created.FindPropertyRelative("FeedLine").stringValue = string.Empty;
-                        created.FindPropertyRelative("BodyClipId").stringValue = string.Empty;
-                        created.FindPropertyRelative("FacialClipId").stringValue = string.Empty;
                         created.FindPropertyRelative("Effects").ClearArray();
                         serialized.ApplyModifiedProperties();
                         GUIUtility.ExitGUI();
@@ -365,12 +366,46 @@ namespace DesktopGame.Editor
                         DrawIdPopup("投喂所需形态", requiredForm, _catalog.Forms.Where(candidate => candidate != null)
                             .Select(candidate => (candidate.Id, candidate.Label)), "任意形态");
                     EditorGUILayout.PropertyField(ruleProp.FindPropertyRelative("ConsumeOnFeed"), new GUIContent("投喂成功后消耗"));
-                    EditorGUILayout.PropertyField(ruleProp.FindPropertyRelative("FeedLine"), new GUIContent("投喂反馈台词"));
-                    EditorGUILayout.PropertyField(ruleProp.FindPropertyRelative("BodyClipId"), new GUIContent("3D 身体动作 ID（可选）"));
-                    EditorGUILayout.PropertyField(ruleProp.FindPropertyRelative("FacialClipId"), new GUIContent("3D 表情 ID（可选）"));
                     DrawEffects(ruleProp.FindPropertyRelative("Effects"));
                 }
                 serialized.ApplyModifiedProperties();
+            }
+
+            string feedEventKey = DesktopEventKeys.PetFed(archive.Id);
+            var dialogueDb = AssetDatabase.LoadAssetAtPath<DialogueDatabase>(DesktopEventAssetSync.VivianDialoguePath);
+            var eventCatalog = AssetDatabase.LoadAssetAtPath<EventCatalog>(DesktopEventAssetSync.EventCatalogPath);
+            var feedEntry = FindFeedDialogueEntry(dialogueDb, feedEventKey);
+
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+            {
+                EditorGUILayout.LabelField("WWEvent 事件与 WWDialogue 投喂台词", EditorStyles.boldLabel);
+                EditorGUILayout.LabelField("触发事件 Key", feedEventKey);
+                if (feedEntry?.Conversation?.Lines?.Count > 0)
+                {
+                    foreach (var line in feedEntry.Conversation.Lines)
+                    {
+                        if (line == null)
+                            continue;
+                        string staging = !string.IsNullOrEmpty(line.ExpressionKey) || !string.IsNullOrEmpty(line.ActionKey)
+                            ? $" [{line.ExpressionKey} / {line.ActionKey}]"
+                            : string.Empty;
+                        EditorGUILayout.LabelField($"台词{staging}", line.Text, EditorStyles.wordWrappedLabel);
+                    }
+                }
+                else
+                {
+                    EditorGUILayout.HelpBox($"尚未在 VivianDialogueDatabase 中配置 TriggerEventKey = \"{feedEventKey}\" 的台词入口（运行时将自动退回通用提示）。", MessageType.Info);
+                }
+
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    using (new EditorGUI.DisabledScope(dialogueDb == null))
+                        if (GUILayout.Button("在 WWDialogue 中编辑台词"))
+                            DialogueEditorWindow.Open(dialogueDb);
+                    using (new EditorGUI.DisabledScope(eventCatalog == null))
+                        if (GUILayout.Button("在 WWEvent 中查看事件"))
+                            WWEventStudioWindow.Open(eventCatalog);
+                }
             }
 
             var recipe = FindArchiveRecipe(archive.Id);
@@ -398,8 +433,11 @@ namespace DesktopGame.Editor
                     DrawPreviewForm("投喂前", origin, "任意可投喂的形态");
                     DrawPreviewForm("投喂后", destination, "—");
                 }
-                if (!string.IsNullOrWhiteSpace(rule.FeedLine))
-                    EditorGUILayout.LabelField(rule.FeedLine, EditorStyles.wordWrappedLabel);
+                var dialogueDb = AssetDatabase.LoadAssetAtPath<DialogueDatabase>(DesktopEventAssetSync.VivianDialoguePath);
+                var feedEntry = FindFeedDialogueEntry(dialogueDb, DesktopEventKeys.PetFed(archive.Id));
+                string previewLine = feedEntry?.Conversation?.Lines?.FirstOrDefault(l => l != null && !string.IsNullOrWhiteSpace(l.Text))?.Text;
+                if (!string.IsNullOrWhiteSpace(previewLine))
+                    EditorGUILayout.LabelField(previewLine, EditorStyles.wordWrappedLabel);
                 foreach (var effect in rule.Effects ?? Enumerable.Empty<PetGrowthEffect>())
                 {
                     if (effect == null)
@@ -448,6 +486,16 @@ namespace DesktopGame.Editor
                 if (form != null)
                     EditorGUILayout.LabelField(MenuStyles[(int)form.UiStyle], EditorStyles.miniLabel);
             }
+        }
+
+        private static DialogueEntry FindFeedDialogueEntry(DialogueDatabase db, string eventKey)
+        {
+            if (db == null || string.IsNullOrWhiteSpace(eventKey))
+                return null;
+            return db.Entries.FirstOrDefault(e =>
+                e != null &&
+                (e.Triggers & DialogueTrigger.Event) != 0 &&
+                string.Equals(e.TriggerEventKey?.Trim(), eventKey, StringComparison.OrdinalIgnoreCase));
         }
 
         private CraftRecipe FindArchiveRecipe(string itemId) => _database?.Recipes.FirstOrDefault(recipe =>

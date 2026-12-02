@@ -1,0 +1,182 @@
+.wwevent {
+    --wwevent-list-surface: rgb(38, 39, 42);
+    --wwevent-panel-surface: rgb(44, 45, 48);
+    --wwevent-card-surface: rgb(52, 54, 59);
+    --wwevent-line: rgb(66, 68, 73);
+    --wwevent-accent: rgb(88, 152, 212);
+    --wwevent-emit: rgb(54, 134, 92);
+    --wwevent-listen: rgb(74, 128, 188);
+    --wwevent-cond: rgb(156, 114, 58);
+}
+
+.wwevent-light {
+    --wwevent-list-surface: rgb(222, 225, 228);
+    --wwevent-panel-surface: rgb(238, 239, 241);
+    --wwevent-card-surface: rgb(246, 247, 249);
+    --wwevent-line: rgb(178, 183, 188);
+    --wwevent-accent: rgb(36, 104, 168);
+    --wwevent-emit: rgb(38, 116, 74);
+    --wwevent-listen: rgb(46, 100, 164);
+    --wwevent-cond: rgb(148, 96, 36);
+}
+
+.wwevent-catalog-field {
+    flex-grow: 1;
+    max-width: 340px;
+    margin-left: 6px;
+    margin-right: 6px;
+}
+
+.wwevent-catalog-field > .unity-base-field__label {
+    min-width: 48px;
+}
+
+.wwevent-tab-btn {
+    padding-left: 10px;
+    padding-right: 10px;
+}
+
+.wwevent-tab-active {
+    border-bottom-color: var(--wwevent-accent);
+    border-bottom-width: 2px;
+    -unity-font-style: bold;
+}
+
+.wwevent-body {
+    flex-grow: 1;
+}
+
+.wwevent-split {
+    flex-grow: 1;
+}
+
+.wwevent-list-pane {
+    min-width: 230px;
+    padding: 8px;
+    background-color: var(--wwevent-list-surface);
+}
+
+.wwevent-detail-pane {
+    min-width: 360px;
+    background-color: var(--wwevent-panel-surface);
+}
+
+.wwevent-filter-row {
+    flex-direction: row;
+    margin-top: 5px;
+    margin-bottom: 5px;
+}
+
+.wwevent-filter-row > PopupField {
+    flex-grow: 1;
+    margin-right: 4px;
+}
+
+.wwevent-commands {
+    flex-direction: row;
+    margin-bottom: 6px;
+}
+
+.wwevent-commands > Button {
+    margin-right: 4px;
+}
+
+.wwevent-list {
+    flex-grow: 1;
+}
+
+.wwevent-row {
+    flex-direction: row;
+    align-items: center;
+    padding: 4px 6px;
+}
+
+.wwevent-badge {
+    min-width: 48px;
+    padding: 1px 5px;
+    margin-right: 7px;
+    border-radius: 3px;
+    color: white;
+    font-size: 10px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    flex-shrink: 0;
+}
+
+.wwevent-badge-event { background-color: rgb(62, 130, 178); }
+.wwevent-badge-flag { background-color: rgb(146, 108, 52); }
+.wwevent-badge-stat { background-color: rgb(118, 92, 172); }
+.wwevent-badge-signal { background-color: rgb(56, 146, 102); }
+.wwevent-badge-emit { background-color: var(--wwevent-emit); }
+.wwevent-badge-listen { background-color: var(--wwevent-listen); }
+.wwevent-badge-cond { background-color: var(--wwevent-cond); }
+
+.wwevent-row-text {
+    min-width: 0;
+    flex-grow: 1;
+}
+
+.wwevent-row-text > Label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wwevent-muted {
+    opacity: 0.72;
+    font-size: 11px;
+}
+
+.wwevent-details {
+    flex-grow: 1;
+    padding: 12px 14px;
+}
+
+.wwevent-section {
+    background-color: var(--wwevent-card-surface);
+    border-width: 1px;
+    border-color: var(--wwevent-line);
+    border-radius: 4px;
+    padding: 9px 11px;
+    margin-bottom: 10px;
+}
+
+.wwevent-section-title {
+    font-size: 12px;
+    -unity-font-style: bold;
+    margin-bottom: 6px;
+}
+
+.wwevent-usage-row {
+    flex-direction: row;
+    align-items: center;
+    padding: 4px 6px;
+    border-bottom-width: 1px;
+    border-bottom-color: var(--wwevent-line);
+}
+
+.wwevent-rule-card {
+    background-color: var(--wwevent-panel-surface);
+    border-width: 1px;
+    border-color: var(--wwevent-line);
+    border-radius: 3px;
+    padding: 6px 8px;
+    margin-bottom: 6px;
+}
+
+.wwevent-monitor-bar {
+    flex-direction: row;
+    align-items: center;
+    padding: 6px 10px;
+    background-color: var(--wwevent-list-surface);
+    border-bottom-width: 1px;
+    border-bottom-color: var(--wwevent-line);
+}
+
+.wwevent-log-row {
+    flex-direction: row;
+    align-items: center;
+    padding: 4px 10px;
+    border-bottom-width: 1px;
+    border-bottom-color: var(--wwevent-line);
+}

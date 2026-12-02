@@ -32,7 +32,9 @@ MonoBehaviour:
     _facingMode: 0
     _facingTarget: {fileID: 0}
     _voice: {fileID: 0}
+    _voiceCueId: 
     _soundEffect: {fileID: 0}
+    _soundEffectCueId: 
     _signalKey: 
   - _id: Conv_Vivian_Second_l1
     _speaker: {fileID: 4021249178017535365}
@@ -46,7 +48,117 @@ MonoBehaviour:
     _facingMode: 0
     _facingTarget: {fileID: 0}
     _voice: {fileID: 0}
+    _voiceCueId: 
     _soundEffect: {fileID: 0}
+    _soundEffectCueId: 
+    _signalKey: 
+--- !u!114 &-8182659806559011619
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e1b1a2671e5994498b5faa8d3924c9d, type: 3}
+  m_Name: "Conv_\u6295\u5582_\xB7_\u53D1\u58F0\u5305"
+  m_EditorClassIdentifier: WWDialogue.Runtime::WWDialogue.DialogueConversation
+  _id: c5419f99ac8c4b58b4126762cd5ea450
+  _title: "\u6295\u5582 \xB7 \u53D1\u58F0\u5305"
+  _defaultStyle: 2
+  _customStyleKey: 
+  _isBlocking: 0
+  _autoAdvance: 0
+  _defaultAutoDuration: 0
+  _lines:
+  - _id: pet_feed_zip_first_words_l0
+    _speaker: {fileID: 4021249178017535365}
+    _text: "\u4F60\u2026\u2026\u597D\u3002\u521A\u624D\u90A3\u4E2A\u5B57\uFF0C\u6211\u771F\u7684\u53D1\u51FA\u58F0\u97F3\u4E86\u5427\uFF1F"
+    _presentationOverride: 0
+    _customStyleKey: 
+    _worldAnchorKey: 
+    _autoAdvanceDelay: 0
+    _expressionKey: 
+    _actionKey: pet_feed
+    _facingMode: 0
+    _facingTarget: {fileID: 0}
+    _voice: {fileID: 0}
+    _voiceCueId: 
+    _soundEffect: {fileID: 0}
+    _soundEffectCueId: 
+    _signalKey: 
+--- !u!114 &-6503225737646040683
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e1b1a2671e5994498b5faa8d3924c9d, type: 3}
+  m_Name: "Conv_\u6295\u5582_\xB7_\u591C\u8272\u58C1\u7EB8"
+  m_EditorClassIdentifier: WWDialogue.Runtime::WWDialogue.DialogueConversation
+  _id: 16e8f06ecfcd4206a34740a127f94b81
+  _title: "\u6295\u5582 \xB7 \u591C\u8272\u58C1\u7EB8"
+  _defaultStyle: 2
+  _customStyleKey: 
+  _isBlocking: 0
+  _autoAdvance: 0
+  _defaultAutoDuration: 0
+  _lines:
+  - _id: pet_feed_zip_night_wallpaper_l0
+    _speaker: {fileID: 4021249178017535365}
+    _text: "\u684C\u4E0A\u7684\u706F\u592A\u4EAE\u5566\u3002\u8BA9\u6211\u7559\u4E00\u5C0F\u7247\u591C\u8272\uFF0C\u4F60\u4EC0\u4E48\u65F6\u5019\u60F3\u5F00\u706F\u548C\u6211\u8BF4\u3002"
+    _presentationOverride: 0
+    _customStyleKey: 
+    _worldAnchorKey: 
+    _autoAdvanceDelay: 0
+    _expressionKey: expr_happy
+    _actionKey: 
+    _facingMode: 0
+    _facingTarget: {fileID: 0}
+    _voice: {fileID: 0}
+    _voiceCueId: 
+    _soundEffect: {fileID: 0}
+    _soundEffectCueId: 
+    _signalKey: 
+--- !u!114 &-5059424425024477304
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e1b1a2671e5994498b5faa8d3924c9d, type: 3}
+  m_Name: "Conv_\u6295\u5582_\xB7_\u50CF\u7D20\u4EBA\u5F62\u8865\u4E01"
+  m_EditorClassIdentifier: WWDialogue.Runtime::WWDialogue.DialogueConversation
+  _id: d96a785173354ab49fb6ca54939339b9
+  _title: "\u6295\u5582 \xB7 \u50CF\u7D20\u4EBA\u5F62\u8865\u4E01"
+  _defaultStyle: 2
+  _customStyleKey: 
+  _isBlocking: 0
+  _autoAdvance: 0
+  _defaultAutoDuration: 0
+  _lines:
+  - _id: pet_feed_zip_pixel_person_l0
+    _speaker: {fileID: 4021249178017535365}
+    _text: "\u5494\u2026\u2026\u811A\uFF1F\u539F\u6765\u957F\u51FA\u4E24\u53EA\u811A\uFF0C\u662F\u8FD9\u79CD\u611F\u89C9\u3002"
+    _presentationOverride: 0
+    _customStyleKey: 
+    _worldAnchorKey: 
+    _autoAdvanceDelay: 0
+    _expressionKey: 
+    _actionKey: pet_hop
+    _facingMode: 0
+    _facingTarget: {fileID: 0}
+    _voice: {fileID: 0}
+    _voiceCueId: 
+    _soundEffect: {fileID: 0}
+    _soundEffectCueId: 
     _signalKey: 
 --- !u!114 &-4169637073724139726
 MonoBehaviour:
@@ -80,7 +192,9 @@ MonoBehaviour:
     _facingMode: 0
     _facingTarget: {fileID: 0}
     _voice: {fileID: 0}
+    _voiceCueId: 
     _soundEffect: {fileID: 0}
+    _soundEffectCueId: 
     _signalKey: 
   - _id: Conv_Vivian_First_l1
     _speaker: {fileID: 4021249178017535365}
@@ -94,7 +208,45 @@ MonoBehaviour:
     _facingMode: 0
     _facingTarget: {fileID: 0}
     _voice: {fileID: 0}
+    _voiceCueId: 
     _soundEffect: {fileID: 0}
+    _soundEffectCueId: 
+    _signalKey: 
+--- !u!114 &-3656027132904955869
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e1b1a2671e5994498b5faa8d3924c9d, type: 3}
+  m_Name: "Conv_\u6295\u5582_\xB7_\u6D77\u5CB8\u8863\u88C5"
+  m_EditorClassIdentifier: WWDialogue.Runtime::WWDialogue.DialogueConversation
+  _id: e717fdbbdbd346c9abbdfc1c5dbedcf5
+  _title: "\u6295\u5582 \xB7 \u6D77\u5CB8\u8863\u88C5"
+  _defaultStyle: 2
+  _customStyleKey: 
+  _isBlocking: 0
+  _autoAdvance: 0
+  _defaultAutoDuration: 0
+  _lines:
+  - _id: pet_feed_zip_summer_outfit_l0
+    _speaker: {fileID: 4021249178017535365}
+    _text: "\u6D77\u98CE\u7684\u5473\u9053\uFF1F\u6211\u77E5\u9053\u4E86\uFF0C\u4ECA\u5929\u628A\u684C\u9762\u5F53\u6210\u6D77\u8FB9\u5427\uFF01"
+    _presentationOverride: 0
+    _customStyleKey: 
+    _worldAnchorKey: 
+    _autoAdvanceDelay: 0
+    _expressionKey: expr_happy
+    _actionKey: pose_happy
+    _facingMode: 0
+    _facingTarget: {fileID: 0}
+    _voice: {fileID: 0}
+    _voiceCueId: 
+    _soundEffect: {fileID: 0}
+    _soundEffectCueId: 
     _signalKey: 
 --- !u!114 &-204071998636105643
 MonoBehaviour:
@@ -128,7 +280,9 @@ MonoBehaviour:
     _facingMode: 0
     _facingTarget: {fileID: 0}
     _voice: {fileID: 0}
+    _voiceCueId: 
     _soundEffect: {fileID: 0}
+    _soundEffectCueId: 
     _signalKey: 
 --- !u!114 &11400000
 MonoBehaviour:
@@ -217,6 +371,223 @@ MonoBehaviour:
     _interruptPolicy: 1
     _conditions: []
     _conversation: {fileID: -204071998636105643}
+  - _id: pet_feed_zip_pixel_person
+    _owner: {fileID: 4021249178017535365}
+    _groupTag: "\u6295\u5582\u53CD\u5E94"
+    _triggers: 4
+    _triggerEventKey: pet.fed.zip_pixel_person
+    _priority: 500
+    _playLimit: 0
+    _weight: 1
+    _avoidImmediateRepeat: 1
+    _interruptPolicy: 2
+    _conditions: []
+    _conversation: {fileID: -5059424425024477304}
+  - _id: pet_feed_zip_first_words
+    _owner: {fileID: 4021249178017535365}
+    _groupTag: "\u6295\u5582\u53CD\u5E94"
+    _triggers: 4
+    _triggerEventKey: pet.fed.zip_first_words
+    _priority: 500
+    _playLimit: 0
+    _weight: 1
+    _avoidImmediateRepeat: 1
+    _interruptPolicy: 2
+    _conditions: []
+    _conversation: {fileID: -8182659806559011619}
+  - _id: pet_feed_zip_rhythm
+    _owner: {fileID: 4021249178017535365}
+    _groupTag: "\u6295\u5582\u53CD\u5E94"
+    _triggers: 4
+    _triggerEventKey: pet.fed.zip_rhythm
+    _priority: 500
+    _playLimit: 0
+    _weight: 1
+    _avoidImmediateRepeat: 1
+    _interruptPolicy: 2
+    _conditions: []
+    _conversation: {fileID: 3949579708689582152}
+  - _id: pet_feed_zip_number_game
+    _owner: {fileID: 4021249178017535365}
+    _groupTag: "\u6295\u5582\u53CD\u5E94"
+    _triggers: 4
+    _triggerEventKey: pet.fed.zip_number_game
+    _priority: 500
+    _playLimit: 0
+    _weight: 1
+    _avoidImmediateRepeat: 1
+    _interruptPolicy: 2
+    _conditions: []
+    _conversation: {fileID: 8999933399125305089}
+  - _id: pet_feed_zip_vivian_driver
+    _owner: {fileID: 4021249178017535365}
+    _groupTag: "\u6295\u5582\u53CD\u5E94"
+    _triggers: 4
+    _triggerEventKey: pet.fed.zip_vivian_driver
+    _priority: 500
+    _playLimit: 0
+    _weight: 1
+    _avoidImmediateRepeat: 1
+    _interruptPolicy: 2
+    _conditions: []
+    _conversation: {fileID: 1613545216118276800}
+  - _id: pet_feed_zip_night_wallpaper
+    _owner: {fileID: 4021249178017535365}
+    _groupTag: "\u6295\u5582\u53CD\u5E94"
+    _triggers: 4
+    _triggerEventKey: pet.fed.zip_night_wallpaper
+    _priority: 500
+    _playLimit: 0
+    _weight: 1
+    _avoidImmediateRepeat: 1
+    _interruptPolicy: 2
+    _conditions: []
+    _conversation: {fileID: -6503225737646040683}
+  - _id: pet_feed_zip_summer_outfit
+    _owner: {fileID: 4021249178017535365}
+    _groupTag: "\u6295\u5582\u53CD\u5E94"
+    _triggers: 4
+    _triggerEventKey: pet.fed.zip_summer_outfit
+    _priority: 500
+    _playLimit: 0
+    _weight: 1
+    _avoidImmediateRepeat: 1
+    _interruptPolicy: 2
+    _conditions: []
+    _conversation: {fileID: -3656027132904955869}
+  - _id: pet_feed_zip_skills
+    _owner: {fileID: 4021249178017535365}
+    _groupTag: "\u6295\u5582\u53CD\u5E94"
+    _triggers: 4
+    _triggerEventKey: pet.fed.zip_skills
+    _priority: 500
+    _playLimit: 0
+    _weight: 1
+    _avoidImmediateRepeat: 1
+    _interruptPolicy: 2
+    _conditions: []
+    _conversation: {fileID: 789663003307398667}
+  - _id: pet_feed_rejected_non_zip
+    _owner: {fileID: 4021249178017535365}
+    _groupTag: "\u6295\u5582\u53CD\u5E94"
+    _triggers: 4
+    _triggerEventKey: pet.feed.rejected
+    _priority: 500
+    _playLimit: 0
+    _weight: 1
+    _avoidImmediateRepeat: 1
+    _interruptPolicy: 2
+    _conditions: []
+    _conversation: {fileID: 1478780092169361015}
+--- !u!114 &789663003307398667
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e1b1a2671e5994498b5faa8d3924c9d, type: 3}
+  m_Name: "Conv_\u6295\u5582_\xB7_\u5C0F\u5DE5\u5177\u5408\u96C6"
+  m_EditorClassIdentifier: WWDialogue.Runtime::WWDialogue.DialogueConversation
+  _id: 4eccb4242d1a459db0b19668616b3a43
+  _title: "\u6295\u5582 \xB7 \u5C0F\u5DE5\u5177\u5408\u96C6"
+  _defaultStyle: 2
+  _customStyleKey: 
+  _isBlocking: 0
+  _autoAdvance: 0
+  _defaultAutoDuration: 0
+  _lines:
+  - _id: pet_feed_zip_skills_l0
+    _speaker: {fileID: 4021249178017535365}
+    _text: "\u539F\u6765\u7535\u8111\u91CC\u8FD8\u85CF\u7740\u8FD9\u4E48\u591A\u5C0F\u5DE5\u5177\uFF0C\u6211\u90FD\u8BB0\u4F4F\u5566\u3002"
+    _presentationOverride: 0
+    _customStyleKey: 
+    _worldAnchorKey: 
+    _autoAdvanceDelay: 0
+    _expressionKey: expr_happy
+    _actionKey: 
+    _facingMode: 0
+    _facingTarget: {fileID: 0}
+    _voice: {fileID: 0}
+    _voiceCueId: 
+    _soundEffect: {fileID: 0}
+    _soundEffectCueId: 
+    _signalKey: 
+--- !u!114 &1478780092169361015
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e1b1a2671e5994498b5faa8d3924c9d, type: 3}
+  m_Name: "Conv_\u6295\u5582\u63D0\u793A_\xB7_\u975E\u538B\u7F29\u5305"
+  m_EditorClassIdentifier: WWDialogue.Runtime::WWDialogue.DialogueConversation
+  _id: 9cbffc6869924bdbb78464a15ffa9ae7
+  _title: "\u6295\u5582\u63D0\u793A \xB7 \u975E\u538B\u7F29\u5305"
+  _defaultStyle: 2
+  _customStyleKey: 
+  _isBlocking: 0
+  _autoAdvance: 0
+  _defaultAutoDuration: 0
+  _lines:
+  - _id: pet_feed_rejected_non_zip_l0
+    _speaker: {fileID: 4021249178017535365}
+    _text: "\u5514\u2026\u6211\u53EA\u80FD\u63A5\u6536\u6253\u5305\u597D\u7684\u538B\u7F29\u5305
+      (.zip) \u54E6\uFF0C\u5148\u628A\u7B26\u5408\u6761\u4EF6\u7684\u7D20\u6750\u653E\u8FDB\u6587\u4EF6\u5939\u6253\u5305\u5427~"
+    _presentationOverride: 0
+    _customStyleKey: 
+    _worldAnchorKey: 
+    _autoAdvanceDelay: 0
+    _expressionKey: expr_think
+    _actionKey: pet_pat
+    _facingMode: 0
+    _facingTarget: {fileID: 0}
+    _voice: {fileID: 0}
+    _voiceCueId: 
+    _soundEffect: {fileID: 0}
+    _soundEffectCueId: 
+    _signalKey: 
+--- !u!114 &1613545216118276800
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e1b1a2671e5994498b5faa8d3924c9d, type: 3}
+  m_Name: "Conv_\u6295\u5582_\xB7_\u8587\u8587\u5B89\u9A71\u52A8\u5305"
+  m_EditorClassIdentifier: WWDialogue.Runtime::WWDialogue.DialogueConversation
+  _id: caa2642dd2be412bad883e5017c610d9
+  _title: "\u6295\u5582 \xB7 \u8587\u8587\u5B89\u9A71\u52A8\u5305"
+  _defaultStyle: 2
+  _customStyleKey: 
+  _isBlocking: 0
+  _autoAdvance: 0
+  _defaultAutoDuration: 0
+  _lines:
+  - _id: pet_feed_zip_vivian_driver_l0
+    _speaker: {fileID: 4021249178017535365}
+    _text: "\u6B38\uFF0C\u6211\u80FD\u8F6C\u8FC7\u8EAB\u770B\u4F60\u4E86\u3002\u7B49\u7B49\uFF0C\u8BA9\u6211\u628A\u4F1E\u4E5F\u6491\u8D77\u6765\u7ED9\u4F60\u770B\u3002"
+    _presentationOverride: 0
+    _customStyleKey: 
+    _worldAnchorKey: 
+    _autoAdvanceDelay: 0
+    _expressionKey: expr_happy
+    _actionKey: pose_happy
+    _facingMode: 0
+    _facingTarget: {fileID: 0}
+    _voice: {fileID: 0}
+    _voiceCueId: 
+    _soundEffect: {fileID: 0}
+    _soundEffectCueId: 
+    _signalKey: 
 --- !u!114 &3814845617972275927
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -249,7 +620,45 @@ MonoBehaviour:
     _facingMode: 0
     _facingTarget: {fileID: 0}
     _voice: {fileID: 0}
+    _voiceCueId: 
     _soundEffect: {fileID: 0}
+    _soundEffectCueId: 
+    _signalKey: 
+--- !u!114 &3949579708689582152
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e1b1a2671e5994498b5faa8d3924c9d, type: 3}
+  m_Name: "Conv_\u6295\u5582_\xB7_\u50CF\u7D20\u8282\u62CD"
+  m_EditorClassIdentifier: WWDialogue.Runtime::WWDialogue.DialogueConversation
+  _id: 2a7bcc677204403693ce61cfffd6a042
+  _title: "\u6295\u5582 \xB7 \u50CF\u7D20\u8282\u62CD"
+  _defaultStyle: 2
+  _customStyleKey: 
+  _isBlocking: 0
+  _autoAdvance: 0
+  _defaultAutoDuration: 0
+  _lines:
+  - _id: pet_feed_zip_rhythm_l0
+    _speaker: {fileID: 4021249178017535365}
+    _text: "\u4E00\u3001\u4E8C\uFF0C\u8DF3\uFF01\u6211\u8DDF\u4E0A\u5566\u3002\u518D\u6570\u4E00\u904D\uFF0C\u8FD9\u6B21\u6362\u6211\u5E26\u8282\u62CD\u3002"
+    _presentationOverride: 0
+    _customStyleKey: 
+    _worldAnchorKey: 
+    _autoAdvanceDelay: 0
+    _expressionKey: 
+    _actionKey: pet_hop
+    _facingMode: 0
+    _facingTarget: {fileID: 0}
+    _voice: {fileID: 0}
+    _voiceCueId: 
+    _soundEffect: {fileID: 0}
+    _soundEffectCueId: 
     _signalKey: 
 --- !u!114 &4021249178017535365
 MonoBehaviour:
@@ -378,7 +787,9 @@ MonoBehaviour:
     _facingMode: 0
     _facingTarget: {fileID: 0}
     _voice: {fileID: 0}
+    _voiceCueId: 
     _soundEffect: {fileID: 0}
+    _soundEffectCueId: 
     _signalKey: 
 --- !u!114 &5776753058084282873
 MonoBehaviour:
@@ -412,5 +823,43 @@ MonoBehaviour:
     _facingMode: 0
     _facingTarget: {fileID: 0}
     _voice: {fileID: 0}
+    _voiceCueId: 
     _soundEffect: {fileID: 0}
+    _soundEffectCueId: 
+    _signalKey: 
+--- !u!114 &8999933399125305089
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e1b1a2671e5994498b5faa8d3924c9d, type: 3}
+  m_Name: "Conv_\u6295\u5582_\xB7_\u6570\u5217\u6E38\u620F\u5305"
+  m_EditorClassIdentifier: WWDialogue.Runtime::WWDialogue.DialogueConversation
+  _id: d163428fe9434a718fbbb33e437ecd1a
+  _title: "\u6295\u5582 \xB7 \u6570\u5217\u6E38\u620F\u5305"
+  _defaultStyle: 2
+  _customStyleKey: 
+  _isBlocking: 0
+  _autoAdvance: 0
+  _defaultAutoDuration: 0
+  _lines:
+  - _id: pet_feed_zip_number_game_l0
+    _speaker: {fileID: 4021249178017535365}
+    _text: "\u4E09\u3001\u516D\u3001\u4E5D\u2026\u2026\u4E0B\u4E00\u4E2A\u6211\u5148\u4E0D\u8BF4\u3002\u8981\u4E0D\u8981\u8BA9\u6211\u4E5F\u51FA\u4E00\u9053\u9898\uFF1F"
+    _presentationOverride: 0
+    _customStyleKey: 
+    _worldAnchorKey: 
+    _autoAdvanceDelay: 0
+    _expressionKey: 
+    _actionKey: pet_feed
+    _facingMode: 0
+    _facingTarget: {fileID: 0}
+    _voice: {fileID: 0}
+    _voiceCueId: 
+    _soundEffect: {fileID: 0}
+    _soundEffectCueId: 
     _signalKey: 

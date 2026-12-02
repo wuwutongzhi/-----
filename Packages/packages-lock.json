@@ -17,6 +17,20 @@
       },
       "hash": "aa5fc638d623f56178d50329d9ad8c541a57fe66"
     },
+    "com.cysharp.messagepipe": {
+      "version": "https://github.com/Cysharp/MessagePipe.git?path=src/MessagePipe.Unity/Assets/Plugins/MessagePipe#1.8.2",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {},
+      "hash": "58516c36d4465a7b6396b7850a4ad7e03326998c"
+    },
+    "com.cysharp.messagepipe.vcontainer": {
+      "version": "https://github.com/Cysharp/MessagePipe.git?path=src/MessagePipe.Unity/Assets/Plugins/MessagePipe.VContainer#1.8.2",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {},
+      "hash": "58516c36d4465a7b6396b7850a4ad7e03326998c"
+    },
     "com.cysharp.unitask": {
       "version": "https://github.com/Cysharp/UniTask.git?path=src/UniTask/Assets/Plugins/UniTask#ceac8d6946b1125fe782cd171fbcb245b567dbf9",
       "depth": 0,

@@ -31,7 +31,10 @@ namespace DesktopGame
         {
             base.OnBeforeShow();
             View.RectTransform.anchoredPosition += _offset;
-            _session = new WebBrowserSession(_catalog);
+            IWebExternalContext externalContext = null;
+            if (_resolver != null && _resolver.TryResolve(typeof(IWebExternalContext), out var ctxObj))
+                externalContext = ctxObj as IWebExternalContext;
+            _session = new WebBrowserSession(_catalog, externalContext);
             _minimized = false;
             var browser = View.Browser;
             browser.Back.onClick.AddListener(Back);

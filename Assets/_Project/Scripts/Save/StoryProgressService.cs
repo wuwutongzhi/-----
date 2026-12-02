@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
+using VContainer;
+using WWEvent;
 using WWSave;
 
 namespace DesktopGame
@@ -17,6 +19,7 @@ namespace DesktopGame
         public const int FirstDay = 1;
 
         private readonly GameSaveManager _saveManager;
+        private readonly IEventBus _eventBus;
         private readonly IDisposable _registration;
         private readonly HashSet<string> _completedMilestoneIds = new(StringComparer.Ordinal);
 
@@ -24,9 +27,11 @@ namespace DesktopGame
         public int CurrentDay { get; private set; } = FirstDay;
         public event Action Changed;
 
-        public StoryProgressService(GameSaveManager saveManager)
+        [Inject]
+        public StoryProgressService(GameSaveManager saveManager, IEventBus eventBus = null)
         {
             _saveManager = saveManager;
+            _eventBus = eventBus;
             _registration = _saveManager.Register(this);
         }
 
@@ -35,27 +40,41 @@ namespace DesktopGame
 
         // The caller passes the day shown when the advance action was offered.
         // Repeating that action can retry a failed save without advancing twice.
-        public UniTask<bool> AdvanceDayAsync(int expectedDay)
+        public async UniTask<bool> AdvanceDayAsync(int expectedDay)
         {
             if (expectedDay < FirstDay || expectedDay == int.MaxValue)
-                return UniTask.FromResult(false);
+                return false;
 
             if (CurrentDay == expectedDay + 1)
-                return CommitIfNeededAsync(false, "advance story day");
+                return await CommitIfNeededAsync(false, "advance story day");
             if (CurrentDay != expectedDay)
-                return UniTask.FromResult(false);
+                return false;
 
+            int previousDay = CurrentDay;
             CurrentDay++;
-            return CommitIfNeededAsync(true, "advance story day");
+            bool committed = await CommitIfNeededAsync(true, "advance story day");
+            if (committed)
+            {
+                _eventBus?.Publish(new StoryDayAdvancedEvent(previousDay, CurrentDay));
+                _eventBus?.EmitSignal(DesktopEventKeys.StoryDayAdvanced, nameof(StoryProgressService), CurrentDay.ToString());
+            }
+            return committed;
         }
 
-        public UniTask<bool> CompleteMilestoneAsync(string milestoneId)
+        public async UniTask<bool> CompleteMilestoneAsync(string milestoneId)
         {
             if (string.IsNullOrWhiteSpace(milestoneId))
-                return UniTask.FromResult(false);
+                return false;
 
-            bool added = _completedMilestoneIds.Add(milestoneId.Trim());
-            return CommitIfNeededAsync(added, "complete story milestone");
+            string trimmed = milestoneId.Trim();
+            bool added = _completedMilestoneIds.Add(trimmed);
+            bool committed = await CommitIfNeededAsync(added, "complete story milestone");
+            if (added && committed)
+            {
+                _eventBus?.Publish(new StoryMilestoneCompletedEvent(trimmed));
+                _eventBus?.EmitSignal(DesktopEventKeys.StoryMilestone(trimmed), nameof(StoryProgressService), trimmed);
+            }
+            return committed;
         }
 
         private UniTask<bool> CommitIfNeededAsync(bool changed, string context)
