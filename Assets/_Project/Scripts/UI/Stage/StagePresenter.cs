@@ -86,7 +86,7 @@ namespace DesktopGame
 
         [Inject] private StagePreviewWorld _stageWorld;
         [Inject] private DesktopSession _session;
-        [Inject] private GameSaveManager _saveManager;
+        [Inject] private PetStateStore _petState;
 
         private bool _playingAll;
         private int _showcaseIndex = -1;
@@ -108,10 +108,10 @@ namespace DesktopGame
             View.BuildClipList(labels, OnClipSelected);
 
             _stageWorld.ResetViewAndLight();
-            if (_saveManager != null)
+            if (_petState != null)
             {
-                _stageWorld.SetOutfit(_saveManager.ActiveOutfitId);
-                _saveManager.OutfitChanged += OnOutfitChanged;
+                _stageWorld.SetOutfit(_petState.ActiveOutfitId);
+                _petState.OutfitChanged += OnOutfitChanged;
             }
             _stageWorld.SetActive(true);
             SyncViewportRenderTexture();
@@ -165,8 +165,8 @@ namespace DesktopGame
                 if (View.Minimize != null) View.Minimize.onClick.RemoveListener(OnMinimized);
             }
 
-            if (_saveManager != null)
-                _saveManager.OutfitChanged -= OnOutfitChanged;
+            if (_petState != null)
+                _petState.OutfitChanged -= OnOutfitChanged;
 
             _stageWorld?.SetActive(false);
         }

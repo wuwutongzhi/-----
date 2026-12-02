@@ -15,6 +15,7 @@ namespace DesktopGame.Editor
     public sealed class GameLifetimeScopeEditor : UnityEditor.Editor
     {
         private GameSaveManager _saveManager;
+        private PetStateStore _petState;
         private BrowserHistoryStore _browserHistory;
         private ComputerFileSystemStore _computerFs;
         private SaveSystem _liveSystem;
@@ -91,18 +92,22 @@ namespace DesktopGame.Editor
                 return;
 
             _saveManager = TryResolve<GameSaveManager>();
+            _petState = TryResolve<PetStateStore>();
             _browserHistory = TryResolve<BrowserHistoryStore>();
             _computerFs = TryResolve<ComputerFileSystemStore>();
             if (_browserHistory != null)
                 _browserHistory.Changed += OnSaveDataChanged;
             if (_computerFs != null)
                 _computerFs.Changed += OnSaveDataChanged;
+            if (_petState != null)
+            {
+                _petState.RadialSlotsChanged += OnSaveDataChanged;
+                _petState.OutfitChanged += OnOutfitChanged;
+                _petState.DialogueProgressRestored += OnDialogueProgressRestored;
+            }
 
             if (_saveManager != null)
             {
-                _saveManager.RadialSlotsChanged += OnSaveDataChanged;
-                _saveManager.OutfitChanged += OnOutfitChanged;
-                _saveManager.DialogueProgressRestored += OnDialogueProgressRestored;
                 _saveManager.SaveModeChanged += OnBoolStateChanged;
                 _saveManager.DirtyStateChanged += OnBoolStateChanged;
 
@@ -125,12 +130,17 @@ namespace DesktopGame.Editor
 
             if (_saveManager != null)
             {
-                _saveManager.RadialSlotsChanged -= OnSaveDataChanged;
-                _saveManager.OutfitChanged -= OnOutfitChanged;
-                _saveManager.DialogueProgressRestored -= OnDialogueProgressRestored;
                 _saveManager.SaveModeChanged -= OnBoolStateChanged;
                 _saveManager.DirtyStateChanged -= OnBoolStateChanged;
                 _saveManager = null;
+            }
+
+            if (_petState != null)
+            {
+                _petState.RadialSlotsChanged -= OnSaveDataChanged;
+                _petState.OutfitChanged -= OnOutfitChanged;
+                _petState.DialogueProgressRestored -= OnDialogueProgressRestored;
+                _petState = null;
             }
 
             if (_browserHistory != null)
@@ -223,6 +233,7 @@ namespace DesktopGame.Editor
             if (_saveManager == null)
             {
                 _saveManager = TryResolve<GameSaveManager>();
+                _petState = TryResolve<PetStateStore>();
                 _browserHistory = TryResolve<BrowserHistoryStore>();
                 _computerFs = TryResolve<ComputerFileSystemStore>();
                 if (_saveManager != null)
@@ -278,68 +289,71 @@ namespace DesktopGame.Editor
             { text = "打开目录" });
             _panelBody.Add(ctrlRow);
 
-            // 3. Outfit
-            var outfitFoldout = new Foldout { text = $"当前服装：{FormatOutfitName(_saveManager.ActiveOutfitId)}", value = true };
-            var outfitRow = MakeRow();
-            var defaultBtn = new Button(() => _saveManager.SetOutfitAsync(VivianOutfitIds.Default).Forget()) { text = "切换默认服装" };
-            var swimsuitBtn = new Button(() => _saveManager.SetOutfitAsync(VivianOutfitIds.Swimsuit).Forget()) { text = "切换泳装" };
-            defaultBtn.SetEnabled(_saveManager.ActiveOutfitId != VivianOutfitIds.Default);
-            swimsuitBtn.SetEnabled(_saveManager.ActiveOutfitId != VivianOutfitIds.Swimsuit);
-            outfitRow.Add(defaultBtn);
-            outfitRow.Add(swimsuitBtn);
-            outfitFoldout.Add(outfitRow);
-            _panelBody.Add(outfitFoldout);
+            if (_petState != null)
+            {
+                // 3. Outfit
+                var outfitFoldout = new Foldout { text = $"当前服装：{FormatOutfitName(_petState.ActiveOutfitId)}", value = true };
+                var outfitRow = MakeRow();
+                var defaultBtn = new Button(() => _petState.SetOutfitAsync(VivianOutfitIds.Default).Forget()) { text = "切换默认服装" };
+                var swimsuitBtn = new Button(() => _petState.SetOutfitAsync(VivianOutfitIds.Swimsuit).Forget()) { text = "切换泳装" };
+                defaultBtn.SetEnabled(_petState.ActiveOutfitId != VivianOutfitIds.Default);
+                swimsuitBtn.SetEnabled(_petState.ActiveOutfitId != VivianOutfitIds.Swimsuit);
+                outfitRow.Add(defaultBtn);
+                outfitRow.Add(swimsuitBtn);
+                outfitFoldout.Add(outfitRow);
+                _panelBody.Add(outfitFoldout);
 
-            // 4. Radial Slots
-            var slots = _saveManager.RadialSlotIds;
-            var radialFoldout = new Foldout { text = $"桌宠轮盘动作 ({slots.Count} 槽)", value = true };
-            for (int i = 0; i < slots.Count; i++)
-            {
-                string posName = i < PetActionCatalog.SlotPositionNames.Length
-                    ? PetActionCatalog.SlotPositionNames[i]
-                    : $"槽 {i + 1}";
-                var def = PetActionCatalog.GetOrDefault(slots[i]);
-                AddKeyValue(radialFoldout, posName, $"{def.PickerLabel}  ({slots[i]})");
-            }
-            var resetRadialBtn = new Button(() => _saveManager.SetRadialSlotsAsync(null).Forget())
-            { text = "重置为默认轮盘动作" };
-            resetRadialBtn.style.marginTop = 4;
-            radialFoldout.Add(resetRadialBtn);
-            _panelBody.Add(radialFoldout);
-
-            // 5. Dialogue Progress
-            var progress = _saveManager.DialogueProgress;
-            var dialogueFoldout = new Foldout { text = $"对话进度记录 ({progress.Count} 条)", value = true };
-            if (progress.Count == 0)
-            {
-                var empty = new Label("暂无已完成的对话记录。");
-                empty.style.opacity = 0.7f;
-                empty.style.marginLeft = 4;
-                dialogueFoldout.Add(empty);
-            }
-            else
-            {
-                for (int i = 0; i < progress.Count; i++)
+                // 4. Radial Slots
+                var slots = _petState.RadialSlotIds;
+                var radialFoldout = new Foldout { text = $"桌宠轮盘动作 ({slots.Count} 槽)", value = true };
+                for (int i = 0; i < slots.Count; i++)
                 {
-                    var rec = progress[i];
-                    if (rec == null) continue;
-                    AddKeyValue(dialogueFoldout, rec.Id, $"完成 {rec.Count} 次");
+                    string posName = i < PetActionCatalog.SlotPositionNames.Length
+                        ? PetActionCatalog.SlotPositionNames[i]
+                        : $"槽 {i + 1}";
+                    var def = PetActionCatalog.GetOrDefault(slots[i]);
+                    AddKeyValue(radialFoldout, posName, $"{def.PickerLabel}  ({slots[i]})");
                 }
+                var resetRadialBtn = new Button(() => _petState.SetRadialSlotsAsync(null).Forget())
+                { text = "重置为默认轮盘动作" };
+                resetRadialBtn.style.marginTop = 4;
+                radialFoldout.Add(resetRadialBtn);
+                _panelBody.Add(radialFoldout);
 
-                var clearDialogueBtn = new Button(() =>
+                // 5. Dialogue Progress
+                var progress = _petState.DialogueProgress;
+                var dialogueFoldout = new Foldout { text = $"对话进度记录 ({progress.Count} 条)", value = true };
+                if (progress.Count == 0)
                 {
-                    if (EditorUtility.DisplayDialog("清空对话进度",
-                        "确定清空当前存档中的全部对话完成记录吗？（用于重新测试首次触发台词）", "清空", "取消"))
+                    var empty = new Label("暂无已完成的对话记录。");
+                    empty.style.opacity = 0.7f;
+                    empty.style.marginLeft = 4;
+                    dialogueFoldout.Add(empty);
+                }
+                else
+                {
+                    for (int i = 0; i < progress.Count; i++)
                     {
-                        _saveManager.ResetDialogueProgressAsync().Forget();
-                        QueueRebuild();
+                        var rec = progress[i];
+                        if (rec == null) continue;
+                        AddKeyValue(dialogueFoldout, rec.Id, $"完成 {rec.Count} 次");
                     }
-                })
-                { text = "清空对话进度" };
-                clearDialogueBtn.style.marginTop = 4;
-                dialogueFoldout.Add(clearDialogueBtn);
+
+                    var clearDialogueBtn = new Button(() =>
+                    {
+                        if (EditorUtility.DisplayDialog("清空对话进度",
+                            "确定清空当前存档中的全部对话完成记录吗？（用于重新测试首次触发台词）", "清空", "取消"))
+                        {
+                            _petState.ResetDialogueProgressAsync().Forget();
+                            QueueRebuild();
+                        }
+                    })
+                    { text = "清空对话进度" };
+                    clearDialogueBtn.style.marginTop = 4;
+                    dialogueFoldout.Add(clearDialogueBtn);
+                }
+                _panelBody.Add(dialogueFoldout);
             }
-            _panelBody.Add(dialogueFoldout);
 
             // 6. Browser Search History
             if (_browserHistory != null)

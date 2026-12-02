@@ -17,6 +17,8 @@ public class UIRootTests
             Assert.AreSame(root.AboveOverlayHudLayer.parent, root.AboveOverlayWindowLayer.parent);
             Assert.AreEqual(2, root.AboveOverlayHudLayer.parent.GetSiblingIndex());
             Assert.Less(root.AboveOverlayHudLayer.GetSiblingIndex(), root.AboveOverlayWindowLayer.GetSiblingIndex());
+            Assert.AreSame(root.AboveOverlayWindowLayer.parent, root.AboveOverlayDrawerLayer.parent);
+            Assert.Less(root.AboveOverlayWindowLayer.GetSiblingIndex(), root.AboveOverlayDrawerLayer.GetSiblingIndex());
             Assert.AreEqual(3, root.ModalLayer.GetSiblingIndex());
             Assert.AreEqual(4, root.PopupLayer.GetSiblingIndex());
             Assert.AreEqual(5, root.TooltipLayer.GetSiblingIndex());

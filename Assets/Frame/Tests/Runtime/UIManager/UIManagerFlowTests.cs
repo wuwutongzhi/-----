@@ -43,6 +43,12 @@ public class UIManagerFlowTests
     [UIPrefab("UI/SampleOverlay")]
     public class OverlayP : UIOverlayPresenter<OverlayV> { public bool Shown; protected internal override void OnAfterShow() => Shown = true; }
 
+    [UIPrefab("UI/SampleOverlay")]
+    public sealed class DrawerP : OverlayP
+    {
+        public override UIOverlayArea Area => UIOverlayArea.Drawer;
+    }
+
     // 用于 Page 替换 (A→B) 复现的第二个 Page 类型
     public class V2 : UIView { }
     [UIPrefab("UI/Sample2")]
@@ -380,6 +386,36 @@ public class UIManagerFlowTests
         Assert.IsTrue(p.Shown);
 
         manager.Dispose();
+    });
+
+    [UnityTest]
+    public IEnumerator shouldShowDrawerAboveWindowAndBlockItsInputUnderModal() => UniTask.ToCoroutine(async () =>
+    {
+        var resource = Substitute.For<IResourceService>();
+        MapPrefab(resource, "UI/SampleOverlay", _overlayPrefab);
+        MapPrefab(resource, "UI/SamplePopup", _popupPrefab);
+        var factory = new UIInstanceFactory(Substitute.For<IObjectResolver>());
+        using var manager = new UIManager(null, factory, resource);
+
+        var window = manager.Overlay<OverlayP>();
+        var drawer = manager.Overlay<DrawerP>();
+        await UniTask.WaitUntil(() => window.Shown && drawer.Shown);
+
+        var windowLayer = window.ViewBase.transform.parent;
+        var drawerLayer = drawer.ViewBase.transform.parent;
+        Assert.AreEqual("[Drawer]", drawerLayer.name);
+        Assert.AreSame(windowLayer.parent, drawerLayer.parent);
+        Assert.Less(windowLayer.GetSiblingIndex(), drawerLayer.GetSiblingIndex());
+        Assert.IsTrue(drawer.ViewBase.InputEnabled);
+        Assert.IsTrue(window.ViewBase.InputEnabled);
+
+        var modal = manager.Modal<ModalP>();
+        await UniTask.WaitUntil(() => modal.ViewBase != null && modal.ViewBase.gameObject.activeInHierarchy);
+        Assert.IsFalse(drawer.ViewBase.InputEnabled);
+
+        modal.Hide();
+        await UniTask.WaitUntil(() => !modal.ViewBase.gameObject.activeInHierarchy);
+        Assert.IsTrue(drawer.ViewBase.InputEnabled);
     });
 
     [UnityTest]

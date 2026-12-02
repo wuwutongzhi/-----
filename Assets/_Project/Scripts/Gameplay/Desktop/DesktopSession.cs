@@ -7,6 +7,7 @@ namespace DesktopGame
     {
         public bool IsStageFullscreen { get; private set; }
         public bool IsRestoringSave { get; internal set; }
+        internal bool IsCraftItemPetTest { get; set; }
         internal RectTransform Taskbar { get; set; }
         public event Action<bool> StageFullscreenChanged;
 

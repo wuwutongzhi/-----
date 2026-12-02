@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
+using VContainer;
 
 namespace DesktopGame
 {
@@ -15,6 +16,7 @@ namespace DesktopGame
         public List<string> UnlockedForms = new() { DesktopPetGrowthCatalog.BlockId };
         public List<string> LearnedActions = new();
         public List<string> LearnedSkills = new();
+        public List<string> UnlockedOutfits = new();
 
         public PetGrowthState Copy() => new()
         {
@@ -24,7 +26,8 @@ namespace DesktopGame
             LegacyVivianActions = LegacyVivianActions,
             UnlockedForms = UnlockedForms == null ? new() : new(UnlockedForms),
             LearnedActions = LearnedActions == null ? new() : new(LearnedActions),
-            LearnedSkills = LearnedSkills == null ? new() : new(LearnedSkills)
+            LearnedSkills = LearnedSkills == null ? new() : new(LearnedSkills),
+            UnlockedOutfits = UnlockedOutfits == null ? new() : new(UnlockedOutfits)
         };
 
         public static PetGrowthState Legacy() => new()
@@ -41,32 +44,47 @@ namespace DesktopGame
         public readonly string Message;
         public readonly string Speech;
         public readonly IReadOnlyList<string> NewActions;
+        public readonly string BodyClipId;
+        public readonly string FacialClipId;
 
-        public PetFeedResult(bool accepted, string message, string speech = null, IReadOnlyList<string> newActions = null)
+        public PetFeedResult(
+            bool accepted,
+            string message,
+            string speech = null,
+            IReadOnlyList<string> newActions = null,
+            string bodyClipId = null,
+            string facialClipId = null)
         {
             Accepted = accepted;
             Message = message;
             Speech = speech;
             NewActions = newActions;
+            BodyClipId = bodyClipId;
+            FacialClipId = facialClipId;
         }
     }
 
     public sealed class DesktopPetGrowth
     {
-        private readonly GameSaveManager _save;
+        private readonly PetStateStore _petState;
         private readonly ComputerFileSystemStore _files;
         private bool _changing;
 
-        public DesktopPetGrowth(GameSaveManager save, ComputerFileSystemStore files)
+        [Inject]
+        public DesktopPetGrowth(
+            PetStateStore petState,
+            ComputerFileSystemStore files,
+            DesktopPetGrowthCatalog catalog = null)
         {
-            _save = save;
+            _petState = petState;
             _files = files;
-            Catalog = Resources.Load<DesktopPetGrowthCatalog>(DesktopPetGrowthCatalog.ResourceName)
+            Catalog = catalog
+                ?? Resources.Load<DesktopPetGrowthCatalog>(DesktopPetGrowthCatalog.ResourceName)
                 ?? ScriptableObject.CreateInstance<DesktopPetGrowthCatalog>();
         }
 
         public DesktopPetGrowthCatalog Catalog { get; }
-        public PetGrowthState State => _save.PetGrowth;
+        public PetGrowthState State => _petState.PetGrowth;
         public PetFormOption ActiveForm
         {
             get
@@ -78,27 +96,49 @@ namespace DesktopGame
         }
 
         public PetSpeechOption Speech => Catalog.FindSpeech(State.SpeechStyleId);
-        public bool UsesVivianDialogue => Speech == null && ActiveForm?.Mode == PetFormMode.Vivian;
-        public bool KnowsAction(string id) => State.LearnedActions.Contains(id) ||
-            (State.LegacyVivianActions && ActiveForm?.Mode == PetFormMode.Vivian && !id.StartsWith("pet_", StringComparison.Ordinal));
+        public bool UsesVivianDialogue => ActiveForm?.Mode == PetFormMode.Vivian;
+        public bool KnowsAction(string id) => !string.IsNullOrEmpty(id) &&
+            (ActiveForm?.DefaultActions?.Contains(id) == true || State.LearnedActions.Contains(id) ||
+                (State.LegacyVivianActions && ActiveForm?.Mode == PetFormMode.Vivian && !id.StartsWith("pet_", StringComparison.Ordinal)));
 
-        public async UniTask<PetFeedResult> FeedAsync(ComputerFileEntry file, DesktopPackRecipePayload recipe)
+        internal bool CanUseOutfit(string outfitId) => ActiveForm?.AllowOutfits == true &&
+            (outfitId == VivianOutfitIds.Default || (outfitId == VivianOutfitIds.Swimsuit &&
+                (State.LegacyVivianActions || State.UnlockedOutfits.Contains(outfitId) || _petState.ActiveOutfitId == outfitId)));
+
+        /// <summary>
+        /// Evaluates and applies feeding solely from the eaten .zip file's ItemId against PetFeedRule.
+        /// Completely decoupled from WWCraft recipes and WWItem internals.
+        /// </summary>
+        public async UniTask<PetFeedResult> FeedAsync(ComputerFileEntry file)
         {
             if (_changing)
                 return new(false, "桌宠还在处理上一次操作。");
-            if (file.Kind != ComputerFileKind.Archive || recipe == null)
-                return new(false, "这份压缩包没有桌宠投喂配方。");
+            if (file.Kind != ComputerFileKind.Archive)
+                return new(false, "只有打包好的压缩包 (.zip) 才能喂给桌宠。");
+
+            var rule = Catalog.FindFeedRule(file.ItemId);
+            if (rule == null)
+                return new(false, "这份压缩包没有桌宠投喂效果。");
+
+            if (!string.IsNullOrEmpty(rule.RequiredFormId) && rule.RequiredFormId != ActiveForm?.Id)
+            {
+                var required = Catalog.FindForm(rule.RequiredFormId);
+                return new(false, required != null
+                    ? $"这份礼盒需要「{required.Label}」形态。"
+                    : "这份礼盒所需的形态尚未配置。");
+            }
 
             var previous = State;
             var next = previous.Copy();
             var learned = new List<string>();
             string speech = null;
-            var effects = recipe.PetEffects;
+            string outfit = null;
+            var effects = rule.Effects;
             if (effects != null)
             {
                 foreach (var effect in effects)
                 {
-                    if (!ApplyEffect(next, effect, learned, ref speech))
+                    if (!ApplyEffect(next, effect, learned, ref speech, ref outfit))
                         return new(false, "这份投喂配方有未配置或缺失的效果。");
                 }
             }
@@ -106,13 +146,18 @@ namespace DesktopGame
             if (effects?.Count > 0 && learned.Count == 0)
                 return new(false, "这份包里的内容已经学会了。");
 
-            bool consume = recipe.ConsumeArchiveOnFeed && !file.IsBuiltIn;
-            if ((consume || learned.Count > 0) && !await CommitAsync(next, consume ? file.Id : null))
+            bool consume = rule.ConsumeOnFeed && !file.IsBuiltIn;
+            if ((consume || learned.Count > 0) && !await CommitAsync(next, consume ? file.Id : null, outfit))
                 return new(false, "投喂保存失败，可以重试。");
 
-            return new(true, learned.Count > 0 ? string.Join("、", learned) : $"已收到「{file.Name}」",
-                speech ?? (Speech?.Lines?.Length > 0 || UsesVivianDialogue ? recipe.PetSpeechLine : null),
-                next.LearnedActions.FindAll(id => !previous.LearnedActions.Contains(id)));
+            string feedLine = !string.IsNullOrWhiteSpace(rule.FeedLine) ? rule.FeedLine : speech;
+            return new(
+                true,
+                learned.Count > 0 ? string.Join("、", learned) : $"已收到「{file.Name}」",
+                feedLine,
+                next.LearnedActions.FindAll(id => !previous.LearnedActions.Contains(id)),
+                rule.BodyClipId,
+                rule.FacialClipId);
         }
 
         public UniTask<bool> SelectFormAsync(string id)
@@ -138,7 +183,8 @@ namespace DesktopGame
             return CommitAsync(next);
         }
 
-        private bool ApplyEffect(PetGrowthState next, PetGrowthEffect effect, List<string> learned, ref string speech)
+        private bool ApplyEffect(PetGrowthState next, PetGrowthEffect effect, List<string> learned, ref string speech,
+            ref string outfit)
         {
             if (effect == null)
                 return false;
@@ -193,7 +239,20 @@ namespace DesktopGame
                     if (!next.LearnedSkills.Contains(skill.Id))
                     {
                         next.LearnedSkills.Add(skill.Id);
+                        if (skill.Kind == PetSkillKind.RemodelWallpaper && skill.ApplyWallpaperOnUnlock)
+                            next.WallpaperSkillId = skill.Id;
                         learned.Add($"学会技能「{skill.Label}」");
+                    }
+                    return true;
+
+                case PetGrowthEffectKind.Outfit:
+                    if (effect.TargetId != VivianOutfitIds.Swimsuit || Catalog.FindForm(next.FormId)?.AllowOutfits != true)
+                        return false;
+                    if (!next.UnlockedOutfits.Contains(effect.TargetId))
+                    {
+                        next.UnlockedOutfits.Add(effect.TargetId);
+                        outfit = effect.TargetId;
+                        learned.Add("解锁并换上「海岸衣装」");
                     }
                     return true;
 
@@ -202,10 +261,12 @@ namespace DesktopGame
             }
         }
 
-        private async UniTask<bool> CommitAsync(PetGrowthState next, string archiveId = null)
+        private async UniTask<bool> CommitAsync(PetGrowthState next, string archiveId = null, string outfit = null)
         {
             _changing = true;
             var previous = State;
+            string previousOutfit = _petState.ActiveOutfitId;
+            bool outfitChanged = outfit != null && outfit != previousOutfit;
             var archive = (Record: (ComputerFileRecord)null, Index: -1);
             bool committed = false;
             try
@@ -217,20 +278,30 @@ namespace DesktopGame
                         return false;
                 }
 
-                _save.PetGrowth = next;
-                committed = await _save.CommitChangeAsync("desktop pet growth");
+                _petState.PetGrowth = next;
+                if (outfitChanged)
+                    _petState.ActiveOutfitId = outfit;
+                committed = await _petState.CommitChangeAsync("desktop pet growth");
                 return committed;
             }
             finally
             {
                 bool sameState = ReferenceEquals(State, next);
                 if (!committed && sameState)
-                    _save.PetGrowth = previous;
+                {
+                    _petState.PetGrowth = previous;
+                    if (outfitChanged && _petState.ActiveOutfitId == outfit)
+                        _petState.ActiveOutfitId = previousOutfit;
+                }
                 _changing = false;
                 if (sameState)
                     _files.FinishPetArchiveConsumption(archive.Record, archive.Index, committed);
                 if (committed && sameState)
-                    _save.NotifyPetGrowthChanged();
+                {
+                    _petState.NotifyPetGrowthChanged();
+                    if (outfitChanged && _petState.ActiveOutfitId == outfit)
+                        _petState.NotifyOutfitChanged();
+                }
             }
         }
     }

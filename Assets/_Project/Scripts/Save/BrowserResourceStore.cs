@@ -62,9 +62,10 @@ namespace DesktopGame
 
         public async UniTask<bool> DownloadAsync(string siteId, BrowserResource resource)
         {
+            string resolvedItemId = string.IsNullOrEmpty(resource.ItemId) ? resource.MaterialId : resource.ItemId;
             if (!_files.TryAddWebDownload(DownloadId(siteId, resource), resource.FileName, resource.Extension,
                 resource.Text, resource.ImageKey, resource.VideoKey, resource.MaterialId,
-                resource.PackRecipeId, resource.PackSummary))
+                resource.PackRecipeId, resource.PackSummary, resolvedItemId))
                 return false;
 
             string key = ResourceKey(siteId, resource);
@@ -89,6 +90,7 @@ namespace DesktopGame
                 Text = file.Content,
                 ImageKey = file.ImageKey,
                 VideoKey = file.VideoKey,
+                ItemId = file.ItemId,
                 MaterialId = file.MaterialId,
                 PackRecipeId = file.PackRecipeId,
                 PackSummary = file.PackSummary

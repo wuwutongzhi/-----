@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using WWFrame.Managers.UIManager;
 
@@ -17,9 +18,12 @@ namespace DesktopGame
         [SerializeField] private TMP_Text _dialogueText;
         [SerializeField] private TMP_Text _dialogueHint;
         [SerializeField] private Button _dialogueAdvance;
+        [SerializeField] private Image _dialogueBackdrop;
+        [SerializeField] private Image _dialogueAccent;
 
         [Header("2-Level Hollow 8-Wedge Donut Radial Menu")]
         [SerializeField] private Button _menuBackdrop;
+        [SerializeField] private DesktopPetCompactMenu _compactMenuPrefab;
         [SerializeField] private RectTransform _radialMenu;
         [SerializeField] private GameObject _radialMainWheel;
         [SerializeField] private GameObject _radialActionWheel;
@@ -86,6 +90,9 @@ namespace DesktopGame
         private readonly List<TMP_Text> _spawnedCatalogTexts = new();
         private readonly List<string> _spawnedCatalogIds = new();
         private bool _hoverBound;
+        private DesktopPetCompactMenu _compactMenu;
+        private PetFormUiStyle _presentationStyle;
+        private float _bubbleScale = 1f;
 
         private static readonly Color OsNavy = new(0.102f, 0.188f, 0.294f, 1f);
         private static readonly Color OsTextDark = new(0.090f, 0.188f, 0.290f, 1f);
@@ -134,6 +141,7 @@ namespace DesktopGame
 
         public bool IsDialogueVisible => _dialogueBubble != null && _dialogueBubble.gameObject.activeSelf;
         public bool IsRadialVisible => _radialMenu != null && _radialMenu.gameObject.activeSelf;
+        public bool IsCompactMenuVisible => _compactMenu != null && _compactMenu.gameObject.activeSelf;
         public bool IsEditorVisible => _radialEditorPanel != null && _radialEditorPanel.activeSelf;
         public bool IsOutfitVisible => _outfitPanel != null && _outfitPanel.activeSelf;
         public bool IsSettingsVisible => _settingsPanel != null && _settingsPanel.activeSelf;
@@ -147,6 +155,18 @@ namespace DesktopGame
         private void OnDestroy()
         {
             UnbindHoverTooltips();
+        }
+
+        private void Update()
+        {
+            if (Keyboard.current?.escapeKey.wasPressedThisFrame == true &&
+                (IsRadialVisible || IsCompactMenuVisible || IsAnySubPanelVisible))
+                CloseAllMenus();
+
+            if (!IsDialogueVisible || _bubbleScale >= 1f)
+                return;
+            _bubbleScale = Mathf.MoveTowards(_bubbleScale, 1f, Time.unscaledDeltaTime * 0.48f);
+            _dialogueBubble.localScale = Vector3.one * _bubbleScale;
         }
 
         private void BindHoverTooltips()
@@ -201,16 +221,45 @@ namespace DesktopGame
             CloseAllMenus();
         }
 
-        public void ShowDialogue(string speaker, string text, bool hasMoreLines)
+        public void SetPresentation(PetFormUiStyle style) => _presentationStyle = style;
+
+        public void ShowDialogue(string speaker, string text, bool hasMoreLines, bool isGift = false)
         {
+            bool compact = _presentationStyle == PetFormUiStyle.Compact;
+            Color accent = compact
+                ? (isGift ? new Color(0.12f, 0.43f, 0.36f) : new Color(0.18f, 0.32f, 0.55f))
+                : (isGift ? new Color(0.60f, 0.91f, 0.85f) : new Color(0.77f, 0.68f, 0.98f));
+            if (_dialogueBackdrop != null)
+                _dialogueBackdrop.color = compact ? new Color(0.96f, 0.98f, 1f, 0.98f) : new Color(0.10f, 0.11f, 0.19f, 0.97f);
+            if (_dialogueAccent != null)
+                _dialogueAccent.color = accent;
             if (_dialogueSpeaker != null)
+            {
                 _dialogueSpeaker.text = speaker;
+                _dialogueSpeaker.color = accent;
+            }
             if (_dialogueText != null)
+            {
                 _dialogueText.text = text;
+                _dialogueText.color = compact ? new Color(0.12f, 0.19f, 0.31f) : new Color(0.96f, 0.96f, 0.99f);
+            }
             if (_dialogueHint != null)
-                _dialogueHint.text = hasMoreLines ? "点击继续 ▸" : "点击关闭";
+            {
+                _dialogueHint.text = isGift ? "投喂反馈 · 点击关闭" : hasMoreLines ? "点击继续" : "点击关闭";
+                _dialogueHint.color = compact ? new Color(0.33f, 0.39f, 0.50f) : new Color(0.71f, 0.74f, 0.86f);
+            }
             if (_dialogueBubble != null)
+            {
+                float width = compact ? 352f : 412f;
+                float textHeight = _dialogueText != null ? _dialogueText.GetPreferredValues(text, width - 36f, 0f).y : 0f;
+                _dialogueBubble.sizeDelta = new Vector2(width, Mathf.Max(100f, Mathf.Ceil(textHeight + 58f)));
+                if (!_dialogueBubble.gameObject.activeSelf || isGift)
+                {
+                    _bubbleScale = 0.94f;
+                    _dialogueBubble.localScale = Vector3.one * _bubbleScale;
+                }
                 _dialogueBubble.gameObject.SetActive(true);
+            }
         }
 
         public void HideDialogue()
@@ -219,7 +268,7 @@ namespace DesktopGame
                 _dialogueBubble.gameObject.SetActive(false);
         }
 
-        public void PositionDialogueBubble(Vector2 screenPoint)
+        public void PositionDialogueBubble(Vector2 screenPoint, Rect petScreenBounds)
         {
             if (_dialogueBubble == null || !_dialogueBubble.gameObject.activeSelf)
                 return;
@@ -230,12 +279,39 @@ namespace DesktopGame
 
             if (RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, screenPoint, null, out Vector2 local))
             {
-                Vector2 parentHalf = parent.rect.size * 0.5f;
+                Rect screen = parent.rect;
+                Rect occupied = ScreenRectToLocal(parent, petScreenBounds);
                 Vector2 size = _dialogueBubble.rect.size;
-                float x = Mathf.Clamp(local.x, -parentHalf.x + size.x * 0.5f + 20f, parentHalf.x - size.x * 0.5f - 20f);
-                float y = Mathf.Clamp(local.y + 18f, -parentHalf.y + 110f, parentHalf.y - size.y - 20f);
-                _dialogueBubble.anchoredPosition = new Vector2(x, y);
+                const float gap = 18f;
+                float minX = screen.xMin + size.x * 0.5f + 20f;
+                float maxX = screen.xMax - size.x * 0.5f - 20f;
+                float minY = screen.yMin + 110f;
+                float maxY = screen.yMax - size.y - 20f;
+                float x = local.x;
+                float y = Mathf.Max(local.y, occupied.yMax) + gap;
+                if (y > maxY)
+                {
+                    float right = occupied.xMax + gap + size.x * 0.5f;
+                    float left = occupied.xMin - gap - size.x * 0.5f;
+                    if (right <= maxX || left >= minX)
+                    {
+                        x = right <= maxX ? right : left;
+                        y = local.y - size.y * 0.5f;
+                    }
+                    else
+                    {
+                        y = occupied.yMin - size.y - gap;
+                    }
+                }
+                _dialogueBubble.anchoredPosition = new Vector2(Mathf.Clamp(x, minX, maxX), Mathf.Clamp(y, minY, maxY));
             }
+        }
+
+        internal static Rect ScreenRectToLocal(RectTransform parent, Rect screenBounds)
+        {
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, screenBounds.min, null, out Vector2 min);
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, screenBounds.max, null, out Vector2 max);
+            return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
         }
 
         public void SetRadialSlotLabels(IReadOnlyList<string> labels)
@@ -251,23 +327,23 @@ namespace DesktopGame
             }
         }
 
-        public void UpdateOutfitSelection(string activeOutfitId)
+        public void UpdateOutfitSelection(string activeOutfitId, bool swimsuitUnlocked)
         {
             bool isSwimsuit = VivianOutfitIds.Normalize(activeOutfitId) == VivianOutfitIds.Swimsuit;
             ApplyOutfitButtonVisual(_outfitDefaultButton, _outfitDefaultButtonBg, _outfitDefaultButtonLabel, !isSwimsuit);
-            ApplyOutfitButtonVisual(_outfitSwimsuitButton, _outfitSwimsuitButtonBg, _outfitSwimsuitButtonLabel, isSwimsuit);
+            ApplyOutfitButtonVisual(_outfitSwimsuitButton, _outfitSwimsuitButtonBg, _outfitSwimsuitButtonLabel, isSwimsuit, swimsuitUnlocked);
         }
 
-        private static void ApplyOutfitButtonVisual(Button button, Image bg, TMP_Text label, bool equipped)
+        private static void ApplyOutfitButtonVisual(Button button, Image bg, TMP_Text label, bool equipped, bool unlocked = true)
         {
             if (button != null)
-                button.interactable = !equipped;
+                button.interactable = unlocked && !equipped;
             if (bg != null)
-                bg.color = equipped ? OsRowSelectedSoft : OsNavy;
+                bg.color = equipped || !unlocked ? OsRowSelectedSoft : OsNavy;
             if (label != null)
             {
-                label.text = equipped ? "当前穿戴" : "切换穿戴";
-                label.color = equipped ? OsTextDark : Color.white;
+                label.text = !unlocked ? "投喂解锁" : equipped ? "当前穿戴" : "切换穿戴";
+                label.color = equipped || !unlocked ? OsTextDark : Color.white;
             }
         }
 
@@ -283,10 +359,16 @@ namespace DesktopGame
                 _settingsUmbrellaLabel.text = visible ? "已显示" : "已隐藏";
         }
 
-        public void UpdateSettingsState(bool autoSpin, bool umbrellaVisible, string saveModeHint)
+        public void UpdateSettingsState(bool autoSpin, bool umbrellaVisible, string saveModeHint, bool canRotate, bool canDress)
         {
+            if (_settingsAutoSpinToggle != null)
+                _settingsAutoSpinToggle.interactable = canRotate;
+            if (_settingsFaceFront != null)
+                _settingsFaceFront.interactable = canRotate;
+            if (_settingsUmbrellaToggle != null)
+                _settingsUmbrellaToggle.interactable = canDress;
             if (_settingsAutoSpinLabel != null)
-                _settingsAutoSpinLabel.text = autoSpin ? "开启中" : "已关闭";
+                _settingsAutoSpinLabel.text = canRotate && autoSpin ? "开启中" : "已关闭";
             if (_settingsUmbrellaLabel != null)
                 _settingsUmbrellaLabel.text = umbrellaVisible ? "已显示" : "已隐藏";
             if (_settingsSaveModeHint != null)
@@ -296,6 +378,7 @@ namespace DesktopGame
         public void ShowRadialMenu(Vector2 screenPoint)
         {
             BindHoverTooltips();
+            HideCompactMenu();
             HideAllSubPanels();
             HideTooltip();
 
@@ -318,6 +401,45 @@ namespace DesktopGame
                 float y = Mathf.Clamp(local.y, -parentHalf.y + radiusYBottom, parentHalf.y - radiusYTop);
                 _radialMenu.anchoredPosition = new Vector2(x, y);
             }
+        }
+
+        internal void ShowCompactMenu(Vector2 screenPoint, string title, string description, IReadOnlyList<PetMenuItem> items,
+            Sprite avatar, Rect petScreenBounds)
+        {
+            if (_compactMenuPrefab == null || _menuBackdrop == null)
+                return;
+
+            CloseAllMenus();
+            if (_compactMenu == null)
+                _compactMenu = Instantiate(_compactMenuPrefab, _menuBackdrop.transform.parent);
+            _compactMenu.transform.SetAsLastSibling();
+            _menuBackdrop.gameObject.SetActive(true);
+            _compactMenu.Show(screenPoint, title, description, items,
+                _presentationStyle == PetFormUiStyle.Radial, avatar, petScreenBounds, HideCompactMenu);
+        }
+
+        private void HideCompactMenu()
+        {
+            if (_compactMenu != null)
+                _compactMenu.gameObject.SetActive(false);
+            SyncBackdrop();
+        }
+
+        public void SetRadialMenuAvailability(bool actions, bool speech, bool growth, bool settings, bool rotation, bool outfit)
+        {
+            SetPanelButtonVisible(_mainActionWedge, actions);
+            SetPanelButtonVisible(_mainEditWedge, actions);
+            SetPanelButtonVisible(_mainDialogueWedge, speech);
+            SetPanelButtonVisible(_mainOutfitWedge, growth);
+            SetPanelButtonVisible(_mainSettingsWedge, settings);
+            SetPanelButtonVisible(_mainRotateWedge, rotation);
+            SetPanelButtonVisible(_mainUmbrellaWedge, outfit);
+        }
+
+        private static void SetPanelButtonVisible(Button button, bool visible)
+        {
+            if (button != null)
+                button.gameObject.SetActive(visible);
         }
 
         public void SetRadialLevel(bool showActionSubWheel)
@@ -408,6 +530,7 @@ namespace DesktopGame
         public void CloseAllMenus()
         {
             HideTooltip();
+            HideCompactMenu();
             if (_radialMenu != null) _radialMenu.gameObject.SetActive(false);
             if (_radialEditorPanel != null) _radialEditorPanel.SetActive(false);
             if (_outfitPanel != null) _outfitPanel.SetActive(false);
@@ -417,7 +540,7 @@ namespace DesktopGame
 
         private void SyncBackdrop()
         {
-            if (_menuBackdrop != null && !IsRadialVisible && !IsAnySubPanelVisible)
+            if (_menuBackdrop != null && !IsRadialVisible && !IsCompactMenuVisible && !IsAnySubPanelVisible)
                 _menuBackdrop.gameObject.SetActive(false);
         }
 
@@ -508,6 +631,8 @@ namespace DesktopGame
 
         public void SetSuppressed(bool suppressed)
         {
+            if (suppressed)
+                CloseAllMenus();
             var cg = GetComponent<CanvasGroup>();
             if (cg == null)
                 cg = gameObject.AddComponent<CanvasGroup>();

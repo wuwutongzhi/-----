@@ -1,6 +1,6 @@
 namespace WWFrame.Managers.UIManager
 {
-    public enum UIOverlayArea { HUD, Window, DesktopPet }
+    public enum UIOverlayArea { HUD, Window, DesktopPet, Drawer }
 
     public abstract class UIOverlayPresenter<TView> : UIPresenter<TView>, IOverlayPlacement
         where TView : UIView

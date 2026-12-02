@@ -8,6 +8,7 @@ using WWChat;
 using WWCraft;
 using WWDialogue;
 using WWFrame.Managers.UIManager;
+using WWItem;
 using WWWeb;
 
 namespace DesktopGame
@@ -21,6 +22,8 @@ namespace DesktopGame
         [SerializeField] private DialogueCharacter _vivianCharacter;
         [SerializeField] private ChatDatabase _vivianChatDatabase;
         [SerializeField] private CraftDatabase _craftDatabase;
+        [SerializeField] private bool _craftItemPetTest;
+        [SerializeField] private ItemCatalog _itemCatalog;
         [SerializeField] private WebSiteCatalog _webSiteCatalog;
         [SerializeField] private DesktopCursorCatalog _cursorCatalog;
         [SerializeField] private AudioDatabase _fallbackAudioDatabase;
@@ -30,7 +33,9 @@ namespace DesktopGame
         protected override void Configure(IContainerBuilder builder)
         {
             builder.RegisterUIManager(_uiSettings);
-            builder.Register<DesktopSession>(Lifetime.Singleton);
+            builder.Register<DesktopSession>(Lifetime.Scoped);
+            if (_craftItemPetTest)
+                CraftItemPetTestSetup.Register(builder, _itemCatalog);
             builder.Register<DesktopNetworkService>(Lifetime.Scoped);
             builder.Register<DesktopBrowserService>(Lifetime.Scoped);
             builder.Register<AnonymousThreadSession>(Lifetime.Scoped);
@@ -58,11 +63,20 @@ namespace DesktopGame
                     builder.RegisterInstance(_fallbackMediaCatalog);
             }
 
+            if (_itemCatalog != null)
+                builder.RegisterInstance(_itemCatalog);
+
             var craftService = _craftDatabase != null ? new CraftService(_craftDatabase) : null;
             if (_craftDatabase != null)
                 builder.RegisterInstance(_craftDatabase);
             if (craftService != null)
                 builder.RegisterInstance(craftService);
+
+            builder.Register(container => new DesktopPackService(
+                container.Resolve<ComputerFileSystemStore>(),
+                _itemCatalog,
+                _craftDatabase,
+                craftService), Lifetime.Scoped);
 
             builder.Register(container =>
             {
@@ -72,8 +86,7 @@ namespace DesktopGame
                 return new DesktopOsOverlayHost(
                     container.Resolve<ComputerFileSystemStore>(),
                     container.Resolve<IUIManager>(),
-                    _craftDatabase,
-                    craftService,
+                    container.Resolve<DesktopPackService>(),
                     themeObj as DesktopThemeConfig,
                     audioObj as IAudioService,
                     mediaObj as DesktopMediaCatalog);

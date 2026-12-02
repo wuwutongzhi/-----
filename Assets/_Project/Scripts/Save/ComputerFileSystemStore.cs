@@ -148,6 +148,7 @@ namespace DesktopGame
         public string Subtitle;
         public string PackRecipeId;
         public string PackSummary;
+        public string ItemId;
         public string MaterialId;
         public string CompiledRuleId;
         public int DesktopColumn = -1;
@@ -206,6 +207,7 @@ namespace DesktopGame
         public readonly string Subtitle;
         public readonly string PackRecipeId;
         public readonly string PackSummary;
+        public readonly string ItemId;
         public readonly string MaterialId;
         public readonly string CompiledRuleId;
         public readonly int DesktopColumn;
@@ -229,7 +231,8 @@ namespace DesktopGame
             string packSummary = "",
             string materialId = "",
             string compiledRuleId = "",
-            string videoKey = "")
+            string videoKey = "",
+            string itemId = "")
         {
             Id = id;
             ParentId = parentId;
@@ -244,6 +247,7 @@ namespace DesktopGame
             Subtitle = subtitle;
             PackRecipeId = packRecipeId ?? string.Empty;
             PackSummary = packSummary ?? string.Empty;
+            ItemId = itemId ?? string.Empty;
             MaterialId = materialId ?? string.Empty;
             CompiledRuleId = compiledRuleId ?? string.Empty;
             DesktopColumn = desktopColumn;
@@ -810,11 +814,13 @@ namespace DesktopGame
         }
 
         internal bool TryAddWebDownload(string id, string baseName, string extension, string text,
-            string imageKey, string videoKey, string materialId, string packRecipeId, string packSummary)
+            string imageKey, string videoKey, string materialId, string packRecipeId, string packSummary,
+            string itemId = null)
         {
             if (FindFileRecord(id) != null)
                 return false;
 
+            string resolvedItemId = !string.IsNullOrWhiteSpace(itemId) ? itemId : materialId;
             _files.Add(new ComputerFileRecord
             {
                 Id = id,
@@ -824,6 +830,7 @@ namespace DesktopGame
                 TextContent = text,
                 ImageKey = imageKey,
                 VideoKey = videoKey,
+                ItemId = resolvedItemId,
                 MaterialId = materialId,
                 PackRecipeId = packRecipeId,
                 PackSummary = packSummary
@@ -866,7 +873,8 @@ namespace DesktopGame
             int desiredRow = -1,
             int maxCols = 12,
             int maxRows = 7,
-            string consumeUserFolderId = null)
+            string consumeUserFolderId = null,
+            string itemId = null)
         {
             string parent = FolderExists(parentId) ? parentId : RootId;
             string baseName = string.IsNullOrWhiteSpace(desiredBaseName) ? "压缩包" : desiredBaseName.Trim();
@@ -896,6 +904,7 @@ namespace DesktopGame
                 Subtitle = subtitle ?? string.Empty,
                 PackRecipeId = packRecipeId ?? string.Empty,
                 PackSummary = packSummary ?? string.Empty,
+                ItemId = itemId,
                 DesktopColumn = col,
                 DesktopRow = row
             };
@@ -1072,6 +1081,7 @@ namespace DesktopGame
                 TextContent = textContent ?? string.Empty,
                 ImageKey = imageKey ?? string.Empty,
                 Subtitle = subtitle ?? string.Empty,
+                ItemId = materialId?.Trim() ?? string.Empty,
                 MaterialId = materialId?.Trim() ?? string.Empty,
                 DesktopColumn = col,
                 DesktopRow = row
@@ -1094,18 +1104,21 @@ namespace DesktopGame
                 return false;
 
             string safeText = newText ?? string.Empty;
+            string nextItem = applyCompilationResult ? (compiledMaterialId?.Trim() ?? string.Empty) : record.ItemId;
             string nextMat = applyCompilationResult ? (compiledMaterialId?.Trim() ?? string.Empty) : record.MaterialId;
             string nextRule = applyCompilationResult ? (compiledRuleId?.Trim() ?? string.Empty) : record.CompiledRuleId;
 
             bool textSame = string.Equals(record.TextContent ?? string.Empty, safeText, StringComparison.Ordinal);
+            bool itemSame = string.Equals(record.ItemId ?? string.Empty, nextItem ?? string.Empty, StringComparison.Ordinal);
             bool matSame = string.Equals(record.MaterialId ?? string.Empty, nextMat ?? string.Empty, StringComparison.Ordinal);
             bool ruleSame = string.Equals(record.CompiledRuleId ?? string.Empty, nextRule ?? string.Empty, StringComparison.Ordinal);
-            if (textSame && matSame && ruleSame)
+            if (textSame && itemSame && matSame && ruleSame)
                 return true;
 
             record.TextContent = safeText;
             if (applyCompilationResult)
             {
+                record.ItemId = nextItem;
                 record.MaterialId = nextMat;
                 record.CompiledRuleId = nextRule;
             }
@@ -1141,6 +1154,11 @@ namespace DesktopGame
             else
             {
                 var copy = CloneFileRecord(source);
+                if (source.IsBuiltIn && source.Id == "note" && string.IsNullOrWhiteSpace(copy.ItemId))
+                {
+                    copy.ItemId = "txt_note_builtin";
+                    copy.MaterialId = "txt_note_builtin";
+                }
                 copy.Id = Guid.NewGuid().ToString("N");
                 copy.ParentId = targetFolderId;
                 copy.BaseName = MakeUniqueFileBaseName(targetFolderId, source.BaseName, source.Extension, excludeFileId: null);
@@ -1373,6 +1391,7 @@ namespace DesktopGame
 
         private static ComputerFileEntry ToEntry(ComputerFileRecord rec)
         {
+            string resolvedItemId = !string.IsNullOrEmpty(rec.ItemId) ? rec.ItemId : rec.MaterialId;
             return new ComputerFileEntry(
                 rec.Id,
                 rec.ParentId,
@@ -1389,7 +1408,8 @@ namespace DesktopGame
                 rec.PackSummary ?? string.Empty,
                 rec.MaterialId ?? string.Empty,
                 rec.CompiledRuleId ?? string.Empty,
-                rec.VideoKey ?? string.Empty);
+                rec.VideoKey ?? string.Empty,
+                resolvedItemId);
         }
 
         // ==================== Persistence ====================
@@ -1496,6 +1516,7 @@ namespace DesktopGame
                         copy.BaseName = "未命名";
                     copy.Extension = ComputerFileExtensions.NormalizeExtension(
                         string.IsNullOrWhiteSpace(copy.Extension) ? ComputerFileExtensions.Txt : copy.Extension);
+                    MigrateLegacyItemIds(copy);
                     _files.Add(copy);
                 }
             }
@@ -1547,6 +1568,7 @@ namespace DesktopGame
                     BaseName = "便笺",
                     Extension = ComputerFileExtensions.Txt,
                     IsBuiltIn = true,
+                    ItemId = "txt_note_builtin",
                     TextContent = "给桌上的小家伙留个位置。\n\n试试把这份便笺重命名成「便笺.story」看看会发生什么？"
                 },
                 new()
@@ -1580,7 +1602,23 @@ namespace DesktopGame
                     BaseName = "桌宠说明",
                     Extension = ComputerFileExtensions.Txt,
                     IsBuiltIn = true,
-                    TextContent = "双击桌面上的「桌宠」图标即可召唤薇薇安。\n右键桌宠可打开轮盘菜单切换动作、服装与设置。\n\n桌面网络：desk.local\n按住 Ctrl 单击网址，或右键选择「打开链接」。"
+                    TextContent = "双击桌面上的「桌宠」图标召唤薇薇安。把 ZIP 拖到她身上，看看她会学到什么。\n" +
+                        "右键打开她当前形态的菜单。进化到 3D 后，按住右键拖动可以换个角度看。\n\n" +
+                        "打包方法：把配方里的文件放进同一个空文件夹，再右键打包。\n" +
+                        "像素萌芽：文档里的薇薇安纪念照。\n招呼记录：文档里的便笺。\n节拍练习：下载里的动作练习。\n" +
+                        "数列侦探：便笺 + 薇薇安纪念照。\n薇薇安驱动礼盒：薇薇安模型 + 发光驱动脚本。\n" +
+                        "夜色壁纸：薇薇安纪念照 + 发光驱动脚本。\n海岸衣装：把下载里的神秘附件改为 .img，再和发光驱动脚本一起打包。\n\n" +
+                        "桌面网络：desk.local\n按住 Ctrl 单击网址，或右键选择「打开链接」。"
+                },
+                new()
+                {
+                    Id = "pet_rhythm_action",
+                    ParentId = DownloadsId,
+                    BaseName = "动作练习",
+                    Extension = ComputerFileExtensions.Act,
+                    IsBuiltIn = true,
+                    ItemId = "act_vivian_happy",
+                    Subtitle = "记录了薇薇安数拍子的动作，可单独打包为节拍练习。"
                 },
                 new()
                 {
@@ -1674,74 +1712,88 @@ namespace DesktopGame
                     Subtitle = "雪山风景测试录像（位于「文档」目录，可测试「指定文件夹」筛选）"
                 },
                 // ==================== Desktop WWCraft Demo Files ====================
-                PetSampleArchive("rhythm", "节拍练习", "学会摇摆、跳一下和挥手。"),
-                PetSampleArchive("speech", "招呼记录", "学会说第一句话。"),
-                PetSampleArchive("pixel", "像素人形", "解锁像素人形。"),
-                PetSampleArchive("skills", "桌面工具箱", "学会做小游戏和改造桌面。"),
-                new()
-                {
-                    Id = DemoPetArchiveId,
-                    ParentId = DesktopId,
-                    BaseName = "测试礼盒",
-                    Extension = ComputerFileExtensions.Zip,
-                    IsBuiltIn = false,
-                    Subtitle = "模型驱动礼盒 (.fbx + 发光.txt)",
-                    PackRecipeId = "pack_fbx_glow_demo",
-                    PackSummary = "包含：薇薇安模型.fbx + 发光驱动脚本.txt",
-                    TextContent = "包含：薇薇安模型.fbx + 发光驱动脚本.txt",
-                    DesktopColumn = 1,
-                    DesktopRow = 0
-                },
+                PetSampleArchive("rhythm", "节拍练习", "学会摇摆、跳一下和挥手。", "zip_rhythm"),
+                PetSampleArchive("speech", "招呼记录", "学会说第一句话。", "zip_first_words"),
+                PetSampleArchive("pixel", "像素萌芽", "解锁像素人形。", "zip_pixel_person"),
+                PetSampleArchive("skills", "桌面工具箱", "学会做小游戏和改造桌面。", "zip_skills"),
                 new()
                 {
                     Id = "demo_desktop_fbx",
-                    ParentId = DesktopId,
+                    ParentId = DownloadsId,
                     BaseName = "薇薇安模型",
                     Extension = ComputerFileExtensions.Fbx,
                     IsBuiltIn = false,
-                    MaterialId = "fbx_vivian_base",
-                    Subtitle = "薇薇安 3D 基础模型素材 (.fbx)",
-                    DesktopColumn = 1,
-                    DesktopRow = 1
+                    ItemId = "fbx_vivian_base",
+                    Subtitle = "薇薇安 3D 基础模型素材 (.fbx)"
                 },
                 new()
                 {
                     Id = "demo_desktop_plain_txt",
-                    ParentId = DesktopId,
+                    ParentId = DownloadsId,
                     BaseName = "普通代码草稿",
                     Extension = ComputerFileExtensions.Txt,
                     IsBuiltIn = false,
-                    TextContent = "// 删掉本提示行，只保留下方两行代码后按 Ctrl+S 保存，即可触发 NormalizedExact 校验变为发光特殊脚本：\nvivian.unlock(\"gift_pack\");\nreturn true;",
-                    DesktopColumn = 1,
-                    DesktopRow = 2
+                    TextContent = "// 删掉本提示行，只保留下方两行代码后按 Ctrl+S 保存，即可变为发光驱动脚本。\nvivian.unlock(\"gift_pack\");\nreturn true;"
                 },
                 new()
                 {
                     Id = "demo_desktop_glow_txt",
-                    ParentId = DesktopId,
+                    ParentId = DownloadsId,
                     BaseName = "发光驱动脚本",
                     Extension = ComputerFileExtensions.Txt,
                     IsBuiltIn = false,
-                    MaterialId = "txt_code_glow_driver",
+                    ItemId = "txt_code_glow_driver",
                     CompiledRuleId = "txt_code_glow_driver",
-                    TextContent = "vivian.unlock(\"gift_pack\");\nreturn true;",
-                    DesktopColumn = 1,
-                    DesktopRow = 3
+                    TextContent = "vivian.unlock(\"gift_pack\");\nreturn true;"
                 }
             };
         }
 
-        private static ComputerFileRecord PetSampleArchive(string id, string name, string summary) => new()
+        private static ComputerFileRecord PetSampleArchive(string id, string name, string summary, string itemId = null) => new()
         {
             Id = "pet_sample_" + id,
             ParentId = DownloadsId,
             BaseName = name,
             Extension = ComputerFileExtensions.Zip,
             IsBuiltIn = true,
-            PackRecipeId = "pet_demo_" + id,
+            ItemId = itemId,
             PackSummary = summary,
             Subtitle = "桌宠投喂样例"
         };
+
+        private static void MigrateLegacyItemIds(ComputerFileRecord record)
+        {
+            if (record == null || !string.IsNullOrWhiteSpace(record.ItemId))
+                return;
+
+            if (!string.IsNullOrWhiteSpace(record.MaterialId))
+            {
+                record.ItemId = record.MaterialId.Trim();
+                return;
+            }
+
+            if (!string.IsNullOrWhiteSpace(record.CompiledRuleId))
+            {
+                record.ItemId = record.CompiledRuleId.Trim();
+                return;
+            }
+
+            if (!string.IsNullOrWhiteSpace(record.PackRecipeId))
+            {
+                record.ItemId = record.PackRecipeId.Trim() switch
+                {
+                    "pet_demo_skills" => "zip_skills",
+                    "pet_demo_rhythm" => "zip_rhythm",
+                    "pet_demo_speech" => "zip_first_words",
+                    "pet_demo_pixel" => "zip_pixel_person",
+                    "pack_fbx_glow_demo" => "zip_vivian_driver",
+                    "pet_pack_number_game" => "zip_number_game",
+                    "pet_pack_night_wallpaper" => "zip_night_wallpaper",
+                    "pet_pack_summer_outfit" => "zip_summer_outfit",
+                    _ => record.ItemId
+                };
+            }
+        }
 
         private void NormalizeDesktopGridPositions()
         {
@@ -1822,6 +1874,7 @@ namespace DesktopGame
                 Subtitle = src.Subtitle,
                 PackRecipeId = src.PackRecipeId,
                 PackSummary = src.PackSummary,
+                ItemId = src.ItemId,
                 MaterialId = src.MaterialId,
                 CompiledRuleId = src.CompiledRuleId,
                 DesktopColumn = src.DesktopColumn,

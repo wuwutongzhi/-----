@@ -17,6 +17,8 @@ namespace DesktopGame
         private const float DragThresholdPixels = 6f;
 
         private Func<Vector2, bool> _hitTester;
+        private bool _allowMove;
+        private bool _allowRotation;
 
         private bool _isHovered;
         private bool _leftPressed;
@@ -34,6 +36,16 @@ namespace DesktopGame
 
         public event Action<Vector2> RightClicked;
         public event Action<float> RightDragged;
+
+        internal void SetDragCapabilities(bool allowMove, bool allowRotation)
+        {
+            if (_allowMove == allowMove && _allowRotation == allowRotation)
+                return;
+
+            _allowMove = allowMove;
+            _allowRotation = allowRotation;
+            RefreshPetCursor();
+        }
 
         public void SetHitTester(Func<Vector2, bool> hitTester)
         {
@@ -79,9 +91,9 @@ namespace DesktopGame
 
         private void RefreshPetCursor()
         {
-            if (_leftDragging)
+            if (_leftDragging && _allowMove)
                 DesktopCursorService.Current?.SetCursor(this, DesktopCursorKind.PetGrab, DesktopCursorService.PriorityActiveDrag);
-            else if (_rightDragging)
+            else if (_rightDragging && _allowRotation)
                 DesktopCursorService.Current?.SetCursor(this, DesktopCursorKind.ResizeHorizontal, DesktopCursorService.PriorityActiveDrag);
             else if (_isHovered)
                 DesktopCursorService.Current?.SetCursor(this, DesktopCursorKind.PetHover, DesktopCursorService.PriorityPetHover);
@@ -113,10 +125,11 @@ namespace DesktopGame
                 {
                     _leftDragging = true;
                     RefreshPetCursor();
-                    LeftDragStarted?.Invoke(_leftDownPos);
+                    if (_allowMove)
+                        LeftDragStarted?.Invoke(_leftDownPos);
                 }
 
-                if (_leftDragging)
+                if (_leftDragging && _allowMove)
                     LeftDragged?.Invoke(eventData.position);
             }
             else if (_rightPressed && eventData.button == PointerEventData.InputButton.Right)
@@ -127,7 +140,7 @@ namespace DesktopGame
                     RefreshPetCursor();
                 }
 
-                if (_rightDragging)
+                if (_rightDragging && _allowRotation)
                     RightDragged?.Invoke(eventData.delta.x);
             }
         }
@@ -141,10 +154,10 @@ namespace DesktopGame
                 _leftDragging = false;
                 RefreshPetCursor();
 
-                if (wasDragging)
-                    LeftDragEnded?.Invoke();
-                else
+                if (!wasDragging)
                     LeftClicked?.Invoke();
+                else if (_allowMove)
+                    LeftDragEnded?.Invoke();
             }
             else if (_rightPressed && eventData.button == PointerEventData.InputButton.Right)
             {

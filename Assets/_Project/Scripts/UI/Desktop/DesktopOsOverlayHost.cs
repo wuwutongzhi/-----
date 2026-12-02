@@ -7,7 +7,6 @@ using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using WWAudio;
-using WWCraft;
 using WWFrame.Managers.UIManager;
 
 namespace DesktopGame
@@ -48,8 +47,7 @@ namespace DesktopGame
         private static readonly Color NavyBg = AeroTheme.Accent;
 
         private readonly ComputerFileSystemStore _fileSystem;
-        private readonly CraftDatabase _craftDatabase;
-        private readonly CraftService _craftService;
+        private readonly DesktopPackService _packService;
         private readonly DesktopThemeConfig _theme;
         private readonly IAudioService _audio;
         private readonly DesktopMediaCatalog _mediaCatalog;
@@ -119,8 +117,6 @@ namespace DesktopGame
         public Sprite FolderSprite => _folderSprite;
         public Sprite FileSprite => _fileSprite;
         public TMP_FontAsset Font => _font;
-        public CraftDatabase CraftDatabase => _craftDatabase;
-        public CraftService CraftService => _craftService;
         public DesktopThemeConfig Theme => _theme;
         public IAudioService Audio => _audio;
         public DesktopMediaCatalog MediaCatalog => _mediaCatalog;
@@ -129,16 +125,14 @@ namespace DesktopGame
         public DesktopOsOverlayHost(
             ComputerFileSystemStore fileSystem,
             IUIManager ui,
-            CraftDatabase craftDatabase = null,
-            CraftService craftService = null,
+            DesktopPackService packService = null,
             DesktopThemeConfig theme = null,
             IAudioService audio = null,
             DesktopMediaCatalog mediaCatalog = null)
         {
             _fileSystem = fileSystem;
             _ui = ui;
-            _craftDatabase = craftDatabase;
-            _craftService = craftService ?? (craftDatabase != null ? new CraftService(craftDatabase) : null);
+            _packService = packService;
             _theme = theme;
             _audio = audio;
             _mediaCatalog = mediaCatalog;
@@ -272,9 +266,12 @@ namespace DesktopGame
                 if (catSprite != null)
                     return catSprite;
             }
-            Sprite s = DesktopCraftHelper.ResolveImageSprite(_craftDatabase, imageKey);
-            if (s != null)
-                return s;
+            if (_packService != null)
+            {
+                Sprite s = _packService.ResolveImageSprite(imageKey);
+                if (s != null)
+                    return s;
+            }
             for (int i = 0; i < _extraImageResolvers.Count; i++)
             {
                 Sprite resolved = _extraImageResolvers[i]?.Invoke(imageKey);
@@ -292,58 +289,27 @@ namespace DesktopGame
             return false;
         }
 
-        public DesktopFileVisualStyle ResolveFileVisualStyle(ComputerFileEntry file)
-        {
-            return DesktopCraftHelper.ResolveVisualStyle(_craftDatabase, file);
-        }
+        public DesktopFileVisualStyle ResolveFileVisualStyle(ComputerFileEntry file) =>
+            _packService != null ? _packService.ResolveFileVisualStyle(file) : default;
 
         /// <summary>
-        /// Saves text content and runs NormalizedExact (or configured) compilation against CraftDatabase materials.
-        /// Grants a stable MaterialId & glowing visual style on match, or reverts to plain .txt if broken.
+        /// Saves text content and runs compilation checks via DesktopPackService, showing UI toast/notification feedback.
         /// </summary>
         public async UniTask<bool> SaveAndCompileTextFileAsync(string fileId, string newText)
         {
-            if (_fileSystem == null || string.IsNullOrEmpty(fileId))
+            if (_packService == null)
+                return _fileSystem != null && await _fileSystem.UpdateFileTextAsync(fileId, newText);
+
+            var result = await _packService.SaveAndCompileTextFileAsync(fileId, newText);
+            if (!result.Saved)
                 return false;
 
-            bool hadFile = _fileSystem.TryGetFile(fileId, out var prevFile);
-            string prevRuleId = hadFile ? prevFile.CompiledRuleId : string.Empty;
+            if (result.Compiled)
+                Notify("脚本校验通过", result.ToastMessage, DesktopNotificationKind.Success);
+            else if (result.RevertedFromSpecial)
+                NotifyToast($"已保存「{result.DisplayName}」，代码已变更，恢复为普通 .txt");
 
-            if (_craftDatabase != null && hadFile && prevFile.Kind == ComputerFileKind.Text)
-            {
-                if (DesktopCraftHelper.TryCompileText(_craftDatabase, newText, out var matchedMat, out var matchedPayload))
-                {
-                    bool saved = await _fileSystem.UpdateFileTextAsync(
-                        fileId,
-                        newText,
-                        applyCompilationResult: true,
-                        compiledMaterialId: matchedMat.Id,
-                        compiledRuleId: matchedMat.Id);
-
-                    if (saved)
-                    {
-                        string display = string.IsNullOrWhiteSpace(matchedMat.DisplayName) ? matchedMat.Id : matchedMat.DisplayName;
-                        string toast = string.IsNullOrWhiteSpace(matchedPayload.CompileSuccessToast)
-                            ? $"✦ 代码校验通过！已转化为特殊脚本「{display}」"
-                            : matchedPayload.CompileSuccessToast.Replace("{name}", display);
-                        Notify("脚本校验通过", toast, DesktopNotificationKind.Success);
-                    }
-                    return saved;
-                }
-
-                bool reverted = await _fileSystem.UpdateFileTextAsync(
-                    fileId,
-                    newText,
-                    applyCompilationResult: true,
-                    compiledMaterialId: string.Empty,
-                    compiledRuleId: string.Empty);
-
-                if (reverted && !string.IsNullOrEmpty(prevRuleId))
-                    NotifyToast($"已保存「{prevFile.Name}」，代码已变更，恢复为普通 .txt");
-                return reverted;
-            }
-
-            return await _fileSystem.UpdateFileTextAsync(fileId, newText);
+            return true;
         }
 
         public bool TryOpenMinimalFile(ComputerFileEntry file)
@@ -372,7 +338,9 @@ namespace DesktopGame
             if (file.Kind == ComputerFileKind.Archive)
             {
                 HideContextMenu();
-                string detail = string.IsNullOrWhiteSpace(file.PackSummary) ? "已打包的压缩包" : file.PackSummary;
+                string detail = _packService?.FindArchiveItem(file.ItemId)?.Description;
+                if (string.IsNullOrWhiteSpace(detail))
+                    detail = string.IsNullOrWhiteSpace(file.PackSummary) ? "已打包的压缩包" : file.PackSummary;
                 NotifyToast($"压缩包「{file.Name}」（{detail}）— 拖到桌宠薇薇安身上即可投喂");
                 return true;
             }
@@ -381,8 +349,9 @@ namespace DesktopGame
             {
                 HideContextMenu();
                 string kindName = ComputerFileExtensions.GetKindDisplayName(file.Kind);
-                string matInfo = string.IsNullOrEmpty(file.MaterialId) ? string.Empty : $" [{file.MaterialId}]";
-                NotifyToast($"{kindName}「{file.Name}」{matInfo} — 可放入文件夹参与打包");
+                string itemKey = !string.IsNullOrEmpty(file.ItemId) ? file.ItemId : file.MaterialId;
+                string itemInfo = string.IsNullOrEmpty(itemKey) ? string.Empty : $" [{itemKey}]";
+                NotifyToast($"{kindName}「{file.Name}」{itemInfo} — 可放入文件夹参与打包");
                 return true;
             }
 
@@ -403,102 +372,28 @@ namespace DesktopGame
 
         private async UniTaskVoid PackFolderAsync(ComputerFolderEntry folder, Vector2? desktopHintScreenPos)
         {
-            if (_fileSystem == null || string.IsNullOrEmpty(folder.Id))
-                return;
-
-            var childFiles = _fileSystem.GetChildFiles(folder.Id);
-            if (_craftService == null || _craftDatabase == null)
+            if (_packService == null || string.IsNullOrEmpty(folder.Id))
             {
-                AlertPresenter.Show(_ui, "压缩失败", "当前没有可用的压缩配方。");
+                AlertPresenter.Show(_ui, "压缩失败", "当前没有可用的压缩服务。");
                 return;
             }
-
-            if (childFiles == null || childFiles.Count == 0)
-            {
-                AlertPresenter.Show(_ui, "不满足压缩条件", $"「{folder.Name}」是空文件夹，请先放入所需素材。");
-                return;
-            }
-
-            var entries = new List<CraftEntry>(childFiles.Count);
-            for (int i = 0; i < childFiles.Count; i++)
-                entries.Add(DesktopCraftHelper.BuildCraftEntry(_craftDatabase, childFiles[i]));
-
-            var exec = _craftService.TryCraftManual(entries);
-            if (!exec.Success || exec.Recipe == null)
-            {
-                string reason = string.IsNullOrWhiteSpace(exec.FailureReason) ? "请检查文件夹中的素材。" : exec.FailureReason;
-                AlertPresenter.Show(_ui, "不满足压缩条件", $"无法压缩「{folder.Name}」。{reason}");
-                return;
-            }
-
-            var payload = exec.Recipe.GetPayload<DesktopPackRecipePayload>();
-            string targetParentId = string.IsNullOrEmpty(folder.ParentId) || folder.Id == ComputerFileSystemStore.DesktopId
-                ? ComputerFileSystemStore.DesktopId
-                : folder.ParentId;
-
-            string desiredBaseName = payload != null && !string.IsNullOrWhiteSpace(payload.OutputBaseName)
-                ? payload.OutputBaseName.Trim()
-                : folder.Name;
-
-            string recipeId = exec.Recipe.Id ?? string.Empty;
-            string recipeLabel = !string.IsNullOrWhiteSpace(exec.Recipe.DisplayName)
-                ? exec.Recipe.DisplayName
-                : "打包压缩包";
-
-            var matchedNames = new List<string>();
-            if (exec.Match?.MatchedSlices != null)
-            {
-                for (int i = 0; i < exec.Match.MatchedSlices.Count; i++)
-                {
-                    if (exec.Match.MatchedSlices[i].EntryPayload is ComputerFileEntry f)
-                        matchedNames.Add(f.Name);
-                    else
-                        matchedNames.Add(exec.Match.MatchedSlices[i].EntryId);
-                }
-            }
-            string summary = matchedNames.Count > 0
-                ? "包含：" + string.Join(" + ", matchedNames)
-                : recipeLabel;
 
             int desiredCol = folder.DesktopColumn >= 0 ? folder.DesktopColumn + 1 : 1;
             int desiredRow = folder.DesktopRow >= 0 ? folder.DesktopRow : 0;
             int maxCols = 12;
             int maxRows = 7;
-            if (targetParentId == ComputerFileSystemStore.DesktopId && desktopHintScreenPos.HasValue && _desktopGridMapper != null)
+            if ((string.IsNullOrEmpty(folder.ParentId) || folder.Id == ComputerFileSystemStore.DesktopId) &&
+                desktopHintScreenPos.HasValue &&
+                _desktopGridMapper != null)
             {
                 (desiredCol, desiredRow, maxCols, maxRows) = _desktopGridMapper(desktopHintScreenPos.Value);
             }
 
-            string consumeFolderId = payload != null && payload.ConsumeSourceFolder && !folder.IsBuiltIn
-                ? folder.Id
-                : null;
-
-            var created = await _fileSystem.CreateArchiveAsync(
-                targetParentId,
-                desiredBaseName,
-                recipeId,
-                summary,
-                recipeLabel,
-                desiredCol,
-                desiredRow,
-                maxCols,
-                maxRows,
-                consumeFolderId);
-
-            if (created != null && string.IsNullOrEmpty(consumeFolderId) && exec.Match?.MatchedSlices != null)
-            {
-                for (int i = 0; i < exec.Match.MatchedSlices.Count; i++)
-                {
-                    var slice = exec.Match.MatchedSlices[i];
-                    if (slice.Consume && !string.IsNullOrEmpty(slice.InstanceKey))
-                        await _fileSystem.DeleteFileAsync(slice.InstanceKey);
-                }
-            }
-
-            if (created != null)
-                Notify("打包完成", $"已打包为「{created.FullName}」，可拖给桌宠薇薇安！", DesktopNotificationKind.Success);
+            var result = await _packService.PackFolderAsync(folder, desiredCol, desiredRow, maxCols, maxRows);
+            if (result.Success && result.CreatedFile != null)
+                Notify("打包完成", $"已打包为「{result.CreatedFile.FullName}」，可拖给桌宠薇薇安！", DesktopNotificationKind.Success);
             else
-                AlertPresenter.Show(_ui, "压缩失败", "无法创建压缩包，请重试。");
+                AlertPresenter.Show(_ui, result.ErrorTitle ?? "压缩失败", result.ErrorMessage ?? "无法创建压缩包，请重试。");
         }
 
         public void Dispose()
@@ -731,7 +626,11 @@ namespace DesktopGame
             => BeginItemDrag(DraggedItemKind.Folder, ComputerFileKind.Text, folderId, displayName, iconSprite, eventData);
 
         public void BeginFileDrag(string fileId, string displayName, Sprite iconSprite, PointerEventData eventData, ComputerFileKind fileKind = ComputerFileKind.Text)
-            => BeginItemDrag(DraggedItemKind.File, fileKind, fileId, displayName, iconSprite, eventData);
+        {
+            if (fileKind == ComputerFileKind.Archive && _fileSystem != null && _fileSystem.TryGetFile(fileId, out var file))
+                iconSprite = _packService?.FindArchiveItem(file.ItemId)?.Icon ?? iconSprite;
+            BeginItemDrag(DraggedItemKind.File, fileKind, fileId, displayName, iconSprite, eventData);
+        }
 
         private void BeginItemDrag(DraggedItemKind kind, ComputerFileKind fileKind, string itemId, string displayName, Sprite iconSprite, PointerEventData eventData)
         {
@@ -815,23 +714,19 @@ namespace DesktopGame
             if (!_petHitTester(eventData.position))
                 return false;
 
-            if (EventSystem.current != null)
-            {
-                _raycastBuffer.Clear();
-                EventSystem.current.RaycastAll(eventData, _raycastBuffer);
-                for (int i = 0; i < _raycastBuffer.Count; i++)
-                {
-                    var go = _raycastBuffer[i].gameObject;
-                    if (go == null) continue;
-                    if (go.GetComponent<PetRaycastImage>() != null)
-                        return true;
-                    var drop = go.GetComponentInParent<FolderDropTarget>();
-                    if (drop != null && drop.Kind == FolderDropKind.WindowBackground)
-                        return false;
-                }
-            }
+            var eventSystem = EventSystem.current;
+            if (eventSystem == null)
+                return false;
 
-            return true;
+            _raycastBuffer.Clear();
+            eventSystem.RaycastAll(eventData, _raycastBuffer);
+            // Use the same frontmost hit as pointer input so covering UI also blocks feeding.
+            foreach (var hit in _raycastBuffer)
+            {
+                if (hit.gameObject != null)
+                    return hit.gameObject.TryGetComponent<PetRaycastImage>(out _);
+            }
+            return false;
         }
 
         private void SetDragGhostPetHover(bool overPet)

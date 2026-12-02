@@ -1,134 +1,11 @@
 using System;
 using System.Collections.Generic;
-using System.Text;
-using System.Text.RegularExpressions;
 using UnityEngine;
 using WWCraft;
+using WWItem;
 
 namespace DesktopGame
 {
-    public enum SpecialTxtMatchMode
-    {
-        [InspectorName("规范化全等 (NormalizedExact · 推荐)")]
-        NormalizedExact = 0,
-
-        [InspectorName("按顺序包含所有关键行 (ContainsAllLines)")]
-        ContainsAllLines = 1,
-
-        [InspectorName("正则表达式 (Regex)")]
-        Regex = 2
-    }
-
-    /// <summary>
-    /// Attached to a CraftMaterialDef inside CraftDatabase for static desktop files (.fbx / .act / .img / built-in .txt).
-    /// </summary>
-    [Serializable]
-    public sealed class DesktopFileMaterialPayload : CraftMaterialPayload
-    {
-        [Tooltip("若对应内置文件 ID（如 note / vivian_poster），填此处可自动识别。")]
-        public string BuiltInFileId = string.Empty;
-
-        [Tooltip("若对应图片资源 Key（如 vivian_combat），填此处可自动识别，并复用素材的 Icon 作为看图 Sprite。")]
-        public string ImageKey = string.Empty;
-
-        [Header("图标视觉覆盖（可选）")]
-        public Color IconTintColor = Color.white;
-        public bool UseAccentAsBadgeColor;
-        public string CustomBadgeText = string.Empty;
-    }
-
-    /// <summary>
-    /// Attached to a CraftMaterialDef inside CraftDatabase to mark it as a compiled special .txt script.
-    /// When a player saves a .txt matching ExpectedCode, it receives this material's stable ID and glow visuals.
-    /// </summary>
-    [Serializable]
-    public sealed class DesktopSpecialTxtPayload : CraftMaterialPayload
-    {
-        public bool Enabled = true;
-
-        [Header("文本编译校验规则")]
-        public SpecialTxtMatchMode MatchMode = SpecialTxtMatchMode.NormalizedExact;
-
-        [Tooltip("NormalizedExact 模式下：忽略多余空行与连续空格/制表符，并去掉每行首尾空白。")]
-        public bool IgnoreExtraSpaces = true;
-
-        [Tooltip("是否忽略英文字母大小写。")]
-        public bool IgnoreCase = false;
-
-        [TextArea(4, 10)]
-        [Tooltip("期望玩家输入或从游戏内浏览器复制并保存的完整代码内容。")]
-        public string ExpectedCode = string.Empty;
-
-        [Header("特殊 .txt 视觉效果（发光描边 / 配色）")]
-        public bool EnableGlowOutline = true;
-        public Color GlowOutlineColor = new(0.24f, 0.88f, 1.0f, 0.96f);
-        public Color IconTintColor = new(0.84f, 0.97f, 1.0f, 1.0f);
-        public Color BadgeColor = new(0.08f, 0.68f, 0.86f, 0.98f);
-        public string BadgeText = "★TXT";
-
-        [Tooltip("保存校验通过时的提示语；支持 {name} 占位符。")]
-        public string CompileSuccessToast = "✦ 代码校验通过！已转化为特殊脚本「{name}」";
-
-        public bool Matches(string rawText)
-        {
-            if (!Enabled || string.IsNullOrWhiteSpace(ExpectedCode))
-                return false;
-
-            string safeInput = rawText ?? string.Empty;
-            var comparison = IgnoreCase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-
-            switch (MatchMode)
-            {
-                case SpecialTxtMatchMode.NormalizedExact:
-                {
-                    string normExpected = DesktopTextNormalizer.Normalize(ExpectedCode, IgnoreExtraSpaces);
-                    string normInput = DesktopTextNormalizer.Normalize(safeInput, IgnoreExtraSpaces);
-                    return !string.IsNullOrEmpty(normExpected) &&
-                           string.Equals(normInput, normExpected, comparison);
-                }
-
-                case SpecialTxtMatchMode.ContainsAllLines:
-                {
-                    string normExpected = DesktopTextNormalizer.Normalize(ExpectedCode, IgnoreExtraSpaces);
-                    string normInput = DesktopTextNormalizer.Normalize(safeInput, IgnoreExtraSpaces);
-                    if (string.IsNullOrEmpty(normExpected))
-                        return false;
-
-                    var lines = normExpected.Split('\n');
-                    int cursor = 0;
-                    for (int i = 0; i < lines.Length; i++)
-                    {
-                        string line = lines[i];
-                        if (string.IsNullOrEmpty(line))
-                            continue;
-                        int found = normInput.IndexOf(line, cursor, comparison);
-                        if (found < 0)
-                            return false;
-                        cursor = found + line.Length;
-                    }
-                    return true;
-                }
-
-                case SpecialTxtMatchMode.Regex:
-                {
-                    try
-                    {
-                        var options = IgnoreCase ? RegexOptions.IgnoreCase | RegexOptions.Multiline : RegexOptions.Multiline;
-                        string normInput = DesktopTextNormalizer.NormalizeLineEndings(safeInput);
-                        return Regex.IsMatch(normInput, ExpectedCode, options);
-                    }
-                    catch
-                    {
-                        return false;
-                    }
-                }
-
-                default:
-                    return false;
-            }
-        }
-    }
-
     public readonly struct DesktopFileVisualStyle
     {
         public readonly bool HasSpecialVisual;
@@ -164,169 +41,108 @@ namespace DesktopGame
         }
     }
 
-    public static class DesktopTextNormalizer
-    {
-        public static string NormalizeLineEndings(string raw)
-        {
-            if (string.IsNullOrEmpty(raw))
-                return string.Empty;
-            return raw.Replace("\r\n", "\n").Replace('\r', '\n');
-        }
-
-        public static string Normalize(string raw, bool ignoreExtraSpaces)
-        {
-            if (string.IsNullOrWhiteSpace(raw))
-                return string.Empty;
-
-            string unified = NormalizeLineEndings(raw);
-            string[] lines = unified.Split('\n');
-
-            int firstNonEmpty = 0;
-            while (firstNonEmpty < lines.Length && string.IsNullOrWhiteSpace(lines[firstNonEmpty]))
-                firstNonEmpty++;
-
-            int lastNonEmpty = lines.Length - 1;
-            while (lastNonEmpty >= firstNonEmpty && string.IsNullOrWhiteSpace(lines[lastNonEmpty]))
-                lastNonEmpty--;
-
-            if (firstNonEmpty > lastNonEmpty)
-                return string.Empty;
-
-            var sb = new StringBuilder(unified.Length);
-            bool wroteAnyLine = false;
-            for (int i = firstNonEmpty; i <= lastNonEmpty; i++)
-            {
-                string line = lines[i].Trim();
-                if (ignoreExtraSpaces && line.Length == 0)
-                    continue;
-
-                if (wroteAnyLine)
-                    sb.Append('\n');
-                wroteAnyLine = true;
-
-                if (!ignoreExtraSpaces)
-                {
-                    sb.Append(line);
-                    continue;
-                }
-
-                bool prevSpace = false;
-                for (int c = 0; c < line.Length; c++)
-                {
-                    char ch = line[c];
-                    if (ch == ' ' || ch == '\t' || ch == '\u3000')
-                    {
-                        if (!prevSpace)
-                        {
-                            sb.Append(' ');
-                            prevSpace = true;
-                        }
-                    }
-                    else
-                    {
-                        sb.Append(ch);
-                        prevSpace = false;
-                    }
-                }
-            }
-
-            return sb.ToString();
-        }
-    }
-
     /// <summary>
-    /// Stateless bridge connecting DesktopGame's virtual filesystem to a single WWCraft CraftDatabase.
+    /// Stateless bridge connecting DesktopGame's virtual filesystem to WWItem (ItemCatalog) and WWCraft (CraftEntry).
     /// </summary>
     public static class DesktopCraftHelper
     {
         public static bool TryCompileText(
-            CraftDatabase db,
+            ItemCatalog catalog,
             string rawText,
-            out CraftMaterialDef matchedMaterial,
-            out DesktopSpecialTxtPayload matchedPayload)
+            out ItemDefinition matchedItem,
+            out SpecialTxtCompileRule matchedRule)
         {
-            matchedMaterial = null;
-            matchedPayload = null;
-            if (db == null)
+            matchedItem = null;
+            matchedRule = null;
+            if (catalog == null || catalog.Items == null)
                 return false;
 
-            var all = db.CollectAllMaterials();
-            for (int i = 0; i < all.Count; i++)
+            var items = catalog.Items;
+            for (int i = 0; i < items.Count; i++)
             {
-                var mat = all[i];
-                var payload = mat?.GetPayload<DesktopSpecialTxtPayload>();
-                if (payload != null && payload.Matches(rawText))
+                var item = items[i];
+                var payload = item?.GetPayload<DesktopFileItemPayload>();
+                var rule = payload?.SpecialTxt;
+                if (rule != null && rule.Enabled && rule.Matches(rawText))
                 {
-                    matchedMaterial = mat;
-                    matchedPayload = payload;
+                    matchedItem = item;
+                    matchedRule = rule;
                     return true;
                 }
             }
             return false;
         }
 
-        public static Sprite ResolveImageSprite(CraftDatabase db, string imageKey)
+        public static Sprite ResolveImageSprite(ItemCatalog catalog, string imageKey)
         {
-            if (db == null || string.IsNullOrEmpty(imageKey))
+            if (catalog == null || catalog.Items == null || string.IsNullOrEmpty(imageKey))
                 return null;
 
-            var all = db.CollectAllMaterials();
-            for (int i = 0; i < all.Count; i++)
+            var items = catalog.Items;
+            for (int i = 0; i < items.Count; i++)
             {
-                var mat = all[i];
-                var fp = mat?.GetPayload<DesktopFileMaterialPayload>();
-                if (fp != null &&
-                    !string.IsNullOrEmpty(fp.ImageKey) &&
-                    string.Equals(fp.ImageKey, imageKey, StringComparison.OrdinalIgnoreCase) &&
-                    mat.Icon != null)
+                var item = items[i];
+                var fp = item?.GetPayload<DesktopFileItemPayload>();
+                if (fp == null ||
+                    string.IsNullOrEmpty(fp.ImageKey) ||
+                    !string.Equals(fp.ImageKey, imageKey, StringComparison.OrdinalIgnoreCase))
                 {
-                    return mat.Icon;
+                    continue;
                 }
+
+                if (item.Icon != null)
+                    return item.Icon;
+                if (fp.Asset is Sprite assetSprite)
+                    return assetSprite;
             }
             return null;
         }
 
-        public static CraftEntry BuildCraftEntry(CraftDatabase db, ComputerFileEntry file)
+        public static CraftEntry BuildCraftEntry(ItemCatalog catalog, ComputerFileEntry file)
         {
             var tags = new List<string>();
             AddBaseKindTags(file.Kind, tags);
 
-            string resolvedId = file.MaterialId?.Trim() ?? string.Empty;
-            CraftMaterialDef resolvedMat = null;
+            string resolvedId = !string.IsNullOrEmpty(file.ItemId)
+                ? file.ItemId.Trim()
+                : (file.MaterialId?.Trim() ?? string.Empty);
+            ItemDefinition resolvedItem = null;
 
-            if (db != null)
+            if (catalog != null)
             {
-                // 1. Check compiled special .txt material (or dynamic compile fallback)
-                if (!string.IsNullOrEmpty(file.CompiledRuleId))
+                // 1. Check compiled special .txt item (or dynamic compile fallback)
+                if (!string.IsNullOrEmpty(file.CompiledRuleId) &&
+                    catalog.TryGetItem(file.CompiledRuleId, out var compiledCandidate) &&
+                    compiledCandidate?.GetPayload<DesktopFileItemPayload>()?.SpecialTxt?.Enabled == true)
                 {
-                    var candidate = db.GetMaterialById(file.CompiledRuleId);
-                    if (candidate?.GetPayload<DesktopSpecialTxtPayload>() != null)
-                        resolvedMat = candidate;
+                    resolvedItem = compiledCandidate;
                 }
 
-                if (resolvedMat == null && file.Kind == ComputerFileKind.Text && TryCompileText(db, file.Content, out var liveMat, out _))
+                if (resolvedItem == null &&
+                    file.Kind == ComputerFileKind.Text &&
+                    TryCompileText(catalog, file.Content, out var liveItem, out _))
                 {
-                    resolvedMat = liveMat;
+                    resolvedItem = liveItem;
                 }
 
-                // 2. Check explicit MaterialId
-                if (resolvedMat == null && !string.IsNullOrEmpty(resolvedId))
-                    resolvedMat = db.GetMaterialById(resolvedId);
+                // 2. Check explicit ItemId / legacy MaterialId
+                if (resolvedItem == null && !string.IsNullOrEmpty(resolvedId))
+                    catalog.TryGetItem(resolvedId, out resolvedItem);
 
-                // 3. Check BuiltInFileId / ImageKey bindings on DesktopFileMaterialPayload
-                if (resolvedMat == null)
+                // 3. Check BuiltInFileId / ImageKey bindings on DesktopFileItemPayload
+                if (resolvedItem == null && catalog.Items != null)
                 {
-                    var all = db.CollectAllMaterials();
-                    for (int i = 0; i < all.Count; i++)
+                    var items = catalog.Items;
+                    for (int i = 0; i < items.Count; i++)
                     {
-                        var mat = all[i];
-                        var fp = mat?.GetPayload<DesktopFileMaterialPayload>();
+                        var item = items[i];
+                        var fp = item?.GetPayload<DesktopFileItemPayload>();
                         if (fp == null) continue;
 
                         if (!string.IsNullOrEmpty(fp.BuiltInFileId) &&
                             string.Equals(fp.BuiltInFileId, file.Id, StringComparison.OrdinalIgnoreCase))
                         {
-                            resolvedMat = mat;
+                            resolvedItem = item;
                             break;
                         }
 
@@ -334,17 +150,17 @@ namespace DesktopGame
                             !string.IsNullOrEmpty(fp.ImageKey) &&
                             string.Equals(fp.ImageKey, file.ImageKey, StringComparison.OrdinalIgnoreCase))
                         {
-                            resolvedMat = mat;
+                            resolvedItem = item;
                             break;
                         }
                     }
                 }
             }
 
-            if (resolvedMat != null)
+            if (resolvedItem != null)
             {
-                resolvedId = resolvedMat.Id?.Trim() ?? resolvedId;
-                AppendUniqueTags(tags, resolvedMat.Tags);
+                resolvedId = resolvedItem.Id?.Trim() ?? resolvedId;
+                AppendUniqueTags(tags, resolvedItem.Tags);
             }
 
             if (string.IsNullOrEmpty(resolvedId))
@@ -353,38 +169,63 @@ namespace DesktopGame
             return new CraftEntry(resolvedId, 1, tags, instanceKey: file.Id, payload: file);
         }
 
-        public static DesktopFileVisualStyle ResolveVisualStyle(CraftDatabase db, ComputerFileEntry file)
+        public static DesktopFileVisualStyle ResolveVisualStyle(ItemCatalog catalog, ComputerFileEntry file)
         {
-            if (db != null)
+            if (catalog != null)
             {
-                // 1. Compiled special .txt glow visual
+                // 1. Archive item icon override (.zip)
+                string archiveKey = !string.IsNullOrEmpty(file.ItemId) ? file.ItemId : file.MaterialId;
+                if (file.Kind == ComputerFileKind.Archive &&
+                    !string.IsNullOrEmpty(archiveKey) &&
+                    catalog.TryGetItem(archiveKey, out var archiveItem) &&
+                    archiveItem?.GetPayload<DesktopFileItemPayload>()?.Kind == ComputerFileKind.Archive &&
+                    archiveItem.Icon != null)
+                {
+                    return new DesktopFileVisualStyle(
+                        hasSpecialVisual: true,
+                        enableGlowOutline: false,
+                        glowOutlineColor: Color.clear,
+                        iconTintColor: Color.white,
+                        hasCustomBadgeColor: false,
+                        badgeColor: Color.clear,
+                        badgeText: null,
+                        customIconSprite: archiveItem.Icon,
+                        specialDisplayName: archiveItem.DisplayName);
+                }
+
+                // 2. Compiled special .txt glow visual
                 if (file.Kind == ComputerFileKind.Text)
                 {
-                    string lookupId = !string.IsNullOrEmpty(file.CompiledRuleId) ? file.CompiledRuleId : file.MaterialId;
-                    var mat = !string.IsNullOrEmpty(lookupId) ? db.GetMaterialById(lookupId) : null;
-                    var sp = mat?.GetPayload<DesktopSpecialTxtPayload>();
-                    if (sp != null && sp.Enabled)
+                    string lookupId = !string.IsNullOrEmpty(file.CompiledRuleId)
+                        ? file.CompiledRuleId
+                        : (!string.IsNullOrEmpty(file.ItemId) ? file.ItemId : file.MaterialId);
+                    if (!string.IsNullOrEmpty(lookupId) && catalog.TryGetItem(lookupId, out var textItem))
                     {
-                        return new DesktopFileVisualStyle(
-                            hasSpecialVisual: true,
-                            enableGlowOutline: sp.EnableGlowOutline,
-                            glowOutlineColor: sp.GlowOutlineColor,
-                            iconTintColor: sp.IconTintColor,
-                            hasCustomBadgeColor: true,
-                            badgeColor: sp.BadgeColor,
-                            badgeText: string.IsNullOrWhiteSpace(sp.BadgeText) ? "★TXT" : sp.BadgeText,
-                            customIconSprite: mat.Icon,
-                            specialDisplayName: mat.DisplayName);
+                        var sp = textItem?.GetPayload<DesktopFileItemPayload>()?.SpecialTxt;
+                        if (sp != null && sp.Enabled)
+                        {
+                            return new DesktopFileVisualStyle(
+                                hasSpecialVisual: true,
+                                enableGlowOutline: sp.EnableGlowOutline,
+                                glowOutlineColor: sp.GlowOutlineColor,
+                                iconTintColor: sp.IconTintColor,
+                                hasCustomBadgeColor: true,
+                                badgeColor: sp.BadgeColor,
+                                badgeText: string.IsNullOrWhiteSpace(sp.BadgeText) ? "★TXT" : sp.BadgeText,
+                                customIconSprite: textItem.Icon,
+                                specialDisplayName: textItem.DisplayName);
+                        }
                     }
                 }
 
-                // 2. Static file visual override (.fbx / .act / .img)
-                var staticMat = !string.IsNullOrEmpty(file.MaterialId) ? db.GetMaterialById(file.MaterialId) : null;
-                if (staticMat != null)
+                // 3. Static file visual override (.fbx / .act / .img / .txt)
+                string itemKey = !string.IsNullOrEmpty(file.ItemId) ? file.ItemId : file.MaterialId;
+                if (!string.IsNullOrEmpty(itemKey) && catalog.TryGetItem(itemKey, out var staticItem))
                 {
-                    var fp = staticMat.GetPayload<DesktopFileMaterialPayload>();
+                    var fp = staticItem?.GetPayload<DesktopFileItemPayload>();
                     Color tint = fp != null ? fp.IconTintColor : Color.white;
                     bool customBadge = fp != null && fp.UseAccentAsBadgeColor;
+                    Color accent = fp != null ? fp.AccentColor : new Color(0.28f, 0.56f, 0.86f, 1f);
                     string badgeText = fp != null ? fp.CustomBadgeText : string.Empty;
                     bool hasAny = customBadge || tint != Color.white || !string.IsNullOrWhiteSpace(badgeText);
 
@@ -396,15 +237,15 @@ namespace DesktopGame
                             glowOutlineColor: Color.clear,
                             iconTintColor: tint,
                             hasCustomBadgeColor: customBadge,
-                            badgeColor: staticMat.AccentColor,
+                            badgeColor: accent,
                             badgeText: badgeText,
                             customIconSprite: null,
-                            specialDisplayName: staticMat.DisplayName);
+                            specialDisplayName: staticItem.DisplayName);
                     }
                 }
             }
 
-            // Fallback glow if compiled file loaded before DB lookup
+            // Fallback glow if compiled file loaded before catalog lookup
             if (file.IsCompiledSpecialText)
             {
                 return new DesktopFileVisualStyle(
@@ -429,8 +270,10 @@ namespace DesktopGame
                 case ComputerFileKind.Text: AddUnique(tags, "File.Txt"); break;
                 case ComputerFileKind.Story: AddUnique(tags, "File.Story"); break;
                 case ComputerFileKind.Image: AddUnique(tags, "File.Img"); break;
+                case ComputerFileKind.Video: AddUnique(tags, "File.Video"); break;
                 case ComputerFileKind.Model: AddUnique(tags, "File.Fbx"); break;
                 case ComputerFileKind.Action: AddUnique(tags, "File.Act"); break;
+                case ComputerFileKind.Material: AddUnique(tags, "File.Mat"); break;
                 case ComputerFileKind.Archive: AddUnique(tags, "File.Zip"); break;
                 default: AddUnique(tags, "File.Corrupted"); break;
             }

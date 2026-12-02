@@ -23,6 +23,7 @@ namespace DesktopGame
 
         private VivianCharacterController _defaultCharacter;
         private VivianCharacterController _swimsuitCharacter;
+        private Renderer[] _characterRenderers;
         private string _activeOutfitId = VivianOutfitIds.Default;
         private RenderTexture _renderTexture;
         private int _petLayerMask;
@@ -43,6 +44,7 @@ namespace DesktopGame
         public Camera PetCamera => _petCamera;
         public Light KeyLight => _petKeyLight;
         public bool IsSummoned => _isSummoned;
+        private float VivianScale => _petScale * (UsesVivian && _form != null ? Mathf.Max(0.01f, _form.Scale) : 1f);
 
         private void Awake()
         {
@@ -52,7 +54,8 @@ namespace DesktopGame
 
             if (_character != null)
             {
-                _character.transform.localScale = Vector3.one * _petScale;
+                _characterRenderers = _character.GetComponentsInChildren<Renderer>(true);
+                _character.transform.localScale = Vector3.one * VivianScale;
                 _character.InitializeRig();
             }
 
@@ -76,7 +79,7 @@ namespace DesktopGame
                     _swimsuitCharacter.name = "Vivian_Pet_Swimsuit";
                     int layer = LayerMask.NameToLayer(PetLayerName);
                     if (layer >= 0) _swimsuitCharacter.gameObject.layer = layer;
-                    _swimsuitCharacter.transform.localScale = Vector3.one * _petScale;
+                    _swimsuitCharacter.transform.localScale = Vector3.one * VivianScale;
                     if (_defaultCharacter != null)
                         _swimsuitCharacter.transform.localPosition = _defaultCharacter.transform.localPosition;
                     _swimsuitCharacter.InitializeRig();
@@ -96,6 +99,8 @@ namespace DesktopGame
 
             var prev = _character;
             _character = target;
+            _character.transform.localScale = Vector3.one * VivianScale;
+            _characterRenderers = _character.GetComponentsInChildren<Renderer>(true);
             if (prev != null)
             {
                 _character.CopyStateFrom(prev);
@@ -119,7 +124,11 @@ namespace DesktopGame
 
             if (UsesVivian)
             {
-                _character?.SetBasePosition(position);
+                if (_character != null)
+                {
+                    _character.transform.localScale = Vector3.one * VivianScale;
+                    _character.SetBasePosition(position);
+                }
             }
             else
             {
@@ -139,14 +148,12 @@ namespace DesktopGame
                     foreach (var child in visual.GetComponentsInChildren<Transform>(true))
                         child.gameObject.layer = _formObject.layer;
                     _formAnimator = visual.GetComponentInChildren<Animator>(true);
-                    SetFormBounds(form.Bounds.x, form.Bounds.y, form.Bounds.y * 0.5f);
                 }
                 else
                 {
-                    bool person = form.Mode == PetFormMode.PixelPerson;
-                    _pixelVisual = new PetPixelVisual(_formObject.transform, person);
-                    SetFormBounds(person ? 1.25f : 0.88f, person ? 1.6f : 0.9f, person ? 0.77f : 0.63f);
+                    _pixelVisual = new PetPixelVisual(_formObject.transform, form);
                 }
+                SetFormBounds(form.Bounds.x, form.Bounds.y, form.Bounds.y * 0.5f);
             }
 
             SetSummonedInternal(_isSummoned);
@@ -165,7 +172,6 @@ namespace DesktopGame
                 _formObject.SetActive(false);
                 Destroy(_formObject);
             }
-            _pixelVisual?.Dispose();
             _formObject = null;
             _formBounds = null;
             _formAnimator = null;
@@ -176,6 +182,8 @@ namespace DesktopGame
         {
             if (action.Kind == PetActionKind.Dismiss)
                 return true;
+            if (action.Kind is PetActionKind.Rotate90 or PetActionKind.FaceFront or PetActionKind.ToggleAutoSpin)
+                return _form?.AllowRotation == true && Character != null;
             if (UsesVivian)
                 return _character != null && action.Kind != PetActionKind.Pixel;
             if (_pixelVisual != null)
@@ -234,7 +242,11 @@ namespace DesktopGame
             if (!_isSummoned)
                 return;
 
-            _pixelVisual?.Tick(Time.unscaledDeltaTime);
+            if (_pixelVisual != null)
+            {
+                Vector3 offset = _pixelVisual.Tick(Time.unscaledDeltaTime);
+                _formBounds.center = Vector3.up * (_formBounds.size.y * 0.5f) + offset;
+            }
             int w = Mathf.Max(Screen.width, 64);
             int h = Mathf.Max(Screen.height, 64);
             CalculateTargetResolution(w, h, out int targetW, out int targetH);
@@ -286,6 +298,52 @@ namespace DesktopGame
             return WorldToScreenPoint(_character.GetSpeechAnchorWorldPosition());
         }
 
+        internal Rect GetPetScreenBounds()
+        {
+            if (_petCamera == null)
+                return new Rect(GetPetScreenAnchor(), Vector2.zero);
+            if (_formBounds != null)
+                return ProjectBounds(_formBounds.bounds);
+
+            bool hasBounds = false;
+            Bounds bounds = default;
+            if (_characterRenderers != null)
+            {
+                foreach (var part in _characterRenderers)
+                {
+                    if (part == null || !part.enabled || !part.gameObject.activeInHierarchy)
+                        continue;
+                    if (hasBounds)
+                        bounds.Encapsulate(part.bounds);
+                    else
+                    {
+                        bounds = part.bounds;
+                        hasBounds = true;
+                    }
+                }
+            }
+            return hasBounds ? ProjectBounds(bounds) : new Rect(GetPetScreenAnchor(), Vector2.zero);
+        }
+
+        private Rect ProjectBounds(Bounds bounds)
+        {
+            Vector2 min = new(float.PositiveInfinity, float.PositiveInfinity);
+            Vector2 max = new(float.NegativeInfinity, float.NegativeInfinity);
+            Vector3 center = bounds.center;
+            Vector3 extent = bounds.extents;
+            for (int corner = 0; corner < 8; corner++)
+            {
+                Vector3 offset = new(
+                    (corner & 1) == 0 ? -extent.x : extent.x,
+                    (corner & 2) == 0 ? -extent.y : extent.y,
+                    (corner & 4) == 0 ? -extent.z : extent.z);
+                Vector2 projected = WorldToScreenPoint(center + offset);
+                min = Vector2.Min(min, projected);
+                max = Vector2.Max(max, projected);
+            }
+            return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        }
+
         private Ray ScreenPointToPetRay(Vector2 screenPoint)
         {
             float w = Mathf.Max(Screen.width, 1);
@@ -305,12 +363,17 @@ namespace DesktopGame
                 return;
 
             float padX = Mathf.Max(Screen.width * 0.06f, 60f);
-            float minY = bottomTaskbarPixels + 10f;
-            float maxY = Mathf.Max(minY + 40f, Screen.height * 0.72f);
+            const float edge = 20f;
+            Vector2 anchor = GetPetScreenAnchor();
+            Rect bounds = GetPetScreenBounds();
+            float minX = Mathf.Max(padX, edge + anchor.x - bounds.xMin);
+            float maxX = Mathf.Min(Screen.width - padX, Screen.width - edge + anchor.x - bounds.xMax);
+            float minY = bottomTaskbarPixels + 10f + Mathf.Max(0f, anchor.y - bounds.yMin);
+            float maxY = Mathf.Min(Screen.height * 0.72f, Screen.height - edge + anchor.y - bounds.yMax);
 
             Vector2 clamped = new Vector2(
-                Mathf.Clamp(targetScreenPoint.x, padX, Screen.width - padX),
-                Mathf.Clamp(targetScreenPoint.y, minY, maxY));
+                minX <= maxX ? Mathf.Clamp(targetScreenPoint.x, minX, maxX) : (minX + maxX) * 0.5f,
+                Mathf.Clamp(targetScreenPoint.y, minY, Mathf.Max(minY, maxY)));
 
             if (TryScreenPointToPetPlane(clamped, out Vector3 worldPos))
             {
@@ -369,12 +432,6 @@ namespace DesktopGame
             if (_petCamera != null)
                 _petCamera.targetTexture = null;
 
-            if (_renderTexture != null)
-            {
-                _renderTexture.Release();
-                Destroy(_renderTexture);
-            }
-
             int msaa = _msaaSamples >= 8 ? 8 : (_msaaSamples >= 4 ? 4 : (_msaaSamples >= 2 ? 2 : 1));
             var desc = new RenderTextureDescriptor(width, height)
             {
@@ -385,13 +442,22 @@ namespace DesktopGame
                 autoGenerateMips = false
             };
 
-            _renderTexture = new RenderTexture(desc)
+            if (_renderTexture == null)
             {
-                name = "DesktopPet_RT",
-                filterMode = FilterMode.Bilinear,
-                wrapMode = TextureWrapMode.Clamp,
-                anisoLevel = 4
-            };
+                _renderTexture = new RenderTexture(desc)
+                {
+                    name = "DesktopPet_RT",
+                    filterMode = FilterMode.Bilinear,
+                    wrapMode = TextureWrapMode.Clamp,
+                    anisoLevel = 4
+                };
+            }
+            else
+            {
+                // The pet viewport keeps this texture reference when the Game view changes size.
+                _renderTexture.Release();
+                _renderTexture.descriptor = desc;
+            }
             _renderTexture.Create();
 
             if (_petCamera != null)

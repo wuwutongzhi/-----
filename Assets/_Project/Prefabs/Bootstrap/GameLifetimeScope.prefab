@@ -43,7 +43,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: ec184ef3eae7126429bd58e57b13abfb, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::GameLifetimeScope
+  m_EditorClassIdentifier: Assembly-CSharp::DesktopGame.GameLifetimeScope
   parentReference:
     TypeName: 
   autoRun: 1
@@ -51,4 +51,5 @@ MonoBehaviour:
   _audioDatabase: {fileID: 11400000, guid: 994329f0c8c26ec4e89cb204a74479e0, type: 2}
   _desktopTheme: {fileID: 11400000, guid: 5ca454be716ba7f4a87f55a07cf1a9a8, type: 2}
   _mediaCatalog: {fileID: 11400000, guid: 194566930d199a44ea9d6be0f446fe90, type: 2}
+  _petGrowthCatalog: {fileID: 11400000, guid: 8a62cea6b59a19a4a80b74848aaa1e8c, type: 2}
   _transitionOverlayPrefab: {fileID: 4641143279243386422, guid: bcd1ece40b9c3774a9b8d9770866ddda, type: 3}

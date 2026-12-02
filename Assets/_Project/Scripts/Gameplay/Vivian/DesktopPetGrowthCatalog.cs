@@ -4,8 +4,9 @@ using UnityEngine;
 
 namespace DesktopGame
 {
-    public enum PetGrowthEffectKind { Form, SpeechStyle, ActionList, Skill }
+    public enum PetGrowthEffectKind { Form, SpeechStyle, ActionList, Skill, Outfit }
     public enum PetFormMode { PixelBlock, PixelPerson, Vivian, Prefab }
+    public enum PetFormUiStyle { Compact, Radial }
     public enum PetSkillKind { MakeNumberGame, RemodelWallpaper }
 
     [Serializable]
@@ -13,6 +14,29 @@ namespace DesktopGame
     {
         public PetGrowthEffectKind Kind;
         public string TargetId;
+    }
+
+    [Serializable]
+    public sealed class PetFeedRule
+    {
+        [Tooltip("对应 WWItem 中的 .zip 物品 ID。桌宠只依据吃进去的 .zip 物品 ID 决定形态与反馈。")]
+        public string ArchiveItemId;
+
+        [Tooltip("要求桌宠当前必须处于指定形态才可投喂（留空表示任意形态）。")]
+        public string RequiredFormId;
+
+        public bool ConsumeOnFeed = true;
+
+        [TextArea(2, 5)]
+        public string FeedLine;
+
+        [Tooltip("3D 薇薇安形态下投喂成功时播放的身体动作 ID（留空则自动挑选新学动作）。")]
+        public string BodyClipId;
+
+        [Tooltip("3D 薇薇安形态下投喂成功时播放的表情 ID（留空使用默认开心表情）。")]
+        public string FacialClipId;
+
+        public List<PetGrowthEffect> Effects = new();
     }
 
     [Serializable]
@@ -34,8 +58,15 @@ namespace DesktopGame
     {
         public PetFormMode Mode;
         public GameObject Prefab;
+        public Sprite IdleSprite;
+        public Sprite ReactionSprite;
+        public PetFormUiStyle UiStyle;
+        public bool AllowMove = true;
+        public bool AllowRotation;
+        public bool AllowOutfits;
+        public List<string> DefaultActions = new();
         [Min(0.01f)] public float Scale = 1;
-        [Tooltip("自定义 Prefab 的点击框尺寸，单位为舞台本地坐标。")]
+        [Tooltip("2D 或自定义 Prefab 的点击框尺寸，单位为舞台本地坐标。")]
         public Vector2 Bounds = new(1, 2);
         public List<PetFormAction> Actions = new();
 
@@ -62,6 +93,7 @@ namespace DesktopGame
         public PetSkillKind Kind;
         public Texture2D Wallpaper;
         public Color WallpaperTint = Color.white;
+        public bool ApplyWallpaperOnUnlock;
         [Min(1)] public int GameRounds = 3;
         [TextArea(1, 3)] public string ResultLine;
     }
@@ -78,7 +110,11 @@ namespace DesktopGame
         {
             new() { Id = BlockId, Label = "像素块", Mode = PetFormMode.PixelBlock },
             new() { Id = PixelId, Label = "像素人形", Mode = PetFormMode.PixelPerson },
-            new() { Id = VivianId, Label = "3D 薇薇安", Mode = PetFormMode.Vivian }
+            new()
+            {
+                Id = VivianId, Label = "3D 薇薇安", Mode = PetFormMode.Vivian, UiStyle = PetFormUiStyle.Radial,
+                AllowRotation = true, AllowOutfits = true
+            }
         };
 
         public List<PetSpeechOption> SpeechStyles = new()
@@ -113,10 +149,27 @@ namespace DesktopGame
             }
         };
 
+        public List<PetFeedRule> FeedRules = new();
+
         public PetFormOption FindForm(string id) => Find(Forms, id);
         public PetSpeechOption FindSpeech(string id) => Find(SpeechStyles, id);
         public PetActionListOption FindActionList(string id) => Find(ActionLists, id);
         public PetSkillOption FindSkill(string id) => Find(Skills, id);
+
+        public PetFeedRule FindFeedRule(string archiveItemId)
+        {
+            if (string.IsNullOrWhiteSpace(archiveItemId) || FeedRules == null)
+                return null;
+
+            string key = archiveItemId.Trim();
+            for (int i = 0; i < FeedRules.Count; i++)
+            {
+                var rule = FeedRules[i];
+                if (rule != null && string.Equals(rule.ArchiveItemId?.Trim(), key, StringComparison.OrdinalIgnoreCase))
+                    return rule;
+            }
+            return null;
+        }
 
         private static T Find<T>(List<T> options, string id) where T : PetGrowthOption =>
             string.IsNullOrEmpty(id) ? null : options.Find(option => option != null && option.Id == id);

@@ -13,23 +13,510 @@ MonoBehaviour:
   m_Name: DesktopItemCatalog
   m_EditorClassIdentifier: WWItem.Runtime::WWItem.ItemCatalog
   _items:
-  - Id: item
-    DisplayName: "\u65B0\u7269\u54C1"
-    Category: 
+  - Id: fbx_vivian_base
+    DisplayName: "\u8587\u8587\u5B89\u57FA\u7840\u6A21\u578B"
+    Category: .fbx
     Icon: {fileID: 0}
-    Description: 
-    Tags: []
+    Description: "\u8587\u8587\u5B89 3D \u57FA\u7840\u6A21\u578B\u7D20\u6750 (.fbx)"
+    Tags:
+    - File.Fbx
+    - Asset.Vivian
     Payload:
-      rid: 81356198258933840
+      rid: 81356198258933860
+  - Id: act_vivian_happy
+    DisplayName: "\u8587\u8587\u5B89\u5F00\u5FC3\u52A8\u4F5C"
+    Category: .act
+    Icon: {fileID: 0}
+    Description: "\u8BB0\u5F55\u4E86\u8587\u8587\u5B89\u6570\u62CD\u5B50\u7684\u52A8\u4F5C"
+    Tags:
+    - File.Act
+    - Asset.Vivian
+    Payload:
+      rid: 81356198258933861
+  - Id: img_vivian_poster
+    DisplayName: "\u8587\u8587\u5B89\u7EAA\u5FF5\u7167"
+    Category: .img
+    Icon: {fileID: 21300000, guid: f3d8e320a536c1941bc61dd56ac3ebc6, type: 3}
+    Description: "\u8587\u8587\u5B89\u7684\u684C\u9762\u7559\u5FF5\u7167"
+    Tags:
+    - File.Img
+    - Asset.Vivian
+    Payload:
+      rid: 81356198258933862
+  - Id: img_vivian_swimsuit
+    DisplayName: "\u8587\u8587\u5B89\u6D77\u8FB9\u6CF3\u88C5\u7167"
+    Category: .img
+    Icon: {fileID: 21300000, guid: 1fc17f20241db88498590008beef9445, type: 3}
+    Description: "\u8587\u8587\u5B89 \xB7 \u6D77\u5CB8\u8679\u5F71\uFF08\u6CF3\u88C5\u6863\u6848\uFF09"
+    Tags:
+    - File.Img
+    - Asset.Vivian
+    Payload:
+      rid: 81356198258933863
+  - Id: img_vivian_logo
+    DisplayName: "\u8587\u8587\u5B89\u5FBD\u7AE0\u56FE"
+    Category: .img
+    Icon: {fileID: 21300000, guid: 2e4a74ac8861909419ad999dab5a7b73, type: 3}
+    Description: "\u8587\u8587\u5B89\u5FBD\u7AE0\u56FE"
+    Tags:
+    - File.Img
+    - Asset.Vivian
+    Payload:
+      rid: 81356198258933864
+  - Id: txt_note_builtin
+    DisplayName: "\u5185\u7F6E\u4FBF\u7B3A"
+    Category: .txt
+    Icon: {fileID: 0}
+    Description: "\u5185\u7F6E\u4FBF\u7B3A"
+    Tags:
+    - File.Txt
+    Payload:
+      rid: 81356198258933865
+  - Id: txt_code_glow_driver
+    DisplayName: "\u53D1\u5149\u9A71\u52A8\u4EE3\u7801\u811A\u672C"
+    Category: "\u2605.txt"
+    Icon: {fileID: 0}
+    Description: "\u901A\u8FC7\u4EE3\u7801\u6821\u9A8C\u7684\u53D1\u5149\u9A71\u52A8\u811A\u672C"
+    Tags:
+    - File.Txt
+    - Code.Verified
+    - Code.Driver
+    Payload:
+      rid: 81356198258933866
+  - Id: zip_pixel_person
+    DisplayName: "\u50CF\u7D20\u840C\u82BD"
+    Category: "\u5F62\u6001"
+    Icon: {fileID: 21300000, guid: a549a7cafcc3d2b4db405c725830a1f8, type: 3}
+    Description: "\u50CF\u7D20\u5757\u4F1A\u957F\u6210\u50CF\u7D20\u4EBA\u5F62\u3002"
+    Tags:
+    - File.Zip
+    Payload:
+      rid: 81356198258933850
+  - Id: zip_first_words
+    DisplayName: "\u62DB\u547C\u8BB0\u5F55"
+    Category: "\u5BF9\u8BDD"
+    Icon: {fileID: 21300000, guid: 783c802ef91afe04b84374cfd2589f5b, type: 3}
+    Description: "\u5B66\u4F1A\u8BF4\u8BDD\uFF0C\u53F3\u952E\u53EF\u4EE5\u6253\u62DB\u547C\u3002"
+    Tags:
+    - File.Zip
+    Payload:
+      rid: 81356198258933851
+  - Id: zip_rhythm
+    DisplayName: "\u8282\u62CD\u7EC3\u4E60"
+    Category: "\u52A8\u4F5C"
+    Icon: {fileID: 21300000, guid: 4eb0f29ee9b3f81408d89ee346855fee, type: 3}
+    Description: "\u5B66\u4F1A\u6447\u6446\u3001\u8DF3\u4E00\u8DF3\u4E0E\u6325\u624B\u3002"
+    Tags:
+    - File.Zip
+    Payload:
+      rid: 81356198258933852
+  - Id: zip_number_game
+    DisplayName: "\u6570\u5217\u4FA6\u63A2"
+    Category: "\u5C0F\u6E38\u620F"
+    Icon: {fileID: 21300000, guid: b8223f93bf838be419e2e85e0c143e51, type: 3}
+    Description: "\u5B66\u4F1A\u5728\u684C\u5BA0\u83DC\u5355\u53D1\u8D77\u6570\u5217\u5C0F\u6E38\u620F\u3002"
+    Tags:
+    - File.Zip
+    Payload:
+      rid: 81356198258933853
+  - Id: zip_vivian_driver
+    DisplayName: "\u8587\u8587\u5B89\u9A71\u52A8\u793C\u76D2"
+    Category: "\u5F62\u6001"
+    Icon: {fileID: 21300000, guid: 6d9e68bf4ee65a74eb70aab41da977c0, type: 3}
+    Description: "\u8FDB\u5316\u4E3A 3D \u8587\u8587\u5B89\uFF0C\u5F00\u542F\u73AF\u5F62\u83DC\u5355\u3001\u65CB\u8F6C\u4E0E\u4E00\u7EC4\u65B0\u52A8\u4F5C\u3002"
+    Tags:
+    - File.Zip
+    Payload:
+      rid: 81356198258933854
+  - Id: zip_night_wallpaper
+    DisplayName: "\u591C\u8272\u58C1\u7EB8"
+    Category: "\u684C\u9762\u6280\u80FD"
+    Icon: {fileID: 21300000, guid: 0516bee9bd9914d4287a144b2c025580, type: 3}
+    Description: "\u5B66\u4F1A\u5207\u6362\u591C\u8272\u684C\u9762\uFF0C\u53EF\u4EE5\u968F\u65F6\u6062\u590D\u539F\u58C1\u7EB8\u3002"
+    Tags:
+    - File.Zip
+    Payload:
+      rid: 81356198258933855
+  - Id: zip_summer_outfit
+    DisplayName: "\u6D77\u5CB8\u8863\u88C5"
+    Category: "\u670D\u88C5"
+    Icon: {fileID: 21300000, guid: 1fc17f20241db88498590008beef9445, type: 3}
+    Description: "\u7ED9 3D \u8587\u8587\u5B89\u89E3\u9501\u6D77\u5CB8\u6CF3\u88C5\uFF0C\u5E76\u7ACB\u5373\u6362\u4E0A\u3002"
+    Tags:
+    - File.Zip
+    Payload:
+      rid: 81356198258933856
+  - Id: zip_skills
+    DisplayName: "\u684C\u9762\u5DE5\u5177\u7BB1"
+    Category: "\u684C\u9762\u6280\u80FD"
+    Icon: {fileID: 21300000, guid: b8223f93bf838be419e2e85e0c143e51, type: 3}
+    Description: "\u5B66\u4F1A\u505A\u5C0F\u6E38\u620F\u548C\u6539\u9020\u684C\u9762\u3002"
+    Tags:
+    - File.Zip
+    Payload:
+      rid: 81356198258933857
   references:
     version: 2
     RefIds:
-    - rid: 81356198258933840
+    - rid: 81356198258933850
       type: {class: DesktopFileItemPayload, ns: DesktopGame, asm: Assembly-CSharp}
       data:
         Extension: .zip
         Text: 
         Asset: {fileID: 0}
-        ConsumeOnFeed: 1
-        FeedLine: 
-        FeedEffects: []
+        BuiltInFileId: 
+        ImageKey: 
+        IconTintColor: {r: 1, g: 1, b: 1, a: 1}
+        UseAccentAsBadgeColor: 0
+        AccentColor: {r: 0.28, g: 0.56, b: 0.86, a: 1}
+        CustomBadgeText: 
+        SpecialTxt:
+          Enabled: 0
+          MatchMode: 0
+          IgnoreExtraSpaces: 1
+          IgnoreCase: 0
+          ExpectedCode: 
+          EnableGlowOutline: 1
+          GlowOutlineColor: {r: 0.24, g: 0.88, b: 1, a: 0.96}
+          IconTintColor: {r: 0.84, g: 0.97, b: 1, a: 1}
+          BadgeColor: {r: 0.08, g: 0.68, b: 0.86, a: 0.98}
+          BadgeText: "\u2605TXT"
+          CompileSuccessToast: "\u2726 \u4EE3\u7801\u6821\u9A8C\u901A\u8FC7\uFF01\u5DF2\u8F6C\u5316\u4E3A\u7279\u6B8A\u811A\u672C\u300C{name}\u300D"
+    - rid: 81356198258933851
+      type: {class: DesktopFileItemPayload, ns: DesktopGame, asm: Assembly-CSharp}
+      data:
+        Extension: .zip
+        Text: 
+        Asset: {fileID: 0}
+        BuiltInFileId: 
+        ImageKey: 
+        IconTintColor: {r: 1, g: 1, b: 1, a: 1}
+        UseAccentAsBadgeColor: 0
+        AccentColor: {r: 0.28, g: 0.56, b: 0.86, a: 1}
+        CustomBadgeText: 
+        SpecialTxt:
+          Enabled: 0
+          MatchMode: 0
+          IgnoreExtraSpaces: 1
+          IgnoreCase: 0
+          ExpectedCode: 
+          EnableGlowOutline: 1
+          GlowOutlineColor: {r: 0.24, g: 0.88, b: 1, a: 0.96}
+          IconTintColor: {r: 0.84, g: 0.97, b: 1, a: 1}
+          BadgeColor: {r: 0.08, g: 0.68, b: 0.86, a: 0.98}
+          BadgeText: "\u2605TXT"
+          CompileSuccessToast: "\u2726 \u4EE3\u7801\u6821\u9A8C\u901A\u8FC7\uFF01\u5DF2\u8F6C\u5316\u4E3A\u7279\u6B8A\u811A\u672C\u300C{name}\u300D"
+    - rid: 81356198258933852
+      type: {class: DesktopFileItemPayload, ns: DesktopGame, asm: Assembly-CSharp}
+      data:
+        Extension: .zip
+        Text: 
+        Asset: {fileID: 0}
+        BuiltInFileId: 
+        ImageKey: 
+        IconTintColor: {r: 1, g: 1, b: 1, a: 1}
+        UseAccentAsBadgeColor: 0
+        AccentColor: {r: 0.28, g: 0.56, b: 0.86, a: 1}
+        CustomBadgeText: 
+        SpecialTxt:
+          Enabled: 0
+          MatchMode: 0
+          IgnoreExtraSpaces: 1
+          IgnoreCase: 0
+          ExpectedCode: 
+          EnableGlowOutline: 1
+          GlowOutlineColor: {r: 0.24, g: 0.88, b: 1, a: 0.96}
+          IconTintColor: {r: 0.84, g: 0.97, b: 1, a: 1}
+          BadgeColor: {r: 0.08, g: 0.68, b: 0.86, a: 0.98}
+          BadgeText: "\u2605TXT"
+          CompileSuccessToast: "\u2726 \u4EE3\u7801\u6821\u9A8C\u901A\u8FC7\uFF01\u5DF2\u8F6C\u5316\u4E3A\u7279\u6B8A\u811A\u672C\u300C{name}\u300D"
+    - rid: 81356198258933853
+      type: {class: DesktopFileItemPayload, ns: DesktopGame, asm: Assembly-CSharp}
+      data:
+        Extension: .zip
+        Text: 
+        Asset: {fileID: 0}
+        BuiltInFileId: 
+        ImageKey: 
+        IconTintColor: {r: 1, g: 1, b: 1, a: 1}
+        UseAccentAsBadgeColor: 0
+        AccentColor: {r: 0.28, g: 0.56, b: 0.86, a: 1}
+        CustomBadgeText: 
+        SpecialTxt:
+          Enabled: 0
+          MatchMode: 0
+          IgnoreExtraSpaces: 1
+          IgnoreCase: 0
+          ExpectedCode: 
+          EnableGlowOutline: 1
+          GlowOutlineColor: {r: 0.24, g: 0.88, b: 1, a: 0.96}
+          IconTintColor: {r: 0.84, g: 0.97, b: 1, a: 1}
+          BadgeColor: {r: 0.08, g: 0.68, b: 0.86, a: 0.98}
+          BadgeText: "\u2605TXT"
+          CompileSuccessToast: "\u2726 \u4EE3\u7801\u6821\u9A8C\u901A\u8FC7\uFF01\u5DF2\u8F6C\u5316\u4E3A\u7279\u6B8A\u811A\u672C\u300C{name}\u300D"
+    - rid: 81356198258933854
+      type: {class: DesktopFileItemPayload, ns: DesktopGame, asm: Assembly-CSharp}
+      data:
+        Extension: .zip
+        Text: 
+        Asset: {fileID: 0}
+        BuiltInFileId: 
+        ImageKey: 
+        IconTintColor: {r: 1, g: 1, b: 1, a: 1}
+        UseAccentAsBadgeColor: 0
+        AccentColor: {r: 0.28, g: 0.56, b: 0.86, a: 1}
+        CustomBadgeText: 
+        SpecialTxt:
+          Enabled: 0
+          MatchMode: 0
+          IgnoreExtraSpaces: 1
+          IgnoreCase: 0
+          ExpectedCode: 
+          EnableGlowOutline: 1
+          GlowOutlineColor: {r: 0.24, g: 0.88, b: 1, a: 0.96}
+          IconTintColor: {r: 0.84, g: 0.97, b: 1, a: 1}
+          BadgeColor: {r: 0.08, g: 0.68, b: 0.86, a: 0.98}
+          BadgeText: "\u2605TXT"
+          CompileSuccessToast: "\u2726 \u4EE3\u7801\u6821\u9A8C\u901A\u8FC7\uFF01\u5DF2\u8F6C\u5316\u4E3A\u7279\u6B8A\u811A\u672C\u300C{name}\u300D"
+    - rid: 81356198258933855
+      type: {class: DesktopFileItemPayload, ns: DesktopGame, asm: Assembly-CSharp}
+      data:
+        Extension: .zip
+        Text: 
+        Asset: {fileID: 0}
+        BuiltInFileId: 
+        ImageKey: 
+        IconTintColor: {r: 1, g: 1, b: 1, a: 1}
+        UseAccentAsBadgeColor: 0
+        AccentColor: {r: 0.28, g: 0.56, b: 0.86, a: 1}
+        CustomBadgeText: 
+        SpecialTxt:
+          Enabled: 0
+          MatchMode: 0
+          IgnoreExtraSpaces: 1
+          IgnoreCase: 0
+          ExpectedCode: 
+          EnableGlowOutline: 1
+          GlowOutlineColor: {r: 0.24, g: 0.88, b: 1, a: 0.96}
+          IconTintColor: {r: 0.84, g: 0.97, b: 1, a: 1}
+          BadgeColor: {r: 0.08, g: 0.68, b: 0.86, a: 0.98}
+          BadgeText: "\u2605TXT"
+          CompileSuccessToast: "\u2726 \u4EE3\u7801\u6821\u9A8C\u901A\u8FC7\uFF01\u5DF2\u8F6C\u5316\u4E3A\u7279\u6B8A\u811A\u672C\u300C{name}\u300D"
+    - rid: 81356198258933856
+      type: {class: DesktopFileItemPayload, ns: DesktopGame, asm: Assembly-CSharp}
+      data:
+        Extension: .zip
+        Text: 
+        Asset: {fileID: 0}
+        BuiltInFileId: 
+        ImageKey: 
+        IconTintColor: {r: 1, g: 1, b: 1, a: 1}
+        UseAccentAsBadgeColor: 0
+        AccentColor: {r: 0.28, g: 0.56, b: 0.86, a: 1}
+        CustomBadgeText: 
+        SpecialTxt:
+          Enabled: 0
+          MatchMode: 0
+          IgnoreExtraSpaces: 1
+          IgnoreCase: 0
+          ExpectedCode: 
+          EnableGlowOutline: 1
+          GlowOutlineColor: {r: 0.24, g: 0.88, b: 1, a: 0.96}
+          IconTintColor: {r: 0.84, g: 0.97, b: 1, a: 1}
+          BadgeColor: {r: 0.08, g: 0.68, b: 0.86, a: 0.98}
+          BadgeText: "\u2605TXT"
+          CompileSuccessToast: "\u2726 \u4EE3\u7801\u6821\u9A8C\u901A\u8FC7\uFF01\u5DF2\u8F6C\u5316\u4E3A\u7279\u6B8A\u811A\u672C\u300C{name}\u300D"
+    - rid: 81356198258933857
+      type: {class: DesktopFileItemPayload, ns: DesktopGame, asm: Assembly-CSharp}
+      data:
+        Extension: .zip
+        Text: 
+        Asset: {fileID: 0}
+        BuiltInFileId: 
+        ImageKey: 
+        IconTintColor: {r: 1, g: 1, b: 1, a: 1}
+        UseAccentAsBadgeColor: 0
+        AccentColor: {r: 0.28, g: 0.56, b: 0.86, a: 1}
+        CustomBadgeText: 
+        SpecialTxt:
+          Enabled: 0
+          MatchMode: 0
+          IgnoreExtraSpaces: 1
+          IgnoreCase: 0
+          ExpectedCode: 
+          EnableGlowOutline: 1
+          GlowOutlineColor: {r: 0.24, g: 0.88, b: 1, a: 0.96}
+          IconTintColor: {r: 0.84, g: 0.97, b: 1, a: 1}
+          BadgeColor: {r: 0.08, g: 0.68, b: 0.86, a: 0.98}
+          BadgeText: "\u2605TXT"
+          CompileSuccessToast: "\u2726 \u4EE3\u7801\u6821\u9A8C\u901A\u8FC7\uFF01\u5DF2\u8F6C\u5316\u4E3A\u7279\u6B8A\u811A\u672C\u300C{name}\u300D"
+    - rid: 81356198258933860
+      type: {class: DesktopFileItemPayload, ns: DesktopGame, asm: Assembly-CSharp}
+      data:
+        Extension: .fbx
+        Text: 
+        Asset: {fileID: 0}
+        BuiltInFileId: 
+        ImageKey: 
+        IconTintColor: {r: 1, g: 1, b: 1, a: 1}
+        UseAccentAsBadgeColor: 1
+        AccentColor: {r: 0.322, g: 0.341, b: 0.788, a: 0.96}
+        CustomBadgeText: 
+        SpecialTxt:
+          Enabled: 0
+          MatchMode: 0
+          IgnoreExtraSpaces: 1
+          IgnoreCase: 0
+          ExpectedCode: 
+          EnableGlowOutline: 1
+          GlowOutlineColor: {r: 0.24, g: 0.88, b: 1, a: 0.96}
+          IconTintColor: {r: 0.84, g: 0.97, b: 1, a: 1}
+          BadgeColor: {r: 0.08, g: 0.68, b: 0.86, a: 0.98}
+          BadgeText: "\u2605TXT"
+          CompileSuccessToast: "\u2726 \u4EE3\u7801\u6821\u9A8C\u901A\u8FC7\uFF01\u5DF2\u8F6C\u5316\u4E3A\u7279\u6B8A\u811A\u672C\u300C{name}\u300D"
+    - rid: 81356198258933861
+      type: {class: DesktopFileItemPayload, ns: DesktopGame, asm: Assembly-CSharp}
+      data:
+        Extension: .act
+        Text: 
+        Asset: {fileID: 0}
+        BuiltInFileId: 
+        ImageKey: 
+        IconTintColor: {r: 1, g: 1, b: 1, a: 1}
+        UseAccentAsBadgeColor: 1
+        AccentColor: {r: 0.824, g: 0.255, b: 0.486, a: 0.96}
+        CustomBadgeText: 
+        SpecialTxt:
+          Enabled: 0
+          MatchMode: 0
+          IgnoreExtraSpaces: 1
+          IgnoreCase: 0
+          ExpectedCode: 
+          EnableGlowOutline: 1
+          GlowOutlineColor: {r: 0.24, g: 0.88, b: 1, a: 0.96}
+          IconTintColor: {r: 0.84, g: 0.97, b: 1, a: 1}
+          BadgeColor: {r: 0.08, g: 0.68, b: 0.86, a: 0.98}
+          BadgeText: "\u2605TXT"
+          CompileSuccessToast: "\u2726 \u4EE3\u7801\u6821\u9A8C\u901A\u8FC7\uFF01\u5DF2\u8F6C\u5316\u4E3A\u7279\u6B8A\u811A\u672C\u300C{name}\u300D"
+    - rid: 81356198258933862
+      type: {class: DesktopFileItemPayload, ns: DesktopGame, asm: Assembly-CSharp}
+      data:
+        Extension: .img
+        Text: 
+        Asset: {fileID: 0}
+        BuiltInFileId: vivian_poster
+        ImageKey: vivian_combat
+        IconTintColor: {r: 1, g: 1, b: 1, a: 1}
+        UseAccentAsBadgeColor: 0
+        AccentColor: {r: 0.067, g: 0.494, b: 0.467, a: 0.95}
+        CustomBadgeText: 
+        SpecialTxt:
+          Enabled: 0
+          MatchMode: 0
+          IgnoreExtraSpaces: 1
+          IgnoreCase: 0
+          ExpectedCode: 
+          EnableGlowOutline: 1
+          GlowOutlineColor: {r: 0.24, g: 0.88, b: 1, a: 0.96}
+          IconTintColor: {r: 0.84, g: 0.97, b: 1, a: 1}
+          BadgeColor: {r: 0.08, g: 0.68, b: 0.86, a: 0.98}
+          BadgeText: "\u2605TXT"
+          CompileSuccessToast: "\u2726 \u4EE3\u7801\u6821\u9A8C\u901A\u8FC7\uFF01\u5DF2\u8F6C\u5316\u4E3A\u7279\u6B8A\u811A\u672C\u300C{name}\u300D"
+    - rid: 81356198258933863
+      type: {class: DesktopFileItemPayload, ns: DesktopGame, asm: Assembly-CSharp}
+      data:
+        Extension: .img
+        Text: 
+        Asset: {fileID: 0}
+        BuiltInFileId: 
+        ImageKey: vivian_swimsuit
+        IconTintColor: {r: 1, g: 1, b: 1, a: 1}
+        UseAccentAsBadgeColor: 0
+        AccentColor: {r: 0.067, g: 0.494, b: 0.467, a: 0.95}
+        CustomBadgeText: 
+        SpecialTxt:
+          Enabled: 0
+          MatchMode: 0
+          IgnoreExtraSpaces: 1
+          IgnoreCase: 0
+          ExpectedCode: 
+          EnableGlowOutline: 1
+          GlowOutlineColor: {r: 0.24, g: 0.88, b: 1, a: 0.96}
+          IconTintColor: {r: 0.84, g: 0.97, b: 1, a: 1}
+          BadgeColor: {r: 0.08, g: 0.68, b: 0.86, a: 0.98}
+          BadgeText: "\u2605TXT"
+          CompileSuccessToast: "\u2726 \u4EE3\u7801\u6821\u9A8C\u901A\u8FC7\uFF01\u5DF2\u8F6C\u5316\u4E3A\u7279\u6B8A\u811A\u672C\u300C{name}\u300D"
+    - rid: 81356198258933864
+      type: {class: DesktopFileItemPayload, ns: DesktopGame, asm: Assembly-CSharp}
+      data:
+        Extension: .img
+        Text: 
+        Asset: {fileID: 0}
+        BuiltInFileId: 
+        ImageKey: vivian_logo
+        IconTintColor: {r: 1, g: 1, b: 1, a: 1}
+        UseAccentAsBadgeColor: 0
+        AccentColor: {r: 0.067, g: 0.494, b: 0.467, a: 0.95}
+        CustomBadgeText: 
+        SpecialTxt:
+          Enabled: 0
+          MatchMode: 0
+          IgnoreExtraSpaces: 1
+          IgnoreCase: 0
+          ExpectedCode: 
+          EnableGlowOutline: 1
+          GlowOutlineColor: {r: 0.24, g: 0.88, b: 1, a: 0.96}
+          IconTintColor: {r: 0.84, g: 0.97, b: 1, a: 1}
+          BadgeColor: {r: 0.08, g: 0.68, b: 0.86, a: 0.98}
+          BadgeText: "\u2605TXT"
+          CompileSuccessToast: "\u2726 \u4EE3\u7801\u6821\u9A8C\u901A\u8FC7\uFF01\u5DF2\u8F6C\u5316\u4E3A\u7279\u6B8A\u811A\u672C\u300C{name}\u300D"
+    - rid: 81356198258933865
+      type: {class: DesktopFileItemPayload, ns: DesktopGame, asm: Assembly-CSharp}
+      data:
+        Extension: .txt
+        Text: 
+        Asset: {fileID: 0}
+        BuiltInFileId: note
+        ImageKey: 
+        IconTintColor: {r: 1, g: 1, b: 1, a: 1}
+        UseAccentAsBadgeColor: 0
+        AccentColor: {r: 0.169, g: 0.424, b: 0.69, a: 0.95}
+        CustomBadgeText: 
+        SpecialTxt:
+          Enabled: 0
+          MatchMode: 0
+          IgnoreExtraSpaces: 1
+          IgnoreCase: 0
+          ExpectedCode: 
+          EnableGlowOutline: 1
+          GlowOutlineColor: {r: 0.24, g: 0.88, b: 1, a: 0.96}
+          IconTintColor: {r: 0.84, g: 0.97, b: 1, a: 1}
+          BadgeColor: {r: 0.08, g: 0.68, b: 0.86, a: 0.98}
+          BadgeText: "\u2605TXT"
+          CompileSuccessToast: "\u2726 \u4EE3\u7801\u6821\u9A8C\u901A\u8FC7\uFF01\u5DF2\u8F6C\u5316\u4E3A\u7279\u6B8A\u811A\u672C\u300C{name}\u300D"
+    - rid: 81356198258933866
+      type: {class: DesktopFileItemPayload, ns: DesktopGame, asm: Assembly-CSharp}
+      data:
+        Extension: .txt
+        Text: 
+        Asset: {fileID: 0}
+        BuiltInFileId: 
+        ImageKey: 
+        IconTintColor: {r: 1, g: 1, b: 1, a: 1}
+        UseAccentAsBadgeColor: 0
+        AccentColor: {r: 0.08, g: 0.68, b: 0.86, a: 0.98}
+        CustomBadgeText: 
+        SpecialTxt:
+          Enabled: 1
+          MatchMode: 0
+          IgnoreExtraSpaces: 1
+          IgnoreCase: 0
+          ExpectedCode: 'vivian.unlock("gift_pack");
+
+            return true;'
+          EnableGlowOutline: 1
+          GlowOutlineColor: {r: 0.24, g: 0.88, b: 1, a: 0.96}
+          IconTintColor: {r: 0.84, g: 0.97, b: 1, a: 1}
+          BadgeColor: {r: 0.08, g: 0.68, b: 0.86, a: 0.98}
+          BadgeText: "\u2605TXT"
+          CompileSuccessToast: "\u2726 \u4EE3\u7801\u6821\u9A8C\u901A\u8FC7\uFF01\u5DF2\u751F\u6210\u7279\u6B8A\u53D1\u5149\u811A\u672C\u300C{name}\u300D"

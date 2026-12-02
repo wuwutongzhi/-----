@@ -42,6 +42,7 @@ Page
 BelowOverlay
 AboveOverlay/HUD
 AboveOverlay/Window
+AboveOverlay/Drawer
 Modal
 Popup
 Tooltip
@@ -53,9 +54,12 @@ Tooltip
 | BelowOverlay | `UIOverlayPresenter<TView>` 且 `Above = false` | 背景、遮罩、场景特效 |
 | HUD | `UIHudPresenter<TView>` | 常驻 HUD，不参与窗口拖拽与聚焦 |
 | Window | `UIWindowPresenter<TView>` | 背包、设置、桌面应用等可并存窗口 |
+| Drawer | `UIOverlayPresenter<TView>` 且 `Area = UIOverlayArea.Drawer` | 覆盖普通窗口的非模态抽屉 |
 | Modal | `UIModalPresenter<TView>` | 单个详情层，带背景遮罩 |
 | Popup | `UIPopupPresenter<TView>` | 必须依序处理的确认或提示栈 |
 | Tooltip | `UITooltipPresenter<TView>` | 单个鼠标悬停摘要 |
+
+用 `Overlay<T>()` 打开 Drawer，在 View 根节点挂载 `SlideTransition` 并绑定滑动内容即可配置进出动画。
 
 ## View 与 Presenter
 

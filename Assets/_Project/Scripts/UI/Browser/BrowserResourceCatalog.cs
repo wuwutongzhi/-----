@@ -26,6 +26,7 @@ namespace DesktopGame
         public string Text;
         public string ImageKey;
         public string VideoKey;
+        public string ItemId;
         public string MaterialId;
         public string PackRecipeId;
         public string PackSummary;

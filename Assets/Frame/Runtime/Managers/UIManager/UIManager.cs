@@ -150,6 +150,7 @@ namespace WWFrame.Managers.UIManager
             {
                 UIOverlayArea.HUD => _root.AboveOverlayHudLayer,
                 UIOverlayArea.DesktopPet => _root.DesktopPetLayer,
+                UIOverlayArea.Drawer => _root.AboveOverlayDrawerLayer,
                 _ => _root.AboveOverlayWindowLayer
             } : _root.BelowOverlayLayer;
             _overlays.Add(presenter);

@@ -22,6 +22,7 @@ namespace DesktopGame
         [Inject] private DesktopAppStore _apps;
         [Inject] private DesktopNetworkService _network;
         [Inject] private GameSaveManager _saveManager;
+        [Inject] private PetStateStore _petState;
         [Inject] private ComputerFileSystemStore _fileSystem;
         [Inject] private DesktopBrowserService _browserWindows;
         [Inject] private DesktopMediaWindowService _mediaWindows;
@@ -55,7 +56,8 @@ namespace DesktopGame
             }
 
             View.SetTheme(_theme);
-            _saveManager.PetGrowthChanged += RefreshPetWallpaper;
+            if (_petState != null)
+                _petState.PetGrowthChanged += RefreshPetWallpaper;
             RefreshPetWallpaper();
             _session.Taskbar = View.Taskbar;
             View.ResetDesktop();
@@ -140,12 +142,19 @@ namespace DesktopGame
             }
         }
 
+        protected override void OnAfterShow()
+        {
+            if (_session.IsCraftItemPetTest)
+                OpenPet();
+        }
+
         protected override void OnAfterHide()
         {
             if (View != null && _session.Taskbar == View.Taskbar)
                 _session.Taskbar = null;
             _apps.Changed -= RefreshAppVisibility;
-            _saveManager.PetGrowthChanged -= RefreshPetWallpaper;
+            if (_petState != null)
+                _petState.PetGrowthChanged -= RefreshPetWallpaper;
             _slotListRequest++;
             _network.Changed -= RefreshNetworkStatus;
             if (_saveManager != null)
@@ -337,13 +346,9 @@ namespace DesktopGame
                 return;
             }
 
-            var craftDb = _osOverlay?.CraftDatabase;
-            var craftRecipe = craftDb != null ? craftDb.GetRecipeById(file.PackRecipeId) : null;
-            var craftPayload = craftRecipe != null ? craftRecipe.GetPayload<DesktopPackRecipePayload>() : null;
-
-            var result = await _petGrowth.FeedAsync(file, craftPayload);
+            var result = await _petGrowth.FeedAsync(file);
             if (result.Accepted)
-                _pet?.ReceiveArchiveGift(result, craftPayload.PetBodyClipId, craftPayload.PetFacialClipId);
+                _pet?.ReceiveArchiveGift(result);
             if (_osOverlay != null)
                 _osOverlay.Notify(result.Accepted ? "投喂成功" : "投喂提示", result.Message,
                     result.Accepted ? DesktopNotificationKind.Success : DesktopNotificationKind.Info);

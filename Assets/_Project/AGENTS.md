@@ -13,10 +13,19 @@
 
 ## 场景层级
 
-- 全局常驻服务注册在 `Prefabs/Bootstrap/GameLifetimeScope.prefab`（由 `Config/VContainerSettings.asset` 作为 RootLifetimeScope 自动跨场景加载）。`Main.unity` 与 `Desktop.unity` 各自在 `_Context` 挂载场景级 Scope（`MainMenuLifetimeScope` / `DesktopLifetimeScope`）并保留 `EventSystem` 处理界面输入。
+- 全局常驻服务注册在 `Prefabs/Bootstrap/GameLifetimeScope.prefab`（`DesktopGame.GameLifetimeScope`，由 `Config/VContainerSettings.asset` 作为 RootLifetimeScope 自动跨场景加载）。场景列表包括 [Main.unity](Scenes/Main.unity)、[Desktop.unity](Scenes/Desktop.unity)、[CombatGame.unity](Scenes/CombatGame.unity) 与联调场景 [CraftItemPetTest.unity](Scenes/CraftItemPetTest.unity)，各场景通过 `_Context` 挂载场景级 Scope 并保留 `EventSystem` 处理界面输入。
 - `Cameras` 管理相机，`Main Camera` 上保留 `AudioListener`。
 - `World/Environment` 放地形、建筑和场景装饰，`World/Lighting` 放灯光和 Volume，`World/Ambience` 放环境声与常驻特效。
-- `Gameplay` 初始为空。按实际玩法在其下建立角色、出生点、交互物或触发器分组。UIManager 在运行时加载界面，页面布局在对应的 Prefab 中编辑。
+- `Gameplay` 按实际玩法分组；UIManager 在运行时加载界面，页面布局在对应的 Prefab 中编辑。
+
+## 核心模块与解耦边界
+
+- **道具 / 配方 / 桌宠三段解耦**：
+  - `WWItem`（`ItemCatalog` + `DesktopFileItemPayload`）统一管理所有桌面文件道具（原料文件与 `.zip` 成品），负责文件后缀、资产引用、视觉覆盖与 `.txt` 特殊脚本校验，不依赖桌宠养成逻辑。
+  - `WWCraft`（`CraftDatabase` + `DesktopPackRecipePayload`）只管合成配方（输入 `ItemId` / `Tags` → 输出产物 `ItemId` 与源文件夹消耗规则），通过 `DesktopItemCraftKeyProvider` 在编辑器对接 `WWItem`，不保存材料详情或桌宠反馈。
+  - `DesktopPetGrowth`（`DesktopPetGrowthCatalog.FeedRules`）只依据吃进去的 `.zip` 文件的 `ItemId` 决定桌宠形态进化、台词、动作、技能与换装反应，不回查 `WWCraft`。
+- **持久化与存档**：全局存档调度由 `GameSaveManager`（基于 `WWSave`）负责，各领域状态拆分在独立 Store（`PetStateStore`、`ComputerFileSystemStore`、`ChatSaveStore`、`DesktopAppStore`、`BrowserHistoryStore`、`BrowserResourceStore`、`XSiteLikeStore`、`XSiteFollowStore`、`StoryProgressService`）。
+- **音频服务**：项目业务音频统一走 `WWAudio`（`IAudioService` + `Config/AudioDatabase.asset`）。
 
 ## 游戏目标
 

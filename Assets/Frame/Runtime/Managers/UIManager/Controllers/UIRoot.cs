@@ -11,6 +11,7 @@ namespace WWFrame.Managers.UIManager
         [SerializeField] private RectTransform _aboveOverlayHudLayer;
         [SerializeField] private RectTransform _desktopPetLayer;
         [SerializeField] private RectTransform _aboveOverlayWindowLayer;
+        [SerializeField] private RectTransform _aboveOverlayDrawerLayer;
         [SerializeField] private RectTransform _modalLayer;
         [SerializeField] private RectTransform _popupLayer;
         [SerializeField] private RectTransform _tooltipLayer;
@@ -33,6 +34,7 @@ namespace WWFrame.Managers.UIManager
             }
         }
         internal RectTransform AboveOverlayWindowLayer => _aboveOverlayWindowLayer;
+        internal RectTransform AboveOverlayDrawerLayer => _aboveOverlayDrawerLayer;
         public Transform AboveOverlayLayer => _aboveOverlayWindowLayer.parent;
         internal RectTransform ModalLayer => _modalLayer;
         internal RectTransform PopupLayer => _popupLayer;
@@ -66,6 +68,13 @@ namespace WWFrame.Managers.UIManager
                 throw new InvalidOperationException($"[UIManager] 根 Prefab '{prefab.name}' 缺少层级或模态遮罩引用。");
 
             var root = Instantiate(prefab);
+            if (root._aboveOverlayDrawerLayer == null)
+            {
+                var windowLayer = root._aboveOverlayWindowLayer;
+                root._aboveOverlayDrawerLayer = CreateLayer("[Drawer]", windowLayer.parent);
+                root._aboveOverlayDrawerLayer.SetSiblingIndex(windowLayer.GetSiblingIndex() + 1);
+            }
+
             SetSceneCamera(root.GetComponent<Canvas>());
             return root;
         }
@@ -94,6 +103,7 @@ namespace WWFrame.Managers.UIManager
             var aboveOverlay = CreateLayer("[AboveOverlay]", root.transform);
             root._aboveOverlayHudLayer = CreateLayer("[HUD]", aboveOverlay);
             root._aboveOverlayWindowLayer = CreateLayer("[Window]", aboveOverlay);
+            root._aboveOverlayDrawerLayer = CreateLayer("[Drawer]", aboveOverlay);
             root._modalLayer = CreateLayer("[Modal]", root.transform);
             root._popupLayer = CreateLayer("[Popup]", root.transform);
             root._tooltipLayer = CreateLayer("[Tooltip]", root.transform);
