@@ -29,6 +29,16 @@ namespace WWDialogue
     }
 
     /// <summary>
+    /// Optional pluggable audio player so hosts can route dialogue voice/SFX cues or clips into a unified audio system (e.g. WWAudio).
+    /// </summary>
+    public interface IDialogueAudioPlayer
+    {
+        void PlayVoice(string cueId, AudioClip fallbackClip);
+        void StopVoice();
+        void PlaySfx(string cueId, AudioClip fallbackClip);
+    }
+
+    /// <summary>
     /// Optional pluggable text localizer for WWDialogue. When omitted, authored text is returned directly.
     /// </summary>
     public interface IDialogueTextLocalizer

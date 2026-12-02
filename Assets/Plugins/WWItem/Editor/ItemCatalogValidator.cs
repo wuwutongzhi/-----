@@ -3,9 +3,9 @@ using System.Collections.Generic;
 
 namespace WWItem.Editor
 {
-    internal static class ItemCatalogValidator
+    public static class ItemCatalogValidator
     {
-        internal static List<(int Index, string Message)> Inspect(ItemCatalog catalog)
+        public static List<(int Index, string Message)> Inspect(ItemCatalog catalog)
         {
             var issues = new List<(int Index, string Message)>();
             var indicesById = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);

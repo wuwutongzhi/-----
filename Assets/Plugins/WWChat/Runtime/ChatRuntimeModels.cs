@@ -24,6 +24,7 @@ namespace WWChat
         public string Text { get; internal set; }
         public ChatStamp Stamp { get; }
         public Sprite Image { get; }
+        public ChatAttachmentData Attachment { get; }
         public string TimestampText { get; }
         public long OrderTick { get; }
         public bool IsRead { get; internal set; }
@@ -44,6 +45,7 @@ namespace WWChat
                 {
                     ChatMessageKind.Stamp => prefix + (Stamp != null ? $"[{Stamp.Label}]" : "[表情]"),
                     ChatMessageKind.Image => prefix + "[图片]",
+                    ChatMessageKind.Attachment => prefix + (Attachment != null && !string.IsNullOrWhiteSpace(Attachment.Title) ? $"[附件: {Attachment.Title}]" : "[附件]"),
                     ChatMessageKind.SystemNotice => Text ?? string.Empty,
                     _ => prefix + (Text ?? string.Empty)
                 };
@@ -63,7 +65,8 @@ namespace WWChat
             long orderTick,
             bool isRead = true,
             bool isRecalled = false,
-            string recallNotice = null)
+            string recallNotice = null,
+            ChatAttachmentData attachment = null)
         {
             MessageId = string.IsNullOrEmpty(messageId) ? Guid.NewGuid().ToString("N") : messageId;
             Kind = kind;
@@ -73,6 +76,7 @@ namespace WWChat
             Text = text ?? string.Empty;
             Stamp = stamp;
             Image = image;
+            Attachment = attachment;
             TimestampText = timestampText ?? string.Empty;
             OrderTick = orderTick;
             IsRead = isRead;
@@ -192,6 +196,10 @@ namespace WWChat
         public bool IsRead;
         public bool IsRecalled;
         public string RecallNotice;
+        public string AttachmentKey;
+        public string AttachmentTitle;
+        public string AttachmentSubtitle;
+        public string AttachmentCategory;
         public ChatMessageSource Source;
     }
 

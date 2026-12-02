@@ -14,6 +14,8 @@ namespace WWItem.Editor
     public sealed class ItemCatalogWindow : EditorWindow
     {
         private const string ItemsProperty = "_items";
+        private const string AllCategoriesLabel = "全部分类";
+        private const string UncategorizedLabel = "未分类";
 
         [SerializeField] private ItemCatalog _catalog;
         [SerializeField] private int _selected = -1;
@@ -22,6 +24,7 @@ namespace WWItem.Editor
         private SerializedObject _data;
         private ObjectField _catalogField;
         private ToolbarSearchField _search;
+        private DropdownField _categoryFilter;
         private ListView _list;
         private Label _count;
         private ScrollView _details;
@@ -116,6 +119,12 @@ namespace WWItem.Editor
             _search.RegisterValueChangedCallback(_ => RefreshList(selectVisible: true));
             pane.Add(_search);
 
+            _categoryFilter = new DropdownField("分类", new List<string> { AllCategoriesLabel }, 0) { name = "item-category-filter" };
+            _categoryFilter.style.marginTop = 4;
+            _categoryFilter.style.marginBottom = 4;
+            _categoryFilter.RegisterValueChangedCallback(_ => RefreshList(selectVisible: true));
+            pane.Add(_categoryFilter);
+
             var commands = new VisualElement();
             commands.AddToClassList("wwitem-list-commands");
             _add = new Button(AddItem) { name = "item-add", text = "新建物品" };
@@ -171,9 +180,11 @@ namespace WWItem.Editor
             _data = catalog == null ? null : new SerializedObject(catalog);
             _catalogField.SetValueWithoutNotify(catalog);
             _search.SetValueWithoutNotify(string.Empty);
+            RefreshCategoryChoices(resetToAll: true);
             _add.SetEnabled(catalog != null);
             _locate.SetEnabled(catalog != null);
             _search.SetEnabled(catalog != null);
+            _categoryFilter.SetEnabled(catalog != null);
             _validate.SetEnabled(catalog != null);
             _save.SetEnabled(catalog != null);
             HideValidation();
@@ -217,18 +228,47 @@ namespace WWItem.Editor
                 return;
 
             _data.ApplyModifiedProperties();
+            _catalog.InvalidateCache();
             AssetDatabase.SaveAssetIfDirty(_catalog);
             ShowNotification(new GUIContent("物品库已保存"));
+        }
+
+        private void RefreshCategoryChoices(bool resetToAll = false)
+        {
+            if (_categoryFilter == null)
+                return;
+
+            var choices = new List<string> { AllCategoriesLabel };
+            bool hasUncategorized = false;
+            if (_catalog != null)
+            {
+                for (int i = 0; i < _catalog.Items.Count; i++)
+                {
+                    if (_catalog.Items[i] != null && string.IsNullOrWhiteSpace(_catalog.Items[i].Category))
+                    {
+                        hasUncategorized = true;
+                        break;
+                    }
+                }
+                choices.AddRange(_catalog.CollectDistinctCategories());
+                if (hasUncategorized)
+                    choices.Add(UncategorizedLabel);
+            }
+
+            string previous = resetToAll ? AllCategoriesLabel : _categoryFilter.value;
+            _categoryFilter.choices = choices;
+            _categoryFilter.SetValueWithoutNotify(choices.Contains(previous) ? previous : AllCategoriesLabel);
         }
 
         private void RefreshList(bool selectVisible, bool showItem = false)
         {
             _visible.Clear();
             string search = _search.value?.Trim();
+            string category = _categoryFilter != null ? _categoryFilter.value : AllCategoriesLabel;
             if (_catalog != null)
             {
                 for (int i = 0; i < _catalog.Items.Count; i++)
-                    if (MatchesSearch(_catalog.Items[i], search))
+                    if (MatchesCategory(_catalog.Items[i], category) && MatchesSearch(_catalog.Items[i], search))
                         _visible.Add(i);
             }
 
@@ -245,6 +285,17 @@ namespace WWItem.Editor
             _count.text = $"{_visible.Count} / {_catalog?.Items.Count ?? 0} 项";
             if (showItem)
                 ShowItem();
+        }
+
+        private static bool MatchesCategory(ItemDefinition item, string category)
+        {
+            if (string.IsNullOrEmpty(category) || category == AllCategoriesLabel)
+                return true;
+            if (item == null)
+                return false;
+            if (category == UncategorizedLabel)
+                return string.IsNullOrWhiteSpace(item.Category);
+            return string.Equals(item.Category?.Trim(), category, StringComparison.OrdinalIgnoreCase);
         }
 
         private static bool MatchesSearch(ItemDefinition item, string search)
@@ -426,6 +477,7 @@ namespace WWItem.Editor
             var entry = _data.FindProperty(ItemsProperty).GetArrayElementAtIndex(_selected);
             entry.FindPropertyRelative(nameof(ItemDefinition.Id)).stringValue = next;
             _data.ApplyModifiedProperties();
+            _catalog.InvalidateCache();
             field.SetValueWithoutNotify(next);
             HideValidation();
             RefreshList(selectVisible: false);
@@ -486,6 +538,8 @@ namespace WWItem.Editor
                 tags.GetArrayElementAtIndex(i).stringValue = item.Tags[i];
             entry.FindPropertyRelative(nameof(ItemDefinition.Payload)).managedReferenceValue = item.Payload;
             _data.ApplyModifiedProperties();
+            _catalog.InvalidateCache();
+            RefreshCategoryChoices();
             SelectItem(newIndex);
         }
 
@@ -499,7 +553,9 @@ namespace WWItem.Editor
             var items = _data.FindProperty(ItemsProperty);
             items.DeleteArrayElementAtIndex(_selected);
             _data.ApplyModifiedProperties();
+            _catalog.InvalidateCache();
             _selected = Mathf.Min(_selected, _catalog.Items.Count - 1);
+            RefreshCategoryChoices();
             HideValidation();
             RefreshList(selectVisible: true, showItem: true);
         }
@@ -508,6 +564,8 @@ namespace WWItem.Editor
         {
             _selected = index;
             _search.SetValueWithoutNotify(string.Empty);
+            if (_categoryFilter != null && HasSelection && !MatchesCategory(_catalog.Items[_selected], _categoryFilter.value))
+                _categoryFilter.SetValueWithoutNotify(AllCategoriesLabel);
             HideValidation();
             RefreshList(selectVisible: true, showItem: true);
             int row = _visible.IndexOf(index);
@@ -551,6 +609,8 @@ namespace WWItem.Editor
 
         private void OnItemEdited()
         {
+            _catalog?.InvalidateCache();
+            RefreshCategoryChoices();
             HideValidation();
             RefreshList(selectVisible: false);
         }
@@ -560,6 +620,8 @@ namespace WWItem.Editor
             if (_data == null)
                 return;
             _data.Update();
+            _catalog?.InvalidateCache();
+            RefreshCategoryChoices();
             HideValidation();
             RefreshList(selectVisible: true, showItem: true);
         }

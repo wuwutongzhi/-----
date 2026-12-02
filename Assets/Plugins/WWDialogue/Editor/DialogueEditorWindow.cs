@@ -1056,11 +1056,12 @@ namespace WWDialogue.Editor
 
             if ((entry.Triggers & DialogueTrigger.Event) != 0)
             {
-                _details.Add(TextEditor("触发事件键", "dialogue-trigger-event-key", entry.TriggerEventKey, value =>
-                {
-                    Write("_triggerEventKey", p => p.stringValue = value);
-                    UpdateWarning();
-                }));
+                AddExternalKeyPicker(_details, "触发事件键", "dialogue-trigger-event-key",
+                    DialogueExternalKeyRegistry.EventKeys, entry.TriggerEventKey, value =>
+                    {
+                        Write("_triggerEventKey", p => p.stringValue = value);
+                        UpdateWarning();
+                    }, "由外部事件触发该对话的 Key，例如 pet.fed.zip_vivian_driver");
             }
 
             _details.Add(IntegerEditor("优先级", "dialogue-entry-priority", entry.Priority, value =>
@@ -1149,8 +1150,9 @@ namespace WWDialogue.Editor
             {
                 case DialogueConditionKind.EventCompleted:
                 case DialogueConditionKind.EventNotCompleted:
-                    card.Add(TextEditor("事件键", "dialogue-cond-key", cond.Key, v =>
-                        Edit(_database, $"{basePath}._key", p => p.stringValue = v)));
+                    AddExternalKeyPicker(card, "事件键", "dialogue-cond-key",
+                        DialogueExternalKeyRegistry.EventKeys, cond.Key, v =>
+                            Edit(_database, $"{basePath}._key", p => p.stringValue = v));
                     break;
 
                 case DialogueConditionKind.EntryCompleted:
@@ -1168,8 +1170,9 @@ namespace WWDialogue.Editor
                     break;
 
                 case DialogueConditionKind.CustomFlag:
-                    card.Add(TextEditor("状态键", "dialogue-cond-flag-key", cond.Key, v =>
-                        Edit(_database, $"{basePath}._key", p => p.stringValue = v)));
+                    AddExternalKeyPicker(card, "状态键", "dialogue-cond-flag-key",
+                        DialogueExternalKeyRegistry.FlagKeys, cond.Key, v =>
+                            Edit(_database, $"{basePath}._key", p => p.stringValue = v));
                     card.Add(TextEditor("期望值", "dialogue-cond-flag-val", cond.StringValue, v =>
                         Edit(_database, $"{basePath}._stringValue", p => p.stringValue = v)));
                     break;
@@ -1288,23 +1291,109 @@ namespace WWDialogue.Editor
                 DrawLines();
                 DrawDetails();
             }));
+            AddExternalKeyPicker(audioFoldout, "语音 CueId (可选)", "dialogue-line-voice-cue",
+                DialogueExternalKeyRegistry.AudioCueKeys, line.VoiceCueId, v =>
+                {
+                    Write("_voiceCueId", p => p.stringValue = v);
+                    DrawLines();
+                }, "优先通过外部音频服务（如 WWAudio）按 CueId 播放；未填或未命中时回退上方 AudioClip");
             audioFoldout.Add(BuildAudioRow("音效", line.SoundEffect, clip =>
             {
                 Write("_soundEffect", p => p.objectReferenceValue = clip);
                 DrawLines();
                 DrawDetails();
             }));
-            var signalField = TextEditor("信号键 (可选)", "dialogue-line-signal", line.SignalKey, v =>
-            {
-                Write("_signalKey", p => p.stringValue = v);
-                DrawLines();
-            });
-            signalField.tooltip = "播到此句时通过 DialogueService.SignalRaised 派发轻量事件，例如 toggle_umbrella / give_reward";
-            audioFoldout.Add(signalField);
+            AddExternalKeyPicker(audioFoldout, "音效 CueId (可选)", "dialogue-line-sfx-cue",
+                DialogueExternalKeyRegistry.AudioCueKeys, line.SoundEffectCueId, v =>
+                {
+                    Write("_soundEffectCueId", p => p.stringValue = v);
+                    DrawLines();
+                }, "优先通过外部音频服务（如 WWAudio）按 CueId 播放；未填或未命中时回退上方 AudioClip");
+            AddExternalKeyPicker(audioFoldout, "信号键 (可选)", "dialogue-line-signal",
+                DialogueExternalKeyRegistry.SignalKeys, line.SignalKey, v =>
+                {
+                    Write("_signalKey", p => p.stringValue = v);
+                    DrawLines();
+                }, "播到此句时通过 DialogueService.SignalRaised 派发轻量事件，例如 toggle_umbrella / give_reward");
             _details.Add(audioFoldout);
 
             UpdateWarning();
             _details.Add(notice);
+        }
+
+        private void AddExternalKeyPicker(
+            VisualElement host,
+            string label,
+            string fieldName,
+            IReadOnlyList<DialogueKeyPreset> presets,
+            string currentKey,
+            Action<string> onChanged,
+            string tooltip = null)
+        {
+            if (presets == null || presets.Count == 0)
+            {
+                var fallback = TextEditor(label, fieldName, currentKey, onChanged);
+                if (!string.IsNullOrEmpty(tooltip))
+                    fallback.tooltip = tooltip;
+                host.Add(fallback);
+                return;
+            }
+
+            var choices = new List<string> { string.Empty };
+            var labelMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                [string.Empty] = "无"
+            };
+
+            foreach (var p in presets)
+            {
+                if (p == null || string.IsNullOrWhiteSpace(p.Key))
+                    continue;
+                if (!labelMap.ContainsKey(p.Key))
+                {
+                    choices.Add(p.Key);
+                    labelMap[p.Key] = p.Label;
+                }
+            }
+            choices.Add(CustomKeySentinel);
+            labelMap[CustomKeySentinel] = "自定义输入…";
+
+            string normalized = currentKey ?? string.Empty;
+            string matchedChoice = choices.FirstOrDefault(c => c != CustomKeySentinel && string.Equals(c, normalized, StringComparison.OrdinalIgnoreCase));
+            bool isCustom = !string.IsNullOrEmpty(normalized) && matchedChoice == null;
+            string initialValue = isCustom ? CustomKeySentinel : (matchedChoice ?? string.Empty);
+
+            var customField = new TextField(label + "（自定义）") { name = fieldName };
+            customField.SetValueWithoutNotify(normalized);
+            customField.style.display = isCustom ? DisplayStyle.Flex : DisplayStyle.None;
+            customField.RegisterValueChangedCallback(evt => onChanged(evt.newValue));
+
+            var dropdown = new PopupField<string>(
+                label,
+                choices,
+                initialValue,
+                k => labelMap.TryGetValue(k, out var text) ? text : k,
+                k => labelMap.TryGetValue(k, out var text) ? text : k);
+            if (!string.IsNullOrEmpty(tooltip))
+                dropdown.tooltip = tooltip;
+
+            dropdown.RegisterValueChangedCallback(evt =>
+            {
+                if (evt.newValue == CustomKeySentinel)
+                {
+                    customField.style.display = DisplayStyle.Flex;
+                    customField.Focus();
+                }
+                else
+                {
+                    customField.style.display = DisplayStyle.None;
+                    customField.SetValueWithoutNotify(evt.newValue);
+                    onChanged(evt.newValue);
+                }
+            });
+
+            host.Add(dropdown);
+            host.Add(customField);
         }
 
         private void DrawPresetKeyPicker(

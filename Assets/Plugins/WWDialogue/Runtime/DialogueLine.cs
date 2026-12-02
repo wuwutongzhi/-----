@@ -32,7 +32,9 @@ namespace WWDialogue
 
         [Header("Audio & Signal")]
         [SerializeField] private AudioClip _voice;
+        [SerializeField] private string _voiceCueId = string.Empty;
         [SerializeField] private AudioClip _soundEffect;
+        [SerializeField] private string _soundEffectCueId = string.Empty;
         [SerializeField] private string _signalKey = string.Empty;
 
         public string Id => _id;
@@ -47,7 +49,9 @@ namespace WWDialogue
         public DialogueFacingMode FacingMode => _facingMode;
         public DialogueCharacter FacingTarget => _facingTarget;
         public AudioClip Voice => _voice;
+        public string VoiceCueId => _voiceCueId;
         public AudioClip SoundEffect => _soundEffect;
+        public string SoundEffectCueId => _soundEffectCueId;
         public string SignalKey => _signalKey;
 
         public bool IsNarrator => _speaker == null;
@@ -57,7 +61,11 @@ namespace WWDialogue
             !string.IsNullOrWhiteSpace(_actionKey) ||
             _facingMode != DialogueFacingMode.None;
 
-        public bool HasAudio => _voice != null || _soundEffect != null;
+        public bool HasAudio =>
+            _voice != null ||
+            !string.IsNullOrWhiteSpace(_voiceCueId) ||
+            _soundEffect != null ||
+            !string.IsNullOrWhiteSpace(_soundEffectCueId);
 
         public DialogueLine() { }
 

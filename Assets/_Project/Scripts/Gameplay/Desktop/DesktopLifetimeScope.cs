@@ -116,7 +116,13 @@ namespace DesktopGame
             {
                 builder.RegisterInstance(resolvedVivian);
                 if (_petStage != null)
-                    builder.Register(_ => new VivianDialogueActor(_petStage, resolvedVivian), Lifetime.Scoped).As<IDialogueActor>().AsSelf();
+                {
+                    builder.Register(container =>
+                    {
+                        container.TryResolve(typeof(IAudioService), out var audioObj);
+                        return new VivianDialogueActor(_petStage, resolvedVivian, audioObj as IAudioService);
+                    }, Lifetime.Scoped).As<IDialogueActor>().AsSelf();
+                }
             }
 
             if (_vivianChatDatabase != null)

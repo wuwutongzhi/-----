@@ -23,10 +23,14 @@ namespace WWAudio
 
         string CurrentBgmId { get; }
 
+        bool HasCue(string cueId);
+
         bool Play(string cueId, float volumeScale = 1f, float pitchScale = 1f);
         bool PlayAtPoint(string cueId, Vector3 worldPosition, float volumeScale = 1f, float pitchScale = 1f);
+        bool PlayClip(AudioClip clip, AudioTrack track = AudioTrack.Sfx, float volumeScale = 1f, float pitchScale = 1f);
 
         bool PlayVoice(string cueId, float volumeScale = 1f);
+        bool PlayVoiceClip(AudioClip clip, float volumeScale = 1f);
         void StopVoice();
 
         bool PlayBgm(string cueId, float fadeSeconds = -1f);

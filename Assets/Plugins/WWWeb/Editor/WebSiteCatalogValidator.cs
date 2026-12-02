@@ -4,11 +4,17 @@ using System.Linq;
 
 namespace WWWeb.Editor
 {
-    internal static class WebSiteCatalogValidator
+    public static class WebSiteCatalogValidator
     {
         public static List<string> Validate(WebSiteCatalog catalog)
         {
             var issues = new List<string>();
+            if (catalog == null)
+                return issues;
+
+            WebExternalKeyRegistry.Refresh();
+            var knownConditions = WebExternalKeyRegistry.GetKnownConditionKeySet();
+            var knownSignals = WebExternalKeyRegistry.GetKnownSignalKeySet();
             var pages = new[] { catalog.Home }.Concat(catalog.Pages).ToArray();
             var addresses = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             var aliases = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -44,10 +50,19 @@ namespace WWWeb.Editor
 
                 foreach (var link in page.Links)
                     ValidateTarget(catalog, issues, source, link?.Label, link?.Target);
+
+                if (!string.IsNullOrWhiteSpace(page.RequiredConditionKey) && knownConditions.Count > 0 && !knownConditions.Contains(page.RequiredConditionKey.Trim()))
+                    issues.Add($"{source}的访问条件键「{page.RequiredConditionKey}」未在外部 Provider 中注册。");
+                if (!string.IsNullOrWhiteSpace(page.OnVisitSignalKey) && knownSignals.Count > 0 && !knownSignals.Contains(page.OnVisitSignalKey.Trim()))
+                    issues.Add($"{source}的访问信号键「{page.OnVisitSignalKey}」未在外部 Provider 中注册。");
             }
 
             foreach (var news in catalog.News)
+            {
                 ValidateTarget(catalog, issues, "首页新闻推荐", news?.Title, news?.Target);
+                if (news != null && !string.IsNullOrWhiteSpace(news.RequiredConditionKey) && knownConditions.Count > 0 && !knownConditions.Contains(news.RequiredConditionKey.Trim()))
+                    issues.Add($"首页新闻「{news.Title}」的显示条件键「{news.RequiredConditionKey}」未在外部 Provider 中注册。");
+            }
 
             return issues;
         }

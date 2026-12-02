@@ -43,6 +43,14 @@ namespace WWChat
     }
 
     /// <summary>
+    /// Optional pluggable audio player so hosts can route message cues/clips into a unified audio system (e.g. WWAudio).
+    /// </summary>
+    public interface IChatAudioPlayer
+    {
+        void PlayMessageSfx(string cueId, UnityEngine.AudioClip fallbackClip, ChatChannel channel);
+    }
+
+    /// <summary>
     /// Optional pluggable text localizer for multi-language support (e.g. Unity Localization StringTable or CSV dictionary).
     /// When omitted, WWChat returns authored fallback text directly with zero overhead.
     /// </summary>

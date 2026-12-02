@@ -65,11 +65,49 @@ namespace WWAudio
             }
         }
 
+        public bool HasCue(string cueId)
+        {
+            if (_disposed || _database == null || string.IsNullOrWhiteSpace(cueId))
+                return false;
+            return _database.TryGetCue(cueId.Trim(), out var cue) && cue != null;
+        }
+
         public bool Play(string cueId, float volumeScale = 1f, float pitchScale = 1f)
             => PlayInternal(cueId, is3D: false, Vector3.zero, volumeScale, pitchScale);
 
         public bool PlayAtPoint(string cueId, Vector3 worldPosition, float volumeScale = 1f, float pitchScale = 1f)
             => PlayInternal(cueId, is3D: true, worldPosition, volumeScale, pitchScale);
+
+        public bool PlayClip(AudioClip clip, AudioTrack track = AudioTrack.Sfx, float volumeScale = 1f, float pitchScale = 1f)
+        {
+            if (_disposed || clip == null)
+                return false;
+
+            if (track == AudioTrack.Voice)
+                return PlayVoiceClip(clip, volumeScale);
+
+            EnsureHost();
+            PooledVoice voice = AcquireVoice();
+            if (voice == null)
+                return false;
+
+            AudioTrack effectiveTrack = track == AudioTrack.Master ? AudioTrack.Sfx : track;
+            AudioSource src = voice.Source;
+            src.transform.position = Vector3.zero;
+            src.spatialBlend = 0f;
+            src.outputAudioMixerGroup = _database != null ? _database.GetMixerGroup(effectiveTrack) : null;
+            src.clip = clip;
+            src.loop = false;
+            src.pitch = Mathf.Clamp(Mathf.Max(0.1f, pitchScale), 0.1f, 3f);
+
+            voice.ActiveCueId = null;
+            voice.Track = effectiveTrack;
+            voice.Is3D = false;
+            voice.BaseVolume = Mathf.Clamp01(Mathf.Max(0f, volumeScale));
+            src.volume = voice.BaseVolume * GetEffectiveTrackGain(effectiveTrack);
+            src.Play();
+            return true;
+        }
 
         public bool PlayVoice(string cueId, float volumeScale = 1f)
         {
@@ -89,6 +127,22 @@ namespace WWAudio
             _voiceSource.clip = clip;
             _voiceSource.pitch = cue.SamplePitch();
             _voiceBaseVolume = Mathf.Clamp01(cue.SampleVolume() * Mathf.Max(0f, volumeScale));
+            _voiceSource.volume = _voiceBaseVolume * GetEffectiveTrackGain(AudioTrack.Voice);
+            _voiceSource.Play();
+            return true;
+        }
+
+        public bool PlayVoiceClip(AudioClip clip, float volumeScale = 1f)
+        {
+            if (_disposed || clip == null)
+                return false;
+
+            EnsureHost();
+            _voiceSource.Stop();
+            _voiceSource.outputAudioMixerGroup = _database != null ? _database.GetMixerGroup(AudioTrack.Voice) : null;
+            _voiceSource.clip = clip;
+            _voiceSource.pitch = 1f;
+            _voiceBaseVolume = Mathf.Clamp01(Mathf.Max(0f, volumeScale));
             _voiceSource.volume = _voiceBaseVolume * GetEffectiveTrackGain(AudioTrack.Voice);
             _voiceSource.Play();
             return true;

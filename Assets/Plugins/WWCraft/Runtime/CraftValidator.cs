@@ -12,7 +12,8 @@ namespace WWCraft
         public static List<CraftValidationIssue> Validate(
             CraftDatabase database,
             ISet<string> externalMaterialIds = null,
-            ISet<string> externalTags = null)
+            ISet<string> externalTags = null,
+            ISet<string> externalConditionKeys = null)
         {
             var issues = new List<CraftValidationIssue>();
             if (database == null)
@@ -23,6 +24,15 @@ namespace WWCraft
                     Message = "CraftDatabase 资产为空。"
                 });
                 return issues;
+            }
+
+            if (database.UseExternalItemProviderOnly && database.Materials != null && database.Materials.Count > 0)
+            {
+                issues.Add(new CraftValidationIssue
+                {
+                    Severity = CraftValidationSeverity.Warning,
+                    Message = $"当前合成库已启用「仅外部物品源模式」，但仍残留 {database.Materials.Count} 条内置素材，建议迁出或清理以免职责重叠。"
+                });
             }
 
             // Build merged known ID / Tag sets from built-in materials + external libraries + optional provider sets
@@ -173,6 +183,37 @@ namespace WWCraft
                                 Recipe = r,
                                 RecipeId = id,
                                 Message = $"配方「{r.DisplayName}」引用的标签「{key}」未在当前注入的标签库中出现。"
+                            });
+                        }
+                    }
+                }
+
+                // External condition key validation
+                if (r.Conditions != null && r.Conditions.Count > 0)
+                {
+                    for (int c = 0; c < r.Conditions.Count; c++)
+                    {
+                        var cond = r.Conditions[c];
+                        if (cond == null) continue;
+                        string condKey = cond.Key?.Trim() ?? string.Empty;
+                        if (string.IsNullOrEmpty(condKey))
+                        {
+                            issues.Add(new CraftValidationIssue
+                            {
+                                Severity = CraftValidationSeverity.Error,
+                                Recipe = r,
+                                RecipeId = id,
+                                Message = $"配方「{r.DisplayName}」的第 {c + 1} 条外部条件未填写 Key。"
+                            });
+                        }
+                        else if (externalConditionKeys != null && externalConditionKeys.Count > 0 && !externalConditionKeys.Contains(condKey))
+                        {
+                            issues.Add(new CraftValidationIssue
+                            {
+                                Severity = CraftValidationSeverity.Warning,
+                                Recipe = r,
+                                RecipeId = id,
+                                Message = $"配方「{r.DisplayName}」引用的外部条件 Key「{condKey}」未在已注册的 Provider 中出现。"
                             });
                         }
                     }

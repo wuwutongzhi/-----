@@ -37,6 +37,11 @@ namespace WWChat.Editor
             var issues = new List<ChatValidationIssue>();
             if (!db) return issues;
 
+            ChatExternalKeyRegistry.Refresh();
+            var knownEvents = ChatExternalKeyRegistry.GetKnownEventKeySet();
+            var knownAudio = ChatExternalKeyRegistry.GetKnownAudioCueKeySet();
+            var knownAttachments = ChatExternalKeyRegistry.GetKnownAttachmentKeySet();
+
             if (db.PlayerContact == null)
                 issues.Add(new ChatValidationIssue("未标记任何「玩家本人 (IsPlayer)」联系人，玩家发送的消息将没有发送者信息。", MessageType.Warning));
 
@@ -67,12 +72,14 @@ namespace WWChat.Editor
                     issues.Add(new ChatValidationIssue($"剧情「{thread.Title}」未绑定所属频道。", MessageType.Error, null, thread));
                 if (thread.Blocks.Count == 0)
                     issues.Add(new ChatValidationIssue($"剧情「{thread.Title}」没有任何对话块。", MessageType.Error, thread.Channel, thread));
+                if (!string.IsNullOrWhiteSpace(thread.TriggerEventKey) && knownEvents.Count > 0 && !knownEvents.Contains(thread.TriggerEventKey.Trim()))
+                    issues.Add(new ChatValidationIssue($"剧情「{thread.Title}」的触发事件键「{thread.TriggerEventKey}」未在外部事件 Provider 中注册。", MessageType.Warning, thread.Channel, thread));
 
                 var blockIds = new HashSet<string>(thread.Blocks.Where(b => b != null).Select(b => b.Id));
                 foreach (var block in thread.Blocks)
                 {
                     if (block == null) continue;
-                    ValidateMessages($"剧情「{thread.Title} / {block.Title}」", block.Messages, issues, thread.Channel, thread, null, block.Id);
+                    ValidateMessages($"剧情「{thread.Title} / {block.Title}」", block.Messages, knownAudio, knownAttachments, issues, thread.Channel, thread, null, block.Id);
 
                     if (block.EndingKind == ChatBlockEndingKind.JumpToBlock && !blockIds.Contains(block.NextBlockId))
                         issues.Add(new ChatValidationIssue($"剧情「{thread.Title} / {block.Title}」跳转的目标块不存在。", MessageType.Error, thread.Channel, thread, null, block.Id));
@@ -122,7 +129,7 @@ namespace WWChat.Editor
                     issues.Add(new ChatValidationIssue($"表情反应「{r.Title}」模式为指定贴纸，但未选贴纸。", MessageType.Warning, r.Channel, null, r));
                 if (r.Replies.Count == 0 && string.IsNullOrWhiteSpace(r.TriggerThreadId))
                     issues.Add(new ChatValidationIssue($"表情反应「{r.Title}」既没有回复气泡，也没串联任何剧情。", MessageType.Warning, r.Channel, null, r));
-                ValidateMessages($"表情反应「{r.Title}」", r.Replies, issues, r.Channel, null, r, null);
+                ValidateMessages($"表情反应「{r.Title}」", r.Replies, knownAudio, knownAttachments, issues, r.Channel, null, r, null);
             }
 
             return issues;
@@ -131,6 +138,8 @@ namespace WWChat.Editor
         private static void ValidateMessages(
             string prefix,
             IReadOnlyList<ChatMessageNode> messages,
+            HashSet<string> knownAudio,
+            HashSet<string> knownAttachments,
             List<ChatValidationIssue> issues,
             ChatChannel channel,
             ChatThread thread,
@@ -148,6 +157,15 @@ namespace WWChat.Editor
                     issues.Add(new ChatValidationIssue($"{prefix} 第 {i + 1} 条为贴纸消息，但未选择贴纸。", MessageType.Warning, channel, thread, reaction, blockId));
                 if (m.Kind == ChatMessageKind.Image && !m.Image)
                     issues.Add(new ChatValidationIssue($"{prefix} 第 {i + 1} 条为图片消息，但未选择图片。", MessageType.Warning, channel, thread, reaction, blockId));
+                if (m.Kind == ChatMessageKind.Attachment)
+                {
+                    if (m.Attachment == null || m.Attachment.IsEmpty)
+                        issues.Add(new ChatValidationIssue($"{prefix} 第 {i + 1} 条为附件消息，但未填写附件键或标题。", MessageType.Warning, channel, thread, reaction, blockId));
+                    else if (!string.IsNullOrWhiteSpace(m.Attachment.Key) && knownAttachments.Count > 0 && !knownAttachments.Contains(m.Attachment.Key.Trim()))
+                        issues.Add(new ChatValidationIssue($"{prefix} 第 {i + 1} 条附件键「{m.Attachment.Key}」未在外部 Provider 中注册。", MessageType.Warning, channel, thread, reaction, blockId));
+                }
+                if (!string.IsNullOrWhiteSpace(m.SoundCueId) && knownAudio.Count > 0 && !knownAudio.Contains(m.SoundCueId.Trim()))
+                    issues.Add(new ChatValidationIssue($"{prefix} 第 {i + 1} 条提示音 CueId「{m.SoundCueId}」未在外部音频 Provider 中注册。", MessageType.Warning, channel, thread, reaction, blockId));
             }
         }
     }

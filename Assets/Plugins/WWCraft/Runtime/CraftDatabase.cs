@@ -12,6 +12,8 @@ namespace WWCraft
     public sealed class CraftDatabase : ScriptableObject
     {
         [SerializeField] private string _databaseName = "默认合成库";
+        [SerializeField, Tooltip("启用后，编辑器仅使用外部 ICraftKeyProvider（如 WWItem）提供的物品，隐藏内置素材新增入口以防重复建道具。")]
+        private bool _useExternalItemProviderOnly;
         [SerializeField] private List<CraftMaterialDef> _materials = new();
         [SerializeField] private List<CraftMaterialLibrary> _externalLibraries = new();
         [SerializeField] private List<CraftRecipe> _recipes = new();
@@ -20,6 +22,12 @@ namespace WWCraft
         {
             get => _databaseName;
             set => _databaseName = value ?? string.Empty;
+        }
+
+        public bool UseExternalItemProviderOnly
+        {
+            get => _useExternalItemProviderOnly;
+            set => _useExternalItemProviderOnly = value;
         }
 
         public IReadOnlyList<CraftMaterialDef> Materials => _materials;

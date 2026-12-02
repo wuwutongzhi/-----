@@ -293,6 +293,13 @@ namespace WWWeb.Editor
                 _details.Add(new PropertyField(page.FindPropertyRelative("_pagePrefab"), "页面 Prefab"));
                 _details.Add(new PropertyField(page.FindPropertyRelative("_body"), "正文"));
                 _details.Add(new PropertyField(page.FindPropertyRelative("_links"), "页面链接"));
+                if (_selectedIndex != HomeIndex)
+                {
+                    _details.Add(new PropertyField(page.FindPropertyRelative("_requiredConditionKey"), "访问条件键 (可选)"));
+                    _details.Add(new PropertyField(page.FindPropertyRelative("_requiredConditionValue"), "访问条件期望值"));
+                }
+                _details.Add(new PropertyField(page.FindPropertyRelative("_onVisitSignalKey"), "访问触发信号键 (可选)"));
+                _details.Add(new PropertyField(page.FindPropertyRelative("_onVisitSignalPayload"), "访问信号参数"));
             }
 
             _details.Bind(_serialized);
@@ -319,6 +326,10 @@ namespace WWWeb.Editor
             page.FindPropertyRelative("_image").objectReferenceValue = null;
             page.FindPropertyRelative("_links").ClearArray();
             page.FindPropertyRelative("_pagePrefab").objectReferenceValue = null;
+            page.FindPropertyRelative("_requiredConditionKey").stringValue = string.Empty;
+            page.FindPropertyRelative("_requiredConditionValue").stringValue = string.Empty;
+            page.FindPropertyRelative("_onVisitSignalKey").stringValue = string.Empty;
+            page.FindPropertyRelative("_onVisitSignalPayload").stringValue = string.Empty;
             Undo.SetCurrentGroupName("新建 WWWeb 网页");
             _serialized.ApplyModifiedProperties();
 

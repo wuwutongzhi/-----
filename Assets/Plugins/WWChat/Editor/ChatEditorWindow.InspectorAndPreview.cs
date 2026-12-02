@@ -337,6 +337,10 @@ namespace WWChat.Editor
             });
             _detailsScroll.Add(autoToggle);
 
+            AddExternalKeyPicker(_detailsScroll, "触发事件键 (可选)", ChatExternalKeyRegistry.EventKeys, thread.TriggerEventKey,
+                v => Edit(thread, "_triggerEventKey", p => p.stringValue = v),
+                "收到匹配事件后通过 ChatService.TryTriggerEvent(eventKey) 主动触发此剧情");
+
             _detailsScroll.Add(IntEditor("优先级", thread.Priority, v =>
             {
                 Edit(thread, "_priority", p => p.intValue = v);
@@ -469,6 +473,33 @@ namespace WWChat.Editor
                 }));
             }
 
+            if (msg.Kind == ChatMessageKind.Attachment)
+            {
+                _detailsScroll.Add(DetailTitle("通用附件卡片"));
+                AddExternalKeyPicker(_detailsScroll, "附件键 (AttachmentKey)", ChatExternalKeyRegistry.AttachmentKeys, msg.Attachment?.Key, v =>
+                {
+                    Edit(ownerAsset, $"{propPath}._attachment._key", p => p.stringValue = v);
+                    Refresh();
+                }, "外部业务可识别的透明 Key（如物品 ID / URL / 资源标识），不耦合具体插件");
+                _detailsScroll.Add(TextEditor("卡片标题", msg.Attachment?.Title, v =>
+                {
+                    Edit(ownerAsset, $"{propPath}._attachment._title", p => p.stringValue = v);
+                    Refresh();
+                }));
+                _detailsScroll.Add(TextEditor("副标题 / 说明", msg.Attachment?.Subtitle, v =>
+                {
+                    Edit(ownerAsset, $"{propPath}._attachment._subtitle", p => p.stringValue = v);
+                    Refresh();
+                }));
+                _detailsScroll.Add(TextEditor("附件类型标签", msg.Attachment?.Category, v =>
+                    Edit(ownerAsset, $"{propPath}._attachment._category", p => p.stringValue = v)));
+                var iconField = new ObjectField("卡片图标 (可选)") { objectType = typeof(Sprite), allowSceneObjects = false };
+                iconField.SetValueWithoutNotify(msg.Attachment?.Icon);
+                iconField.RegisterValueChangedCallback(evt =>
+                    Edit(ownerAsset, $"{propPath}._attachment._icon", p => p.objectReferenceValue = evt.newValue));
+                _detailsScroll.Add(iconField);
+            }
+
             _detailsScroll.Add(DetailTitle("节奏与拟真效果"));
             var delay = new FloatField("发送前延迟 (秒)");
             delay.SetValueWithoutNotify(msg.DelaySeconds);
@@ -513,6 +544,10 @@ namespace WWChat.Editor
             sfx.SetValueWithoutNotify(msg.SoundEffect);
             sfx.RegisterValueChangedCallback(evt => Edit(ownerAsset, $"{propPath}._soundEffect", p => p.objectReferenceValue = evt.newValue));
             _detailsScroll.Add(sfx);
+
+            AddExternalKeyPicker(_detailsScroll, "提示音 CueId (可选)", ChatExternalKeyRegistry.AudioCueKeys, msg.SoundCueId,
+                v => Edit(ownerAsset, $"{propPath}._soundCueId", p => p.stringValue = v),
+                "优先通过外部音频服务（如 WWAudio）按 CueId 播放；未填或未命中时回退上方 AudioClip");
 
             DrawEffectsSection(ownerAsset, $"{propPath}._effects", msg.Effects);
         }
@@ -624,15 +659,15 @@ namespace WWChat.Editor
                     {
                         case ChatConditionKind.StatAtLeast:
                         case ChatConditionKind.StatAtMost:
-                            card.Add(TextEditor("数值键 (如 like)", c.Key, v => Edit(asset, $"{p}._key", prop => prop.stringValue = v)));
+                            AddExternalKeyPicker(card, "数值键 (如 like)", ChatExternalKeyRegistry.StatKeys, c.Key, v => Edit(asset, $"{p}._key", prop => prop.stringValue = v));
                             card.Add(IntEditor("阈值", c.IntValue, v => Edit(asset, $"{p}._intValue", prop => prop.intValue = v)));
                             break;
                         case ChatConditionKind.FlagEquals:
-                            card.Add(TextEditor("Flag 键", c.Key, v => Edit(asset, $"{p}._key", prop => prop.stringValue = v)));
+                            AddExternalKeyPicker(card, "Flag 键", ChatExternalKeyRegistry.FlagKeys, c.Key, v => Edit(asset, $"{p}._key", prop => prop.stringValue = v));
                             card.Add(TextEditor("期望值", c.StringValue, v => Edit(asset, $"{p}._stringValue", prop => prop.stringValue = v)));
                             break;
                         case ChatConditionKind.FlagNotSet:
-                            card.Add(TextEditor("Flag 键", c.Key, v => Edit(asset, $"{p}._key", prop => prop.stringValue = v)));
+                            AddExternalKeyPicker(card, "Flag 键", ChatExternalKeyRegistry.FlagKeys, c.Key, v => Edit(asset, $"{p}._key", prop => prop.stringValue = v));
                             break;
                         case ChatConditionKind.ThreadCompleted:
                         case ChatConditionKind.ThreadNotCompleted:
@@ -696,18 +731,18 @@ namespace WWChat.Editor
                     {
                         case ChatEffectKind.AddStat:
                         case ChatEffectKind.SetStat:
-                            card.Add(TextEditor("数值键 (如 like)", e.Key, v => Edit(asset, $"{p}._key", prop => prop.stringValue = v)));
+                            AddExternalKeyPicker(card, "数值键 (如 like)", ChatExternalKeyRegistry.StatKeys, e.Key, v => Edit(asset, $"{p}._key", prop => prop.stringValue = v));
                             card.Add(IntEditor(e.Kind == ChatEffectKind.AddStat ? "增减量" : "设为值", e.IntValue, v => Edit(asset, $"{p}._intValue", prop => prop.intValue = v)));
                             break;
                         case ChatEffectKind.SetFlag:
-                            card.Add(TextEditor("Flag 键", e.Key, v => Edit(asset, $"{p}._key", prop => prop.stringValue = v)));
+                            AddExternalKeyPicker(card, "Flag 键", ChatExternalKeyRegistry.FlagKeys, e.Key, v => Edit(asset, $"{p}._key", prop => prop.stringValue = v));
                             card.Add(TextEditor("写入值", e.StringValue, v => Edit(asset, $"{p}._stringValue", prop => prop.stringValue = v)));
                             break;
                         case ChatEffectKind.UnlockStamp:
                             card.Add(StampPicker("解锁表情", e.Stamp, s => Edit(asset, $"{p}._stamp", prop => prop.objectReferenceValue = s)));
                             break;
                         case ChatEffectKind.EmitSignal:
-                            card.Add(TextEditor("信号键 (Signal)", e.Key, v => Edit(asset, $"{p}._key", prop => prop.stringValue = v)));
+                            AddExternalKeyPicker(card, "信号键 (Signal)", ChatExternalKeyRegistry.SignalKeys, e.Key, v => Edit(asset, $"{p}._key", prop => prop.stringValue = v));
                             card.Add(TextEditor("附带参数", e.StringValue, v => Edit(asset, $"{p}._stringValue", prop => prop.stringValue = v)));
                             break;
                         case ChatEffectKind.SetContactOnline:
@@ -1110,11 +1145,84 @@ namespace WWChat.Editor
             return f;
         }
 
+        private const string ChatCustomKeySentinel = "__WWCHAT_CUSTOM_KEY__";
+
+        private static void AddExternalKeyPicker(
+            VisualElement host,
+            string label,
+            IReadOnlyList<ChatKeyPreset> presets,
+            string currentValue,
+            Action<string> onChanged,
+            string tooltip = null)
+        {
+            if (presets == null || presets.Count == 0)
+            {
+                var field = TextEditor(label, currentValue, onChanged);
+                if (!string.IsNullOrEmpty(tooltip))
+                    field.tooltip = tooltip;
+                host.Add(field);
+                return;
+            }
+
+            var choices = new List<string> { string.Empty };
+            var labelMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                [string.Empty] = "无"
+            };
+            for (int i = 0; i < presets.Count; i++)
+            {
+                var p = presets[i];
+                if (p == null || string.IsNullOrWhiteSpace(p.Key))
+                    continue;
+                if (!labelMap.ContainsKey(p.Key))
+                {
+                    choices.Add(p.Key);
+                    labelMap[p.Key] = p.Label;
+                }
+            }
+            choices.Add(ChatCustomKeySentinel);
+            labelMap[ChatCustomKeySentinel] = "自定义输入…";
+
+            string normalized = currentValue ?? string.Empty;
+            string matched = choices.FirstOrDefault(c => c != ChatCustomKeySentinel && string.Equals(c, normalized, StringComparison.OrdinalIgnoreCase));
+            bool isCustom = !string.IsNullOrEmpty(normalized) && matched == null;
+            string initial = isCustom ? ChatCustomKeySentinel : (matched ?? string.Empty);
+
+            var customField = TextEditor(label + "（自定义）", normalized, onChanged);
+            customField.style.display = isCustom ? DisplayStyle.Flex : DisplayStyle.None;
+
+            var dropdown = new PopupField<string>(
+                label, choices, initial,
+                k => labelMap.TryGetValue(k, out var t) ? t : k,
+                k => labelMap.TryGetValue(k, out var t) ? t : k);
+            if (!string.IsNullOrEmpty(tooltip))
+                dropdown.tooltip = tooltip;
+
+            dropdown.RegisterValueChangedCallback(evt =>
+            {
+                if (evt.newValue == ChatCustomKeySentinel)
+                {
+                    customField.style.display = DisplayStyle.Flex;
+                    customField.Focus();
+                }
+                else
+                {
+                    customField.style.display = DisplayStyle.None;
+                    customField.SetValueWithoutNotify(evt.newValue);
+                    onChanged(evt.newValue);
+                }
+            });
+
+            host.Add(dropdown);
+            host.Add(customField);
+        }
+
         private static string MsgKindLabel(ChatMessageKind k) => k switch
         {
             ChatMessageKind.Stamp => "表情",
             ChatMessageKind.Image => "图片 / 照片",
             ChatMessageKind.SystemNotice => "系统灰字",
+            ChatMessageKind.Attachment => "附件卡片",
             _ => "文字气泡"
         };
 

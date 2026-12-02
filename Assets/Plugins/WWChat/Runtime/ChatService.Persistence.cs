@@ -61,6 +61,10 @@ namespace WWChat
                     IsRead = msg.IsRead,
                     IsRecalled = msg.IsRecalled,
                     RecallNotice = msg.RecallNotice,
+                    AttachmentKey = msg.Attachment?.Key,
+                    AttachmentTitle = msg.Attachment?.Title,
+                    AttachmentSubtitle = msg.Attachment?.Subtitle,
+                    AttachmentCategory = msg.Attachment?.Category,
                     Source = msg.Source
                 });
             }
@@ -140,11 +144,21 @@ namespace WWChat
                     string locKey = ResolveSourceKey(msg.Source);
                     string text = node != null ? ResolveText(locKey, node.Text) : msg.Text;
                     string recallNotice = node != null ? ResolveText(ChatLocalizationKeys.RecallNotice(msg.Source), node.RecallNotice) : msg.RecallNotice;
+                    ChatAttachmentData attachment = null;
+                    if (kind == ChatMessageKind.Attachment || !string.IsNullOrWhiteSpace(msg.AttachmentKey) || !string.IsNullOrWhiteSpace(msg.AttachmentTitle))
+                    {
+                        attachment = new ChatAttachmentData(
+                            !string.IsNullOrWhiteSpace(msg.AttachmentKey) ? msg.AttachmentKey : node?.Attachment?.Key,
+                            !string.IsNullOrWhiteSpace(msg.AttachmentTitle) ? msg.AttachmentTitle : node?.Attachment?.Title,
+                            !string.IsNullOrWhiteSpace(msg.AttachmentSubtitle) ? msg.AttachmentSubtitle : node?.Attachment?.Subtitle,
+                            !string.IsNullOrWhiteSpace(msg.AttachmentCategory) ? msg.AttachmentCategory : node?.Attachment?.Category,
+                            node?.Attachment?.Icon);
+                    }
                     var restored = new ChatRuntimeMessage(
                         msg.MessageId, kind, _database.FindContactById(msg.SenderId), msg.IsFromPlayer,
                         msg.AvatarVariantKey, text, _database.FindStampById(msg.StampId),
                         kind == ChatMessageKind.Image ? node?.Image : null,
-                        msg.TimestampText, msg.OrderTick, msg.IsRead, msg.IsRecalled, recallNotice)
+                        msg.TimestampText, msg.OrderTick, msg.IsRead, msg.IsRecalled, recallNotice, attachment)
                     {
                         Source = msg.Source,
                         LocalizationKey = locKey

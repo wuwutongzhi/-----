@@ -26,13 +26,19 @@ namespace WWDialogue.Editor
         }
     }
 
-    internal static class DialogueDatabaseValidator
+    public static class DialogueDatabaseValidator
     {
         public static List<DialogueValidationIssue> Validate(DialogueDatabase database)
         {
             var issues = new List<DialogueValidationIssue>();
             if (!database)
                 return issues;
+
+            DialogueExternalKeyRegistry.Refresh();
+            var knownEvents = DialogueExternalKeyRegistry.GetKnownEventKeySet();
+            var knownFlags = DialogueExternalKeyRegistry.GetKnownFlagKeySet();
+            var knownSignals = DialogueExternalKeyRegistry.GetKnownSignalKeySet();
+            var knownAudioCues = DialogueExternalKeyRegistry.GetKnownAudioCueKeySet();
 
             var characters = new HashSet<DialogueCharacter>();
             var characterIds = new HashSet<string>();
@@ -75,7 +81,7 @@ namespace WWDialogue.Editor
                 var data = entryData.GetArrayElementAtIndex(index);
                 CheckId(entry.Id, label, entryIds, issues, entry.Owner, entry.Id, null);
                 CheckCharacter(entry.Owner, data.FindPropertyRelative("_owner"), label + "的所属角色", characters, issues, entry.Owner, entry.Id, null);
-                ValidateEntry(entry, label, characters, entriesById, issues);
+                ValidateEntry(entry, label, characters, entriesById, knownEvents, knownFlags, issues);
 
                 var conversation = entry.Conversation;
                 if (!conversation)
@@ -84,7 +90,7 @@ namespace WWDialogue.Editor
                 }
                 else if (checkedConversations.Add(conversation))
                 {
-                    ValidateConversation(entry, conversation, characters, conversationIds, lineIds, issues);
+                    ValidateConversation(entry, conversation, characters, conversationIds, lineIds, knownSignals, knownAudioCues, issues);
                 }
             }
 
@@ -104,10 +110,17 @@ namespace WWDialogue.Editor
             string label,
             HashSet<DialogueCharacter> characters,
             Dictionary<string, DialogueEntry> entriesById,
+            HashSet<string> knownEvents,
+            HashSet<string> knownFlags,
             List<DialogueValidationIssue> issues)
         {
-            if ((entry.Triggers & DialogueTrigger.Event) != 0 && string.IsNullOrWhiteSpace(entry.TriggerEventKey))
-                issues.Add(new DialogueValidationIssue(label + "勾选了事件触发，但缺少触发事件键。", MessageType.Warning, entry.Owner, entry.Id));
+            if ((entry.Triggers & DialogueTrigger.Event) != 0)
+            {
+                if (string.IsNullOrWhiteSpace(entry.TriggerEventKey))
+                    issues.Add(new DialogueValidationIssue(label + "勾选了事件触发，但缺少触发事件键。", MessageType.Warning, entry.Owner, entry.Id));
+                else if (knownEvents.Count > 0 && !knownEvents.Contains(entry.TriggerEventKey.Trim()))
+                    issues.Add(new DialogueValidationIssue(label + $"的触发事件键「{entry.TriggerEventKey}」未在外部事件 Provider 中注册。", MessageType.Warning, entry.Owner, entry.Id));
+            }
 
             if (entry.Weight <= 0)
                 issues.Add(new DialogueValidationIssue(label + "的权重 <= 0，永远不会被选中。", MessageType.Warning, entry.Owner, entry.Id));
@@ -130,6 +143,8 @@ namespace WWDialogue.Editor
                     case DialogueConditionKind.EventNotCompleted:
                         if (string.IsNullOrWhiteSpace(cond.Key))
                             issues.Add(new DialogueValidationIssue(condLabel + "缺少事件键。", MessageType.Warning, entry.Owner, entry.Id));
+                        else if (knownEvents.Count > 0 && !knownEvents.Contains(cond.Key.Trim()))
+                            issues.Add(new DialogueValidationIssue(condLabel + $"引用的事件键「{cond.Key}」未在外部事件 Provider 中注册。", MessageType.Warning, entry.Owner, entry.Id));
                         break;
 
                     case DialogueConditionKind.EntryCompleted:
@@ -149,6 +164,8 @@ namespace WWDialogue.Editor
                     case DialogueConditionKind.CustomFlag:
                         if (string.IsNullOrWhiteSpace(cond.Key))
                             issues.Add(new DialogueValidationIssue(condLabel + "缺少状态键名（例如 outfit / time）。", MessageType.Warning, entry.Owner, entry.Id));
+                        else if (knownFlags.Count > 0 && !knownFlags.Contains(cond.Key.Trim()))
+                            issues.Add(new DialogueValidationIssue(condLabel + $"引用的状态键「{cond.Key}」未在外部状态 Provider 中注册。", MessageType.Warning, entry.Owner, entry.Id));
                         break;
                 }
             }
@@ -160,6 +177,8 @@ namespace WWDialogue.Editor
             HashSet<DialogueCharacter> characters,
             HashSet<string> conversationIds,
             HashSet<string> lineIds,
+            HashSet<string> knownSignals,
+            HashSet<string> knownAudioCues,
             List<DialogueValidationIssue> issues)
         {
             string label = $"会话「{conversation.Title}」";
@@ -208,6 +227,15 @@ namespace WWDialogue.Editor
                     if (!string.IsNullOrWhiteSpace(line.ActionKey) && line.Speaker.Actions.Count > 0 && !line.Speaker.HasActionKey(line.ActionKey))
                         issues.Add(new DialogueValidationIssue(lineLabel + $"的动作键「{line.ActionKey}」不在角色「{line.Speaker.DisplayName}」的预设列表中。", MessageType.Warning, entry.Owner, entry.Id, line.Id));
                 }
+
+                if (!string.IsNullOrWhiteSpace(line.SignalKey) && knownSignals.Count > 0 && !knownSignals.Contains(line.SignalKey.Trim()))
+                    issues.Add(new DialogueValidationIssue(lineLabel + $"的信号键「{line.SignalKey}」未在外部信号 Provider 中注册。", MessageType.Warning, entry.Owner, entry.Id, line.Id));
+
+                if (!string.IsNullOrWhiteSpace(line.VoiceCueId) && knownAudioCues.Count > 0 && !knownAudioCues.Contains(line.VoiceCueId.Trim()))
+                    issues.Add(new DialogueValidationIssue(lineLabel + $"的语音 CueId「{line.VoiceCueId}」未在外部音频 Provider 中注册。", MessageType.Warning, entry.Owner, entry.Id, line.Id));
+
+                if (!string.IsNullOrWhiteSpace(line.SoundEffectCueId) && knownAudioCues.Count > 0 && !knownAudioCues.Contains(line.SoundEffectCueId.Trim()))
+                    issues.Add(new DialogueValidationIssue(lineLabel + $"的音效 CueId「{line.SoundEffectCueId}」未在外部音频 Provider 中注册。", MessageType.Warning, entry.Owner, entry.Id, line.Id));
             }
         }
 

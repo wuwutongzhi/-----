@@ -46,6 +46,10 @@ namespace WWChat
             return !state.HasActiveThread && !state.IsBusySending && state.Channel.AllowFreeStamp;
         }
         /// <summary>
+        /// Optional pluggable audio player so hosts can route message CueIds/AudioClips through WWAudio.
+        /// </summary>
+        public IChatAudioPlayer AudioPlayer { get; set; }
+        /// <summary>
         /// Optional pluggable text localizer. When null, authored text is used directly.
         /// </summary>
         public IChatTextLocalizer Localizer { get; set; }
@@ -69,6 +73,7 @@ namespace WWChat
         public event Action<ChatChannelState, ChatRuntimeMessage> MessageReceived;
         public event Action<ChatChannelState, ChatRuntimeMessage> MessageUpdated;
         public event Action<ChatChannelState, AudioClip> SoundRequested;
+        public event Action<ChatChannelState, string, AudioClip> SoundCueRequested;
         public event Action<ChatThread> ThreadCompleted;
         public event Action<ChatStamp> StampUnlocked;
         public event Action<ChatChannel> ChannelAdded;
@@ -465,6 +470,47 @@ namespace WWChat
             return started;
         }
 
+        /// <summary>
+        /// Actively triggers threads whose TriggerEventKey matches eventKey (highest-priority eligible thread per idle channel).
+        /// </summary>
+        public int TryTriggerEvent(string eventKey, bool force = false)
+        {
+            if (string.IsNullOrWhiteSpace(eventKey))
+                return 0;
+
+            string trimmed = eventKey.Trim();
+            Dictionary<string, ChatThread> bestByChannel = null;
+
+            foreach (var thread in _database.Threads)
+            {
+                if (thread == null || thread.Channel == null || string.IsNullOrWhiteSpace(thread.TriggerEventKey))
+                    continue;
+                if (!string.Equals(thread.TriggerEventKey.Trim(), trimmed, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                var state = GetChannelState(thread.Channel);
+                if (state == null || !_unlockedChannelIds.Contains(state.Channel.Id))
+                    continue;
+                if (!force && (!IsChannelAvailable(state.Channel) || state.HasActiveThread || state.IsBusySending || !CanStartThread(thread)))
+                    continue;
+
+                bestByChannel ??= new Dictionary<string, ChatThread>(StringComparer.Ordinal);
+                if (!bestByChannel.TryGetValue(state.Channel.Id, out var existing) || thread.Priority > existing.Priority)
+                    bestByChannel[state.Channel.Id] = thread;
+            }
+
+            if (bestByChannel == null)
+                return 0;
+
+            int started = 0;
+            foreach (var thread in bestByChannel.Values)
+            {
+                if (TryStartThread(thread, force))
+                    started++;
+            }
+            return started;
+        }
+
         public bool TryStartThread(string threadId, bool force = false) =>
             TryStartThread(_database.FindThreadById(threadId), force);
 
@@ -829,7 +875,9 @@ namespace WWChat
                     node.RecallAfterSeconds,
                     resolvedRecall,
                     node.SoundEffect,
-                    delivery.Source);
+                    delivery.Source,
+                    node.Kind == ChatMessageKind.Attachment ? node.Attachment?.Clone() : null,
+                    node.SoundCueId);
                 if (deliveredMsg != null)
                     deliveredMsg.LocalizationKey = locKey;
 
@@ -957,7 +1005,9 @@ namespace WWChat
             float recallAfterSeconds,
             string recallNotice,
             AudioClip sfx,
-            ChatMessageSource source = default)
+            ChatMessageSource source = default,
+            ChatAttachmentData attachment = null,
+            string soundCueId = null)
         {
             long tick = _clock.GetOrderTick();
             string ts = _clock.FormatNow();
@@ -976,7 +1026,8 @@ namespace WWChat
                 tick,
                 initiallyRead,
                 false,
-                recallNotice) { Source = source };
+                recallNotice,
+                attachment) { Source = source };
 
             state.MutableMessages.Add(msg);
             TrimChannelHistory(state);
@@ -1013,8 +1064,14 @@ namespace WWChat
             if (isIncomingUnread)
                 state.UnreadCount++;
 
-            if (sfx != null)
-                SoundRequested?.Invoke(state, sfx);
+            bool hasAudio = !string.IsNullOrWhiteSpace(soundCueId) || sfx != null;
+            if (hasAudio)
+            {
+                AudioPlayer?.PlayMessageSfx(soundCueId, sfx, state.Channel);
+                SoundCueRequested?.Invoke(state, soundCueId ?? string.Empty, sfx);
+                if (sfx != null)
+                    SoundRequested?.Invoke(state, sfx);
+            }
 
             MessageReceived?.Invoke(state, msg);
             ChannelUpdated?.Invoke(state);

@@ -14,7 +14,42 @@ namespace WWChat
         Text = 0,
         Stamp = 1,
         Image = 2,
-        SystemNotice = 3
+        SystemNotice = 3,
+        Attachment = 4
+    }
+
+    /// <summary>
+    /// Decoupled generic attachment payload (e.g. downloadable file card, link card, gift card).
+    /// Carries only opaque string keys and presentation metadata — zero dependency on WWItem or host systems.
+    /// </summary>
+    [Serializable]
+    public sealed class ChatAttachmentData
+    {
+        [SerializeField] private string _key = string.Empty;
+        [SerializeField] private string _title = string.Empty;
+        [SerializeField] private string _subtitle = string.Empty;
+        [SerializeField] private string _category = string.Empty;
+        [SerializeField] private Sprite _icon;
+
+        public string Key => _key;
+        public string Title => _title;
+        public string Subtitle => _subtitle;
+        public string Category => _category;
+        public Sprite Icon => _icon;
+        public bool IsEmpty => string.IsNullOrWhiteSpace(_key) && string.IsNullOrWhiteSpace(_title);
+
+        public ChatAttachmentData() { }
+
+        public ChatAttachmentData(string key, string title, string subtitle = null, string category = null, Sprite icon = null)
+        {
+            _key = key ?? string.Empty;
+            _title = title ?? string.Empty;
+            _subtitle = subtitle ?? string.Empty;
+            _category = category ?? string.Empty;
+            _icon = icon;
+        }
+
+        public ChatAttachmentData Clone() => new ChatAttachmentData(_key, _title, _subtitle, _category, _icon);
     }
 
     public enum ChatBlockEndingKind

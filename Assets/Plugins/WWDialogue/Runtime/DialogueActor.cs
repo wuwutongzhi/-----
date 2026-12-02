@@ -31,6 +31,7 @@ namespace WWDialogue
 
         private AudioClip _playingVoice;
 
+        public IDialogueAudioPlayer AudioPlayer { get; set; }
         public DialogueCharacter Character => _character;
         public Transform ActorTransform => transform;
         public Transform SpeechAnchor => _speechAnchor ? _speechAnchor : transform;
@@ -59,15 +60,25 @@ namespace WWDialogue
                     transform.rotation = Quaternion.LookRotation(direction);
             }
 
-            if (_voiceSource && _voiceSource.isActiveAndEnabled && line.Voice)
+            if (AudioPlayer != null)
             {
-                _playingVoice = line.Voice;
-                _voiceSource.clip = _playingVoice;
-                _voiceSource.Play();
+                if (!string.IsNullOrWhiteSpace(line.VoiceCueId) || line.Voice != null)
+                    AudioPlayer.PlayVoice(line.VoiceCueId, line.Voice);
+                if (!string.IsNullOrWhiteSpace(line.SoundEffectCueId) || line.SoundEffect != null)
+                    AudioPlayer.PlaySfx(line.SoundEffectCueId, line.SoundEffect);
             }
+            else
+            {
+                if (_voiceSource && _voiceSource.isActiveAndEnabled && line.Voice)
+                {
+                    _playingVoice = line.Voice;
+                    _voiceSource.clip = _playingVoice;
+                    _voiceSource.Play();
+                }
 
-            if (_soundEffectSource && _soundEffectSource.isActiveAndEnabled && line.SoundEffect)
-                _soundEffectSource.PlayOneShot(line.SoundEffect);
+                if (_soundEffectSource && _soundEffectSource.isActiveAndEnabled && line.SoundEffect)
+                    _soundEffectSource.PlayOneShot(line.SoundEffect);
+            }
 
             if (!string.IsNullOrWhiteSpace(line.ExpressionKey))
             {
@@ -84,6 +95,7 @@ namespace WWDialogue
 
         public void StopPresentation()
         {
+            AudioPlayer?.StopVoice();
             if (_playingVoice && _voiceSource && _voiceSource.clip == _playingVoice)
                 _voiceSource.Stop();
 

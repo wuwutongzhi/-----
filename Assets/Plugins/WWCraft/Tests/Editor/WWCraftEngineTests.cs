@@ -189,5 +189,26 @@ namespace WWCraft.Tests
             Assert.IsTrue(issues.Exists(i => i.Recipe == keepInfinite && i.Severity == CraftValidationSeverity.Warning));
             Assert.IsTrue(issues.Exists(i => (i.Recipe == rA || i.Recipe == rB) && i.Message.Contains("环路")));
         }
+
+        [Test]
+        public void Validator_ChecksExternalOnlyMode_And_ConditionKeys()
+        {
+            var r = CreateRecipe("cond_recipe");
+            r.Ingredients.Add(new CraftIngredient { MatchMode = CraftIngredientMatchMode.ExactId, TargetKey = "item_a", Count = 1 });
+            r.Outputs.Add(new CraftOutput { Id = "item_out", Count = 1 });
+            r.Conditions.Add(new CraftConditionEntry { Key = "" });
+            r.Conditions.Add(new CraftConditionEntry { Key = "unknown_flag", Parameter = "true" });
+
+            var db = CreateDb(r);
+            db.UseExternalItemProviderOnly = true;
+            db.MutableMaterials.Add(new CraftMaterialDef { Id = "legacy_mat", DisplayName = "残留内置素材" });
+
+            var knownConds = new HashSet<string> { "pet.form", "story.day" };
+            var issues = CraftValidator.Validate(db, new HashSet<string> { "item_a" }, null, knownConds);
+
+            Assert.IsTrue(issues.Exists(i => i.Severity == CraftValidationSeverity.Warning && i.Message.Contains("仅外部物品源模式")));
+            Assert.IsTrue(issues.Exists(i => i.Recipe == r && i.Severity == CraftValidationSeverity.Error && i.Message.Contains("未填写 Key")));
+            Assert.IsTrue(issues.Exists(i => i.Recipe == r && i.Severity == CraftValidationSeverity.Warning && i.Message.Contains("unknown_flag")));
+        }
     }
 }

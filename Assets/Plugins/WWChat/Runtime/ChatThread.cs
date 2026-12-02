@@ -14,6 +14,7 @@ namespace WWChat
         [SerializeField, TextArea(2, 5)] private string _text = string.Empty;
         [SerializeField] private ChatStamp _stamp;
         [SerializeField] private Sprite _image;
+        [SerializeField] private ChatAttachmentData _attachment = new ChatAttachmentData();
 
         [Header("Timing & Feel")]
         [SerializeField, Min(0f)] private float _delaySeconds = 0.7f;
@@ -22,6 +23,7 @@ namespace WWChat
         private float _recallAfterSeconds;
         [SerializeField] private string _recallNotice = "对方撤回了一条消息";
         [SerializeField] private AudioClip _soundEffect;
+        [SerializeField] private string _soundCueId = string.Empty;
 
         [Header("Effects")]
         [SerializeField] private List<ChatEffect> _effects = new List<ChatEffect>();
@@ -33,11 +35,13 @@ namespace WWChat
         public string Text => _text;
         public ChatStamp Stamp => _stamp;
         public Sprite Image => _image;
+        public ChatAttachmentData Attachment => _attachment;
         public float DelaySeconds => Mathf.Max(0f, _delaySeconds);
         public bool ShowTypingIndicator => _showTypingIndicator;
         public float RecallAfterSeconds => Mathf.Max(0f, _recallAfterSeconds);
         public string RecallNotice => string.IsNullOrWhiteSpace(_recallNotice) ? "对方撤回了一条消息" : _recallNotice;
         public AudioClip SoundEffect => _soundEffect;
+        public string SoundCueId => _soundCueId;
         public IReadOnlyList<ChatEffect> Effects => _effects;
     }
 
@@ -139,6 +143,8 @@ namespace WWChat
         [SerializeField] private int _priority = 100;
         [SerializeField, Min(0)] private int _playLimit = 1;
         [SerializeField] private bool _autoDeliverWhenEligible;
+        [SerializeField, Tooltip("Optional external event key that actively triggers this thread via ChatService.TryTriggerEvent(eventKey).")]
+        private string _triggerEventKey = string.Empty;
         [SerializeField] private List<ChatCondition> _conditions = new List<ChatCondition>();
         [SerializeField] private List<ChatBlock> _blocks = new List<ChatBlock>();
 
@@ -149,6 +155,7 @@ namespace WWChat
         public int Priority => _priority;
         public int PlayLimit => _playLimit;
         public bool AutoDeliverWhenEligible => _autoDeliverWhenEligible;
+        public string TriggerEventKey => _triggerEventKey;
         public IReadOnlyList<ChatCondition> Conditions => _conditions;
         public IReadOnlyList<ChatBlock> Blocks => _blocks;
 

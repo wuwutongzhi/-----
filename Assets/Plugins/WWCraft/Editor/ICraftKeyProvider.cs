@@ -29,8 +29,22 @@ namespace WWCraft.Editor
         }
     }
 
+    public sealed class CraftConditionKeyDescriptor
+    {
+        public string Key;
+        public string DisplayName;
+        public string ParameterHint;
+
+        public string FormatDropdownLabel()
+        {
+            if (string.IsNullOrWhiteSpace(DisplayName) || string.Equals(DisplayName, Key, StringComparison.OrdinalIgnoreCase))
+                return Key;
+            return $"{DisplayName} ({Key})";
+        }
+    }
+
     /// <summary>
-    /// Implement in any project Editor assembly to inject game-specific materials and tags
+    /// Implement in any project Editor assembly to inject game-specific materials, tags, and condition keys
     /// into WWCraft Studio dropdown pickers and static validation (mirrors WWDialogue's IDialogueKeySyncProvider).
     /// </summary>
     public interface ICraftKeyProvider
@@ -39,6 +53,7 @@ namespace WWCraft.Editor
         string ProviderName { get; }
         void CollectMaterials(List<CraftMaterialDescriptor> materials);
         void CollectTags(List<string> tags);
+        void CollectConditionKeys(List<CraftConditionKeyDescriptor> conditionKeys) { }
         bool TryOpenProviderSource() => false;
     }
 
@@ -49,7 +64,9 @@ namespace WWCraft.Editor
     {
         private static readonly List<CraftMaterialDescriptor> CachedMaterials = new();
         private static readonly List<string> CachedTags = new();
+        private static readonly List<CraftConditionKeyDescriptor> CachedConditionKeys = new();
         private static readonly Dictionary<string, CraftMaterialDescriptor> MaterialById = new(StringComparer.OrdinalIgnoreCase);
+        private static readonly Dictionary<string, CraftConditionKeyDescriptor> ConditionKeyById = new(StringComparer.OrdinalIgnoreCase);
         private static readonly List<ICraftKeyProvider> CachedProviders = new();
         private static bool _initialized;
 
@@ -91,6 +108,32 @@ namespace WWCraft.Editor
             }
         }
 
+        public static IReadOnlyList<CraftConditionKeyDescriptor> ConditionKeys
+        {
+            get
+            {
+                if (!_initialized) Refresh();
+                return CachedConditionKeys;
+            }
+        }
+
+        public static bool TryGetConditionKey(string key, out CraftConditionKeyDescriptor descriptor)
+        {
+            if (!_initialized) Refresh();
+            if (string.IsNullOrWhiteSpace(key))
+            {
+                descriptor = null;
+                return false;
+            }
+            return ConditionKeyById.TryGetValue(key.Trim(), out descriptor);
+        }
+
+        public static HashSet<string> GetKnownConditionKeySet()
+        {
+            if (!_initialized) Refresh();
+            return new HashSet<string>(ConditionKeyById.Keys, StringComparer.OrdinalIgnoreCase);
+        }
+
         public static bool TryGetMaterial(string id, out CraftMaterialDescriptor descriptor)
         {
             if (!_initialized) Refresh();
@@ -119,7 +162,9 @@ namespace WWCraft.Editor
             _initialized = true;
             CachedMaterials.Clear();
             CachedTags.Clear();
+            CachedConditionKeys.Clear();
             MaterialById.Clear();
+            ConditionKeyById.Clear();
             CachedProviders.Clear();
 
             var providers = new List<ICraftKeyProvider>();
@@ -146,22 +191,39 @@ namespace WWCraft.Editor
             var tagSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var rawMaterials = new List<CraftMaterialDescriptor>();
             var rawTags = new List<string>();
+            var rawConditions = new List<CraftConditionKeyDescriptor>();
 
             for (int i = 0; i < providers.Count; i++)
             {
                 var p = providers[i];
                 rawMaterials.Clear();
                 rawTags.Clear();
+                rawConditions.Clear();
 
                 try
                 {
                     p.CollectMaterials(rawMaterials);
                     p.CollectTags(rawTags);
+                    p.CollectConditionKeys(rawConditions);
                 }
                 catch (Exception ex)
                 {
                     Debug.LogWarning($"[WWCraft] Provider '{p.ProviderName}' threw during Collect: {ex.Message}");
                     continue;
+                }
+
+                for (int c = 0; c < rawConditions.Count; c++)
+                {
+                    var cond = rawConditions[c];
+                    if (cond == null || string.IsNullOrWhiteSpace(cond.Key))
+                        continue;
+
+                    cond.Key = cond.Key.Trim();
+                    if (!ConditionKeyById.ContainsKey(cond.Key))
+                    {
+                        ConditionKeyById[cond.Key] = cond;
+                        CachedConditionKeys.Add(cond);
+                    }
                 }
 
                 for (int m = 0; m < rawMaterials.Count; m++)

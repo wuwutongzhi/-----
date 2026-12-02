@@ -106,7 +106,12 @@ namespace WWAudio.Editor
         [OnOpenAsset(1)]
         public static bool OnOpenAsset(int instanceId, int line)
         {
-            if (EditorUtility.InstanceIDToObject(instanceId) is AudioDatabase db)
+#if UNITY_6000_3_OR_NEWER
+            var obj = EditorUtility.EntityIdToObject((EntityId)instanceId);
+#else
+            var obj = EditorUtility.InstanceIDToObject(instanceId);
+#endif
+            if (obj is AudioDatabase db)
             {
                 Open(db);
                 return true;

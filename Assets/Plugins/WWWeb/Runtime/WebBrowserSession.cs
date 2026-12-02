@@ -7,6 +7,7 @@ namespace WWWeb
     public sealed class WebBrowserSession
     {
         private readonly WebSiteCatalog _catalog;
+        private readonly IWebExternalContext _externalContext;
         private readonly List<WebNavigationEntry> _entries = new();
         private int _index = -1;
 
@@ -14,27 +15,40 @@ namespace WWWeb
         public bool CanGoBack => _index > 0;
         public bool CanGoForward => _index >= 0 && _index + 1 < _entries.Count;
 
-        public WebBrowserSession(WebSiteCatalog catalog)
+        public event Action<WebNavigationEntry> Navigated;
+        public event Action<string, string, WebNavigationEntry> SignalEmitted;
+
+        public WebBrowserSession(WebSiteCatalog catalog, IWebExternalContext externalContext = null)
         {
             _catalog = catalog != null ? catalog : throw new ArgumentNullException(nameof(catalog));
+            _externalContext = externalContext;
         }
 
-        public WebNavigationEntry OpenHome() => Push(_catalog.OpenHome());
+        public List<WebNewsEntry> GetVisibleNews() => _catalog.GetVisibleNews(_externalContext);
 
-        public WebNavigationEntry Navigate(string input) => Push(_catalog.Resolve(input));
-        public WebNavigationEntry NavigateAddressInput(string input) => Push(_catalog.ResolveAddressInput(input));
+        public WebNavigationEntry OpenHome() => Push(_catalog.OpenHome(), emitVisitSignal: true);
+
+        public WebNavigationEntry Navigate(string input) => Push(_catalog.Resolve(input, _externalContext), emitVisitSignal: true);
+
+        public WebNavigationEntry NavigateAddressInput(string input) => Push(_catalog.ResolveAddressInput(input, _externalContext), emitVisitSignal: true);
 
         public WebNavigationEntry GoBack()
         {
             if (CanGoBack)
+            {
                 _index--;
+                NotifyNavigation(Current, emitVisitSignal: false);
+            }
             return Current;
         }
 
         public WebNavigationEntry GoForward()
         {
             if (CanGoForward)
+            {
                 _index++;
+                NotifyNavigation(Current, emitVisitSignal: false);
+            }
             return Current;
         }
 
@@ -44,14 +58,31 @@ namespace WWWeb
                 Current.ScrollPosition = Mathf.Clamp01(position);
         }
 
-        private WebNavigationEntry Push(WebNavigationEntry entry)
+        private WebNavigationEntry Push(WebNavigationEntry entry, bool emitVisitSignal)
         {
             if (CanGoForward)
                 _entries.RemoveRange(_index + 1, _entries.Count - _index - 1);
 
             _entries.Add(entry);
             _index++;
+            NotifyNavigation(entry, emitVisitSignal);
             return entry;
+        }
+
+        private void NotifyNavigation(WebNavigationEntry entry, bool emitVisitSignal)
+        {
+            if (entry == null)
+                return;
+
+            Navigated?.Invoke(entry);
+
+            if (emitVisitSignal && entry.Page != null && !string.IsNullOrWhiteSpace(entry.Page.OnVisitSignalKey))
+            {
+                string key = entry.Page.OnVisitSignalKey.Trim();
+                string payload = entry.Page.OnVisitSignalPayload ?? string.Empty;
+                _externalContext?.OnSignal(key, payload, entry);
+                SignalEmitted?.Invoke(key, payload, entry);
+            }
         }
     }
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using WWAudio;
 using WWDialogue;
 
 namespace DesktopGame
@@ -70,19 +71,22 @@ namespace DesktopGame
     {
         private readonly PetWorldStage _stage;
         private readonly DialogueCharacter _character;
+        private readonly IAudioService _audio;
         private AudioSource _voiceSource;
         private AudioSource _sfxSource;
         private AudioClip _playingVoice;
+        private bool _voicePlayedViaService;
 
         public DialogueCharacter Character => _character;
         public Transform ActorTransform => _stage != null && _stage.Character != null ? _stage.Character.transform : null;
         public Transform SpeechAnchor => ActorTransform;
         public bool IsAvailable => _stage != null && _stage.Character != null && _character != null;
 
-        public VivianDialogueActor(PetWorldStage stage, DialogueCharacter character)
+        public VivianDialogueActor(PetWorldStage stage, DialogueCharacter character, IAudioService audio = null)
         {
             _stage = stage;
             _character = character;
+            _audio = audio;
             DialogueActorRegistry.RegisterActor(this);
         }
 
@@ -105,29 +109,59 @@ namespace DesktopGame
                     controller.PlayBodyById(line.ActionKey);
             }
 
-            if (line.Voice != null)
+            bool hasVoiceCue = !string.IsNullOrWhiteSpace(line.VoiceCueId);
+            if (hasVoiceCue || line.Voice != null)
             {
-                EnsureAudioSources();
-                if (_voiceSource != null)
+                if (_audio != null)
                 {
+                    bool played = hasVoiceCue && _audio.PlayVoice(line.VoiceCueId);
+                    if (!played && line.Voice != null)
+                        played = _audio.PlayVoiceClip(line.Voice);
                     _playingVoice = line.Voice;
-                    _voiceSource.clip = _playingVoice;
-                    _voiceSource.Play();
+                    _voicePlayedViaService = played;
+                }
+                else if (line.Voice != null)
+                {
+                    EnsureAudioSources();
+                    if (_voiceSource != null)
+                    {
+                        _playingVoice = line.Voice;
+                        _voicePlayedViaService = false;
+                        _voiceSource.clip = _playingVoice;
+                        _voiceSource.Play();
+                    }
                 }
             }
 
-            if (line.SoundEffect != null)
+            bool hasSfxCue = !string.IsNullOrWhiteSpace(line.SoundEffectCueId);
+            if (hasSfxCue || line.SoundEffect != null)
             {
-                EnsureAudioSources();
-                if (_sfxSource != null)
-                    _sfxSource.PlayOneShot(line.SoundEffect);
+                if (_audio != null)
+                {
+                    bool played = hasSfxCue && _audio.Play(line.SoundEffectCueId);
+                    if (!played && line.SoundEffect != null)
+                        _audio.PlayClip(line.SoundEffect, AudioTrack.Sfx);
+                }
+                else if (line.SoundEffect != null)
+                {
+                    EnsureAudioSources();
+                    if (_sfxSource != null)
+                        _sfxSource.PlayOneShot(line.SoundEffect);
+                }
             }
         }
 
         public void StopPresentation()
         {
-            if (_playingVoice != null && _voiceSource != null && _voiceSource.clip == _playingVoice)
+            if (_voicePlayedViaService)
+            {
+                _audio?.StopVoice();
+                _voicePlayedViaService = false;
+            }
+            else if (_playingVoice != null && _voiceSource != null && _voiceSource.clip == _playingVoice)
+            {
                 _voiceSource.Stop();
+            }
             _playingVoice = null;
         }
 

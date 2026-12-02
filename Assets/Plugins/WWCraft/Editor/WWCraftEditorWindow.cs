@@ -482,27 +482,31 @@ namespace WWCraft.Editor
             }
 
             var headerTitle = rootVisualElement.Q<Label>("LeftHeaderTitle");
+            bool externalOnly = _database != null && _database.UseExternalItemProviderOnly;
             if (headerTitle != null)
             {
                 headerTitle.text = _leftTab switch
                 {
-                    LeftTab.Materials => $"内置素材库 ({_database?.Materials?.Count ?? 0})",
+                    LeftTab.Materials => externalOnly
+                        ? $"外部物品源 ({CraftKeyRegistry.Materials.Count})"
+                        : $"内置素材库 ({_database?.Materials?.Count ?? 0})",
                     LeftTab.Recipes => $"配方列表 ({_database?.Recipes?.Count ?? 0})",
                     LeftTab.Sandbox => "离线试算沙盒池",
                     _ => "静态校验结果"
                 };
             }
 
-            bool showAddAndSearch = _leftTab == LeftTab.Materials || _leftTab == LeftTab.Recipes;
+            bool showSearch = _leftTab == LeftTab.Materials || _leftTab == LeftTab.Recipes;
+            bool showAdd = _leftTab == LeftTab.Recipes || (_leftTab == LeftTab.Materials && !externalOnly);
             if (_addBtn != null)
             {
-                _addBtn.style.display = showAddAndSearch ? DisplayStyle.Flex : DisplayStyle.None;
+                _addBtn.style.display = showAdd ? DisplayStyle.Flex : DisplayStyle.None;
                 _addBtn.text = _leftTab == LeftTab.Materials ? "+ 新建素材" : "+ 新建配方";
             }
             if (_searchField != null)
-                _searchField.style.display = showAddAndSearch ? DisplayStyle.Flex : DisplayStyle.None;
+                _searchField.style.display = showSearch ? DisplayStyle.Flex : DisplayStyle.None;
             if (_filterHost != null)
-                _filterHost.style.display = showAddAndSearch ? DisplayStyle.Flex : DisplayStyle.None;
+                _filterHost.style.display = showSearch ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         private void RefreshFilterDropdown()
@@ -733,8 +737,85 @@ namespace WWCraft.Editor
 
         private void PopulateMaterialList()
         {
-            var materials = _database.Materials;
+            var modeBox = new VisualElement();
+            modeBox.AddToClassList("wwc-sub-item");
+            modeBox.style.marginBottom = 6f;
+
+            var extToggle = new Toggle("仅外部物品源模式（防重复建道具）") { value = _database.UseExternalItemProviderOnly };
+            extToggle.RegisterValueChangedCallback(evt =>
+            {
+                Undo.RecordObject(_database, "Toggle External Item Provider Only");
+                _database.UseExternalItemProviderOnly = evt.newValue;
+                EditorUtility.SetDirty(_database);
+                RefreshAll();
+            });
+            modeBox.Add(extToggle);
+
+            if (CraftKeyRegistry.Providers.Count > 0)
+            {
+                var openExtBtn = new Button(() => CraftKeyRegistry.OpenFirstProviderSource())
+                {
+                    text = $"打开外部物品库 ({CraftKeyRegistry.Providers[0].ProviderName})"
+                };
+                openExtBtn.AddToClassList("wwc-small-btn");
+                openExtBtn.style.marginTop = 4f;
+                modeBox.Add(openExtBtn);
+            }
+            _leftList.Add(modeBox);
+
             string query = (_searchQuery ?? string.Empty).Trim();
+            if (_database.UseExternalItemProviderOnly)
+            {
+                if (_database.Materials != null && _database.Materials.Count > 0)
+                {
+                    var warn = new HelpBox($"当前仍残留 {_database.Materials.Count} 条内置素材；建议迁出至外部物品库并清空，避免职责重叠。", HelpBoxMessageType.Warning);
+                    warn.style.marginBottom = 6f;
+                    _leftList.Add(warn);
+                }
+
+                var extMats = CraftKeyRegistry.Materials;
+                if (extMats.Count == 0)
+                {
+                    var empty = new Label("未检测到外部 ICraftKeyProvider 提供的物品，请检查物品库或点击「↻ 刷新」。");
+                    empty.AddToClassList("wwc-empty");
+                    _leftList.Add(empty);
+                    return;
+                }
+
+                for (int i = 0; i < extMats.Count; i++)
+                {
+                    var m = extMats[i];
+                    if (m == null) continue;
+                    string cat = string.IsNullOrWhiteSpace(m.Category) ? "未分类" : m.Category.Trim();
+                    string title = string.IsNullOrWhiteSpace(m.DisplayName) ? m.Id : m.DisplayName;
+                    string tagsJoined = m.Tags != null ? string.Join(", ", m.Tags) : string.Empty;
+                    if (!string.IsNullOrEmpty(query) &&
+                        title.IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0 &&
+                        (m.Id ?? string.Empty).IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0 &&
+                        cat.IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0 &&
+                        tagsJoined.IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0)
+                    {
+                        continue;
+                    }
+
+                    var row = new VisualElement();
+                    row.AddToClassList("wwc-list-row");
+                    var lbl = new Label($"{title}  ({m.Id})  [{cat}]");
+                    lbl.style.fontSize = 11;
+                    row.Add(lbl);
+                    if (!string.IsNullOrEmpty(tagsJoined))
+                    {
+                        var sub = new Label($"Tags: {tagsJoined}");
+                        sub.style.fontSize = 10;
+                        sub.style.opacity = 0.65f;
+                        row.Add(sub);
+                    }
+                    _leftList.Add(row);
+                }
+                return;
+            }
+
+            var materials = _database.Materials;
 
             if (materials == null || materials.Count == 0)
             {
@@ -1284,7 +1365,11 @@ namespace WWCraft.Editor
 
         private void PopulateValidationLeftPane()
         {
-            var issues = CraftValidator.Validate(_database, CraftKeyRegistry.GetKnownMaterialIdSet(), CraftKeyRegistry.GetKnownTagSet());
+            var issues = CraftValidator.Validate(
+                _database,
+                CraftKeyRegistry.GetKnownMaterialIdSet(),
+                CraftKeyRegistry.GetKnownTagSet(),
+                CraftKeyRegistry.GetKnownConditionKeySet());
             if (issues.Count == 0)
             {
                 var ok = new Label("✔ 全部校验通过，未发现配置问题。");
@@ -1850,6 +1935,7 @@ namespace WWCraft.Editor
             }
             else
             {
+                var knownConds = CraftKeyRegistry.ConditionKeys;
                 for (int i = 0; i < recipe.Conditions.Count; i++)
                 {
                     int idx = i;
@@ -1858,13 +1944,57 @@ namespace WWCraft.Editor
                     row.AddToClassList("wwc-sub-item");
                     row.AddToClassList("wwc-row-inline");
 
-                    var kField = new TextField("Key") { value = c.Key ?? string.Empty };
-                    kField.style.flexGrow = 1f;
-                    kField.RegisterValueChangedCallback(evt =>
-                        ModifyRecipe(recipe, "Edit Condition Key", () => c.Key = evt.newValue, refreshLeft: false, refreshDetail: false));
-                    row.Add(kField);
+                    if (knownConds.Count > 0)
+                    {
+                        var choices = new List<string>(knownConds.Count + 1);
+                        var labels = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                        for (int k = 0; k < knownConds.Count; k++)
+                        {
+                            choices.Add(knownConds[k].Key);
+                            labels[knownConds[k].Key] = knownConds[k].FormatDropdownLabel();
+                        }
+                        choices.Add(CustomSentinel);
+                        labels[CustomSentinel] = "自定义输入...";
 
-                    var pField = new TextField("参数") { value = c.Parameter ?? string.Empty };
+                        bool isKnown = !string.IsNullOrWhiteSpace(c.Key) && labels.ContainsKey(c.Key.Trim());
+                        string currentVal = isKnown ? c.Key.Trim() : CustomSentinel;
+                        var keyCol = new VisualElement();
+                        keyCol.style.flexGrow = 1f;
+
+                        var popup = new PopupField<string>("Key", choices, currentVal,
+                            v => labels.TryGetValue(v, out var lbl) ? lbl : v,
+                            v => labels.TryGetValue(v, out var lbl) ? lbl : v);
+                        popup.RegisterValueChangedCallback(evt =>
+                        {
+                            if (evt.newValue == CustomSentinel)
+                                ModifyRecipe(recipe, "Switch Custom Condition Key", () => c.Key = string.Empty, refreshLeft: false, refreshDetail: true);
+                            else
+                                ModifyRecipe(recipe, "Pick Condition Key", () => c.Key = evt.newValue, refreshLeft: false, refreshDetail: true);
+                        });
+                        keyCol.Add(popup);
+
+                        if (!isKnown)
+                        {
+                            var customField = new TextField { value = c.Key ?? string.Empty };
+                            customField.RegisterValueChangedCallback(evt =>
+                                ModifyRecipe(recipe, "Edit Condition Key", () => c.Key = evt.newValue, refreshLeft: false, refreshDetail: false));
+                            keyCol.Add(customField);
+                        }
+                        row.Add(keyCol);
+                    }
+                    else
+                    {
+                        var kField = new TextField("Key") { value = c.Key ?? string.Empty };
+                        kField.style.flexGrow = 1f;
+                        kField.RegisterValueChangedCallback(evt =>
+                            ModifyRecipe(recipe, "Edit Condition Key", () => c.Key = evt.newValue, refreshLeft: false, refreshDetail: false));
+                        row.Add(kField);
+                    }
+
+                    string paramHint = CraftKeyRegistry.TryGetConditionKey(c.Key, out var condDesc) && !string.IsNullOrWhiteSpace(condDesc.ParameterHint)
+                        ? condDesc.ParameterHint
+                        : "条件参数（可选）";
+                    var pField = new TextField("参数") { value = c.Parameter ?? string.Empty, tooltip = paramHint };
                     pField.style.flexGrow = 1f;
                     pField.style.marginLeft = 6f;
                     pField.RegisterValueChangedCallback(evt =>

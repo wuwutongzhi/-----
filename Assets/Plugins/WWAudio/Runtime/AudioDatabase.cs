@@ -66,7 +66,36 @@ namespace WWAudio
                 return false;
 
             EnsureLookup();
-            return _lookup.TryGetValue(cueId, out cue);
+            return _lookup.TryGetValue(cueId.Trim(), out cue);
+        }
+
+        public bool HasCue(string cueId) => TryGetCue(cueId, out _);
+
+        public void CollectCueIds(List<string> results, AudioTrack? trackFilter = null)
+        {
+            if (results == null || _cues == null)
+                return;
+
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < _cues.Count; i++)
+            {
+                var cue = _cues[i];
+                if (cue == null || string.IsNullOrWhiteSpace(cue.Id))
+                    continue;
+                if (trackFilter.HasValue && cue.Track != trackFilter.Value)
+                    continue;
+                string id = cue.Id.Trim();
+                if (seen.Add(id))
+                    results.Add(id);
+            }
+        }
+
+        public List<string> GetAllCueIds(AudioTrack? trackFilter = null)
+        {
+            var results = new List<string>();
+            CollectCueIds(results, trackFilter);
+            results.Sort(StringComparer.Ordinal);
+            return results;
         }
 
         public void InvalidateCache() => _lookup = null;
@@ -142,8 +171,9 @@ namespace WWAudio
                 if (cue == null || string.IsNullOrWhiteSpace(cue.Id))
                     continue;
 
-                if (!_lookup.ContainsKey(cue.Id))
-                    _lookup.Add(cue.Id, cue);
+                string id = cue.Id.Trim();
+                if (!_lookup.ContainsKey(id))
+                    _lookup.Add(id, cue);
             }
         }
     }

@@ -330,7 +330,9 @@ namespace WWDialogue.Editor
             line.FindPropertyRelative("_facingMode").intValue = (int)DialogueFacingMode.None;
             line.FindPropertyRelative("_facingTarget").objectReferenceValue = null;
             line.FindPropertyRelative("_voice").objectReferenceValue = null;
+            line.FindPropertyRelative("_voiceCueId").stringValue = "";
             line.FindPropertyRelative("_soundEffect").objectReferenceValue = null;
+            line.FindPropertyRelative("_soundEffectCueId").stringValue = "";
             line.FindPropertyRelative("_signalKey").stringValue = "";
             ApplyChange(serialized, "插入台词");
             return id;

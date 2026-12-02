@@ -18,7 +18,7 @@ namespace WWChat.Editor
 
         private static readonly List<ChatMessageKind> MessageKinds = new()
         {
-            ChatMessageKind.Text, ChatMessageKind.Stamp, ChatMessageKind.Image, ChatMessageKind.SystemNotice
+            ChatMessageKind.Text, ChatMessageKind.Stamp, ChatMessageKind.Image, ChatMessageKind.SystemNotice, ChatMessageKind.Attachment
         };
 
         private static readonly List<ChatBlockEndingKind> EndingKinds = new()
@@ -1259,6 +1259,22 @@ namespace WWChat.Editor
                 stampRow.Add(picker);
                 card.Add(stampRow);
             }
+            else if (msg.Kind == ChatMessageKind.Attachment)
+            {
+                var title = string.IsNullOrWhiteSpace(msg.Attachment?.Title) ? "(未命名附件)" : msg.Attachment.Title;
+                var key = string.IsNullOrWhiteSpace(msg.Attachment?.Key) ? "未填 Key" : msg.Attachment.Key;
+                var summary = new Label($"📎 {title}  [{key}]");
+                summary.style.unityFontStyleAndWeight = FontStyle.Bold;
+                summary.style.marginTop = 2;
+                card.Add(summary);
+                if (!string.IsNullOrWhiteSpace(msg.Attachment?.Subtitle))
+                {
+                    var sub = new Label(msg.Attachment.Subtitle);
+                    sub.style.fontSize = 11;
+                    sub.style.opacity = 0.75f;
+                    card.Add(sub);
+                }
+            }
             else if (msg.Kind == ChatMessageKind.Image)
             {
                 var imgField = new ObjectField("图片") { objectType = typeof(Sprite), allowSceneObjects = false };
@@ -1378,6 +1394,7 @@ namespace WWChat.Editor
             topRow.Add(stampToggle);
 
             topRow.Add(SmallButton("🖼 图片", () => AppendQuickMessage(ChatMessageKind.Image)));
+            topRow.Add(SmallButton("📎 附件", () => AppendQuickMessage(ChatMessageKind.Attachment)));
             if (_thread != null && _reaction == null)
                 topRow.Add(SmallButton("⚙ 系统", () => AppendQuickMessage(ChatMessageKind.SystemNotice)));
 
