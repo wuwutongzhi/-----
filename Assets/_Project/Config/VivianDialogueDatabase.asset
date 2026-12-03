@@ -248,6 +248,25 @@ MonoBehaviour:
     _soundEffect: {fileID: 0}
     _soundEffectCueId: 
     _signalKey: 
+--- !u!114 &-3086812718998560309
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 35631b9e52694d6488a685fc25d4e8d3, type: 3}
+  m_Name: "Char_\u65B0\u89D2\u8272"
+  m_EditorClassIdentifier: WWDialogue.Runtime::WWDialogue.DialogueCharacter
+  _id: 4e233ec283304439984b137fa3c540e3
+  _displayName: "\u65B0\u89D2\u8272"
+  _accentColor: {r: 0.92, g: 0.78, b: 0.53, a: 1}
+  _portrait: {fileID: 0}
+  _expressions: []
+  _actions: []
+  _keySyncSourceGuid: 
 --- !u!114 &-204071998636105643
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -298,6 +317,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: WWDialogue.Runtime::WWDialogue.DialogueDatabase
   _characters:
   - {fileID: 4021249178017535365}
+  - {fileID: -3086812718998560309}
   _entries:
   - _id: vivian_first
     _owner: {fileID: 4021249178017535365}

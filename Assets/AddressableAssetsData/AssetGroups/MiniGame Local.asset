@@ -25,8 +25,43 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 0c4a820f65b22904c8cdf742cbe1b9a2
+    m_Address: Game/UI/MiniGame/BirdShutter
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 0e7d5ffc47fd4cc4b82508381cf295b5
+    m_Address: Game/UI/MiniGame/ClockSetting
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 1200f9ba2c594d9428c2af82327254d2
+    m_Address: Game/UI/MiniGame/WaterPipes
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 2294a26b69f11c1438ac6f8ea8f0cfd7
+    m_Address: Game/UI/MiniGame/ChangeShop
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 3066098a195a60b4ba9793f1ec350c30
     m_Address: Game/UI/MiniGame/MemoryMatch
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 38448fb6793928a43843808361368212
+    m_Address: Game/UI/MiniGame/RadioEcho
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 3abb6aacea22cf346a12572bf73b829b
+    m_Address: Game/UI/MiniGame/DeskCurling
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 3af00bf61681cc343a3d7d92467b6b06
+    m_Address: Game/UI/MiniGame/ButtonSort
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -40,8 +75,53 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 3d3a1b45ae7f94040854b8aa252177ee
+    m_Address: Game/UI/MiniGame/ShopDifferences
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 40cf5a5e9492a104b98ad9b6ca37209e
     m_Address: Game/UI/MiniGame/AnimalMeadow
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 6f864f929f4ebc74e9c4a30468558ba6
+    m_Address: Game/UI/MiniGame/StarTrace
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 73002e67c236e52479c20b2f87764f58
+    m_Address: Game/UI/MiniGame/FireflyLights
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 792b6bd48864ca34ba21f172a1e2ba1f
+    m_Address: Game/UI/MiniGame/AuroraBounce
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7d71516236dd3e64aa2c45fb73e57f77
+    m_Address: Game/UI/MiniGame/SeaWindow
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7e4d2150de90d994cb2d600896225f56
+    m_Address: Game/UI/MiniGame/LilyHop
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 8134a262943791144a31f400c6b59f30
+    m_Address: Game/UI/MiniGame/ColorLab
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: a0730f867bdba534086cfa095b1b2a67
+    m_Address: Game/UI/MiniGame/BridgeTraffic
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: af49cd7d5e703cc43b471fe6f1f950ce
+    m_Address: Game/UI/MiniGame/DockStack
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -50,8 +130,23 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: cacacb40d80daf045a49e4cf612f8254
+    m_Address: Game/UI/MiniGame/DeepSeaSonar
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: cc59cd0f4f9d9664583594b54289ee92
     m_Address: Game/UI/MiniGame/PastryCatch
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: cc840e17f96603d44846360cd0099413
+    m_Address: Game/UI/MiniGame/SnowySled
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: dbd22b6c51a451243a876005b0ce218b
+    m_Address: Game/UI/MiniGame/PixelLoom
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
