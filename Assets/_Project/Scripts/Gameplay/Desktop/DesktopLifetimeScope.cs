@@ -23,7 +23,6 @@ namespace DesktopGame
         [SerializeField] private DialogueCharacter _vivianCharacter;
         [SerializeField] private ChatDatabase _vivianChatDatabase;
         [SerializeField] private CraftDatabase _craftDatabase;
-        [SerializeField] private bool _craftItemPetTest;
         [SerializeField] private ItemCatalog _itemCatalog;
         [SerializeField] private WebSiteCatalog _webSiteCatalog;
         [SerializeField] private DesktopCursorCatalog _cursorCatalog;
@@ -48,8 +47,6 @@ namespace DesktopGame
 
             builder.RegisterUIManager(_uiSettings);
             builder.Register<DesktopSession>(Lifetime.Scoped);
-            if (_craftItemPetTest)
-                CraftItemPetTestSetup.Register(builder, _itemCatalog);
             builder.Register<DesktopNetworkService>(Lifetime.Scoped);
             builder.Register<DesktopBrowserService>(Lifetime.Scoped);
             builder.Register<AnonymousThreadSession>(Lifetime.Scoped);

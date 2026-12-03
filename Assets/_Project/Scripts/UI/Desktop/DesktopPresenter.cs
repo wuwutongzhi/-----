@@ -132,12 +132,6 @@ namespace DesktopGame
             }
         }
 
-        protected override void OnAfterShow()
-        {
-            if (_session.IsCraftItemPetTest)
-                OpenPet();
-        }
-
         protected override void OnAfterHide()
         {
             if (View != null && _session.Taskbar == View.Taskbar)

@@ -48,6 +48,10 @@ namespace DesktopGame.Editor
             Field(container, At(row, "_aliases"), "搜索别名");
             if (ShowBodyLinks)
                 Field(container, At(row, "_links"), "正文链接");
+            Field(container, At(row, "_requiredConditionKey"), "访问条件 Key (可选)");
+            Field(container, At(row, "_requiredConditionValue"), "访问条件期望值");
+            Field(container, At(row, "_onVisitSignalKey"), "访问时发出 Signal (可选)");
+            Field(container, At(row, "_onVisitSignalPayload"), "Signal Payload");
         }
 
         protected virtual void DrawArticleDetails(VisualElement container, SerializedProperty row) { }
@@ -106,6 +110,10 @@ namespace DesktopGame.Editor
             Set(row, "_image", (UnityEngine.Object)null);
             At(row, "_links").ClearArray();
             Set(row, "_pagePrefab", prefab);
+            Set(row, "_requiredConditionKey", string.Empty);
+            Set(row, "_requiredConditionValue", string.Empty);
+            Set(row, "_onVisitSignalKey", string.Empty);
+            Set(row, "_onVisitSignalPayload", string.Empty);
         }
 
         internal static int FindPage(SerializedProperty pages, string address)

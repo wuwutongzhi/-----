@@ -16,6 +16,8 @@ namespace DesktopGame.Editor
     {
         private GameSaveManager _saveManager;
         private PetStateStore _petState;
+        private DesktopPetGrowth _petGrowth;
+        private StoryProgressService _storyProgress;
         private BrowserHistoryStore _browserHistory;
         private ComputerFileSystemStore _computerFs;
         private SaveSystem _liveSystem;
@@ -93,8 +95,12 @@ namespace DesktopGame.Editor
 
             _saveManager = TryResolve<GameSaveManager>();
             _petState = TryResolve<PetStateStore>();
+            _petGrowth = TryResolve<DesktopPetGrowth>();
+            _storyProgress = TryResolve<StoryProgressService>();
             _browserHistory = TryResolve<BrowserHistoryStore>();
             _computerFs = TryResolve<ComputerFileSystemStore>();
+            if (_storyProgress != null)
+                _storyProgress.Changed += OnSaveDataChanged;
             if (_browserHistory != null)
                 _browserHistory.Changed += OnSaveDataChanged;
             if (_computerFs != null)
@@ -102,6 +108,7 @@ namespace DesktopGame.Editor
             if (_petState != null)
             {
                 _petState.RadialSlotsChanged += OnSaveDataChanged;
+                _petState.PetGrowthChanged += OnSaveDataChanged;
                 _petState.OutfitChanged += OnOutfitChanged;
                 _petState.DialogueProgressRestored += OnDialogueProgressRestored;
             }
@@ -138,9 +145,18 @@ namespace DesktopGame.Editor
             if (_petState != null)
             {
                 _petState.RadialSlotsChanged -= OnSaveDataChanged;
+                _petState.PetGrowthChanged -= OnSaveDataChanged;
                 _petState.OutfitChanged -= OnOutfitChanged;
                 _petState.DialogueProgressRestored -= OnDialogueProgressRestored;
                 _petState = null;
+            }
+
+            _petGrowth = null;
+
+            if (_storyProgress != null)
+            {
+                _storyProgress.Changed -= OnSaveDataChanged;
+                _storyProgress = null;
             }
 
             if (_browserHistory != null)
@@ -211,7 +227,7 @@ namespace DesktopGame.Editor
             if (!EditorApplication.isPlaying)
             {
                 AddKeyValue(_panelBody, "手动槽位上限", $"{GameSaveManager.ManualSlotCount} 个 (manual-slot-1 ~ {GameSaveManager.ManualSlotCount})");
-                AddKeyValue(_panelBody, "已注册全局块", "pet_radial_wheel, browser_history, computer_fs");
+                AddKeyValue(_panelBody, "已注册全局块", "pet_radial_wheel, story_progress, computer_fs, desktop_apps, chat_save, browser_*, xsite_*");
                 AddKeyValue(_panelBody, "默认存档目录", SavePaths.DefaultDirectory);
 
                 var row = MakeRow();
@@ -234,6 +250,8 @@ namespace DesktopGame.Editor
             {
                 _saveManager = TryResolve<GameSaveManager>();
                 _petState = TryResolve<PetStateStore>();
+                _petGrowth = TryResolve<DesktopPetGrowth>();
+                _storyProgress = TryResolve<StoryProgressService>();
                 _browserHistory = TryResolve<BrowserHistoryStore>();
                 _computerFs = TryResolve<ComputerFileSystemStore>();
                 if (_saveManager != null)
@@ -288,6 +306,29 @@ namespace DesktopGame.Editor
             })
             { text = "打开目录" });
             _panelBody.Add(ctrlRow);
+
+            if (_storyProgress != null)
+            {
+                var storyState = _storyProgress.CaptureState();
+                var storyFoldout = new Foldout { text = $"剧情进度：第 {storyState.CurrentDay} 天 ({storyState.CompletedMilestoneIds.Count} 里程碑)", value = true };
+                if (storyState.CompletedMilestoneIds.Count > 0)
+                    AddKeyValue(storyFoldout, "已完成", string.Join(", ", storyState.CompletedMilestoneIds));
+                var storyRow = MakeRow();
+                storyRow.Add(new Button(() => _storyProgress.AdvanceDayAsync(_storyProgress.CurrentDay).Forget()) { text = "推进 +1 天" });
+                storyRow.Add(new Button(StoryProgressWindow.Open) { text = "打开天数与黑板调试" });
+                storyFoldout.Add(storyRow);
+                _panelBody.Add(storyFoldout);
+            }
+
+            if (_petGrowth != null)
+            {
+                var g = _petGrowth.State;
+                var growthFoldout = new Foldout { text = $"桌宠成长：{_petGrowth.ActiveForm?.Label ?? g.FormId} ({g.FormId})", value = true };
+                AddKeyValue(growthFoldout, "已解锁形态", g.UnlockedForms.Count == 0 ? "—" : string.Join(", ", g.UnlockedForms));
+                AddKeyValue(growthFoldout, "已学会技能", g.LearnedSkills.Count == 0 ? "—" : string.Join(", ", g.LearnedSkills));
+                AddKeyValue(growthFoldout, "说话风格", string.IsNullOrWhiteSpace(g.SpeechStyleId) ? "silent" : g.SpeechStyleId);
+                _panelBody.Add(growthFoldout);
+            }
 
             if (_petState != null)
             {

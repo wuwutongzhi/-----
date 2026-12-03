@@ -23,6 +23,7 @@ namespace DesktopGame
         [SerializeField] private NewsSiteRow _rowTemplate;
 
         [Inject] private WebSiteCatalog _catalog;
+        [Inject] private IWebExternalContext _webContext;
 
         public override void OnPageEnter(WebPageContext context)
         {
@@ -38,7 +39,8 @@ namespace DesktopGame
             Sprite cover = null;
             if (isIndex)
             {
-                foreach (var news in _catalog.News)
+                var visibleNews = _catalog.GetVisibleNews(_webContext);
+                foreach (var news in visibleNews)
                 {
                     if (news != null && !string.IsNullOrWhiteSpace(news.Target))
                         AddRow(context, news.Title, news.Target, news.Summary, news.Image);

@@ -31,7 +31,6 @@ namespace DesktopGame.Tests.Editor
         public void ItemCatalogAssets_DeserializeDesktopFilePayloadsIntact()
         {
             VerifyItemCatalog("Assets/_Project/Config/DesktopItemCatalog.asset");
-            VerifyItemCatalog("Assets/_Project/Config/CraftItemPetTestItemCatalog.asset");
         }
 
         [Test]

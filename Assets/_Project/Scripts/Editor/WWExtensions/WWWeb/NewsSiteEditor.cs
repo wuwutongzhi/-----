@@ -49,6 +49,8 @@ namespace DesktopGame.Editor
                 address => string.IsNullOrEmpty(address) ? "请选择报道" : address);
             SpriteField(container, At(row, "_image"), "推荐配图");
             LongText(container, At(row, "_summary"), "摘要", 130);
+            Field(container, At(row, "_requiredConditionKey"), "显示条件 Key (如 story.day)");
+            Field(container, At(row, "_requiredConditionValue"), "显示条件期望值 (留空表示非空/为真)");
         }
 
         protected override string CheckNewKey(string key) => Tab == 0 ? base.CheckNewKey(key) : null;
@@ -65,6 +67,8 @@ namespace DesktopGame.Editor
             Set(row, "_summary", string.Empty);
             Set(row, "_target", string.Empty);
             Set(row, "_image", (UnityEngine.Object)null);
+            Set(row, "_requiredConditionKey", string.Empty);
+            Set(row, "_requiredConditionValue", string.Empty);
         }
 
         protected override string CannotDelete(SerializedProperty row) =>

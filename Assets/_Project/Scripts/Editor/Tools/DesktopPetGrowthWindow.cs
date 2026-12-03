@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
-using UnityEditor.SceneManagement;
 using UnityEngine;
 using WWCraft;
 using WWCraft.Editor;
@@ -20,68 +19,116 @@ namespace DesktopGame.Editor
         private const string CraftPath = "Assets/_Project/Config/DesktopCraftDatabase.asset";
         private const string CatalogPath = "Assets/_Project/Resources/DesktopPetGrowthCatalog.asset";
         private const string ItemPath = "Assets/_Project/Config/DesktopItemCatalog.asset";
-        private const string TestItemPath = "Assets/_Project/Config/CraftItemPetTestItemCatalog.asset";
         private const string PetPrefabPath = "Assets/_Project/Prefabs/UI/DesktopScene/DesktopPet/DesktopPetUIView.prefab";
         private const string CompactPrefabPath = "Assets/_Project/Prefabs/UI/DesktopScene/DesktopPet/DesktopPetCompactMenu.prefab";
-        private const string TestScenePath = "Assets/_Project/Scenes/CraftItemPetTest.unity";
-        private static readonly string[] Categories = { "模型", "说话方式", "动作列表", "技能" };
+
+        private static readonly string[] Categories = { "形态", "说话方式（回退）", "动作列表", "技能" };
         private static readonly string[] CatalogProperties = { "Forms", "SpeechStyles", "ActionLists", "Skills" };
         private static readonly string[] EffectLabels = { "形态", "说话方式", "动作列表", "技能", "服装" };
         private static readonly string[] SkillKinds = { "制作数列小游戏", "改造桌面壁纸" };
         private static readonly string[] FormModes = { "像素块", "像素人形", "3D 薇薇安", "自定义 Prefab" };
         private static readonly string[] MenuStyles = { "2D 简洁菜单", "3D 环形菜单" };
-        private static readonly string[] Tabs = { "外观与能力", "投喂与进化", "合成配方", "候选内容" };
+        private static readonly string[] Tabs = { "外观与能力", "投喂反应", "候选内容" };
 
         [SerializeField] private CraftDatabase _database;
-        [SerializeField] private CraftRecipe _recipe;
         [SerializeField] private ItemCatalog _items;
         [SerializeField] private string _formId = DesktopPetGrowthCatalog.BlockId;
         [SerializeField] private string _itemId;
         [SerializeField] private int _tab;
+
         private DesktopPetGrowthCatalog _catalog;
+        private SerializedObject _serializedCatalog;
+        private DialogueDatabase _cachedDialogueDb;
+        private EventCatalog _cachedEventCatalog;
         private int _category;
         private Vector2 _navigationScroll;
         private Vector2 _scroll;
 
         [MenuItem("DesktopGame/养成/桌宠编辑器", false, 10)]
-        private static void Open() => GetWindow<DesktopPetGrowthWindow>("桌宠编辑器");
-
-        [MenuItem("DesktopGame/养成/投喂编辑器", false, 11)]
-        private static void OpenFeeding()
-        {
-            var window = GetWindow<DesktopPetGrowthWindow>("桌宠编辑器");
-            window._tab = 2;
-            window._scroll = Vector2.zero;
-        }
+        public static void Open() => GetWindow<DesktopPetGrowthWindow>("桌宠编辑器");
 
         private void OnEnable()
         {
-            minSize = new Vector2(760, 450);
+            minSize = new Vector2(780, 460);
+            ReloadAssets();
+        }
+
+        private void OnDisable()
+        {
+            ReleaseSerializedCatalog();
+        }
+
+        private void OnFocus()
+        {
+            RefreshAuxiliaryAssets();
+        }
+
+        private void ReloadAssets()
+        {
             if (_database == null)
                 _database = AssetDatabase.LoadAssetAtPath<CraftDatabase>(CraftPath);
             if (_items == null)
+                _items = AssetDatabase.LoadAssetAtPath<ItemCatalog>(ItemPath);
+
+            var loadedCatalog = AssetDatabase.LoadAssetAtPath<DesktopPetGrowthCatalog>(CatalogPath);
+            if (_catalog != loadedCatalog)
             {
-                var items = AssetDatabase.LoadAssetAtPath<ItemCatalog>(ItemPath);
-                _items = items != null ? items : AssetDatabase.LoadAssetAtPath<ItemCatalog>(TestItemPath);
+                _catalog = loadedCatalog;
+                ReleaseSerializedCatalog();
             }
-            _catalog = AssetDatabase.LoadAssetAtPath<DesktopPetGrowthCatalog>(CatalogPath);
+
+            RefreshAuxiliaryAssets();
+        }
+
+        private void RefreshAuxiliaryAssets()
+        {
+            _cachedDialogueDb = AssetDatabase.LoadAssetAtPath<DialogueDatabase>(DesktopEventAssetSync.VivianDialoguePath);
+            _cachedEventCatalog = AssetDatabase.LoadAssetAtPath<EventCatalog>(DesktopEventAssetSync.EventCatalogPath);
+        }
+
+        private SerializedObject GetSerializedCatalog()
+        {
+            if (_catalog == null)
+            {
+                ReleaseSerializedCatalog();
+                return null;
+            }
+
+            if (_serializedCatalog == null || _serializedCatalog.targetObject != _catalog)
+            {
+                ReleaseSerializedCatalog();
+                _serializedCatalog = new SerializedObject(_catalog);
+            }
+
+            _serializedCatalog.UpdateIfRequiredOrScript();
+            return _serializedCatalog;
+        }
+
+        private void ReleaseSerializedCatalog()
+        {
+            _serializedCatalog?.Dispose();
+            _serializedCatalog = null;
         }
 
         private void OnGUI()
         {
             if (_catalog == null)
-                _catalog = AssetDatabase.LoadAssetAtPath<DesktopPetGrowthCatalog>(CatalogPath);
+                ReloadAssets();
+
             if (_catalog == null)
             {
-                EditorGUILayout.HelpBox("创建桌宠内容库后，可以编辑模型、台词、动作列表和技能。", MessageType.Info);
-                if (GUILayout.Button("创建内容库"))
+                EditorGUILayout.HelpBox("创建桌宠内容库后，可以编辑形态、投喂反应、动作列表与技能。", MessageType.Info);
+                if (GUILayout.Button("创建桌宠内容库"))
                 {
                     _catalog = CreateInstance<DesktopPetGrowthCatalog>();
                     AssetDatabase.CreateAsset(_catalog, CatalogPath);
+                    AssetDatabase.SaveAssetIfDirty(_catalog);
+                    ReleaseSerializedCatalog();
                 }
                 return;
             }
 
+            _tab = Mathf.Clamp(_tab, 0, Tabs.Length - 1);
             if (_catalog.FindForm(_formId) == null)
                 _formId = _catalog.Forms.FirstOrDefault(form => form != null)?.Id;
 
@@ -96,7 +143,8 @@ namespace DesktopGame.Editor
                     EditorGUILayout.Space(6);
                     EditorGUILayout.LabelField(form == null ? "桌宠形态" : FormLabel(form), EditorStyles.boldLabel);
                     if (archive != null)
-                        EditorGUILayout.LabelField("投喂后 · " + ArchiveLabel(archive), EditorStyles.miniLabel);
+                        EditorGUILayout.LabelField("当前选中投喂包 · " + ArchiveLabel(archive), EditorStyles.miniLabel);
+
                     int tab = GUILayout.Toolbar(_tab, Tabs);
                     if (tab != _tab)
                     {
@@ -104,6 +152,7 @@ namespace DesktopGame.Editor
                         _tab = tab;
                         GUIUtility.ExitGUI();
                     }
+
                     using (var scroll = new EditorGUILayout.ScrollViewScope(_scroll))
                     {
                         _scroll = scroll.scrollPosition;
@@ -111,8 +160,7 @@ namespace DesktopGame.Editor
                         {
                             case 0: DrawForm(form, archive); break;
                             case 1: DrawArchive(form, archive); break;
-                            case 2: DrawRecipes(); break;
-                            case 3: DrawCatalog(); break;
+                            case 2: DrawCatalog(); break;
                         }
                     }
                 }
@@ -123,14 +171,14 @@ namespace DesktopGame.Editor
         {
             using (new EditorGUILayout.HorizontalScope(EditorStyles.toolbar))
             {
-                GUILayout.Label("养成与投喂", EditorStyles.miniBoldLabel, GUILayout.Width(86));
+                GUILayout.Label("物品目录", EditorStyles.miniBoldLabel, GUILayout.Width(54));
                 EditorGUI.BeginChangeCheck();
-                var items = (ItemCatalog)EditorGUILayout.ObjectField(_items, typeof(ItemCatalog), false, GUILayout.MinWidth(145));
+                var items = (ItemCatalog)EditorGUILayout.ObjectField(_items, typeof(ItemCatalog), false, GUILayout.MinWidth(150));
                 if (EditorGUI.EndChangeCheck())
                     SetItemCatalog(items);
-                if (GUILayout.Button("正式目录", EditorStyles.toolbarButton, GUILayout.Width(58)))
-                    SetItemCatalog(AssetDatabase.LoadAssetAtPath<ItemCatalog>(ItemPath));
+
                 GUILayout.FlexibleSpace();
+
                 using (new EditorGUI.DisabledScope(_items == null))
                 {
                     if (GUILayout.Button("WWItem", EditorStyles.toolbarButton))
@@ -139,19 +187,36 @@ namespace DesktopGame.Editor
                         ItemCatalogWindow.Open();
                     }
                 }
+
                 using (new EditorGUI.DisabledScope(_database == null))
+                {
                     if (GUILayout.Button("WWCraft", EditorStyles.toolbarButton))
-                        WWCraftEditorWindow.Open(_database, _recipe);
-                using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))
-                    if (GUILayout.Button("打开联调场景", EditorStyles.toolbarButton))
-                        OpenTestScene();
+                        WWCraftEditorWindow.Open(_database);
+                }
+
+                using (new EditorGUI.DisabledScope(_cachedDialogueDb == null))
+                {
+                    if (GUILayout.Button("WWDialogue", EditorStyles.toolbarButton))
+                        DialogueEditorWindow.Open(_cachedDialogueDb);
+                }
+
+                using (new EditorGUI.DisabledScope(_cachedEventCatalog == null))
+                {
+                    if (GUILayout.Button("WWEvent", EditorStyles.toolbarButton))
+                        WWEventStudioWindow.Open(_cachedEventCatalog);
+                }
+
+                if (GUILayout.Button(new GUIContent("同步事件", "按当前形态/技能/投喂规则同步 DesktopEventCatalog"), EditorStyles.toolbarButton))
+                {
+                    _cachedEventCatalog = DesktopEventAssetSync.SyncEventCatalog();
+                    EventReferenceRegistry.Refresh();
+                }
+
                 if (GUILayout.Button("保存", EditorStyles.toolbarButton))
                 {
                     AssetDatabase.SaveAssetIfDirty(_catalog);
                     if (_items != null)
                         AssetDatabase.SaveAssetIfDirty(_items);
-                    if (_recipe != null)
-                        AssetDatabase.SaveAssetIfDirty(_recipe);
                 }
             }
         }
@@ -165,28 +230,22 @@ namespace DesktopGame.Editor
             GUIUtility.ExitGUI();
         }
 
-        private static void OpenTestScene()
-        {
-            if (EditorSceneManager.GetActiveScene().path == TestScenePath ||
-                !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
-                return;
-            EditorSceneManager.OpenScene(TestScenePath);
-        }
-
         private void DrawNavigation()
         {
             const float navigationWidth = 240f;
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox, GUILayout.Width(navigationWidth)))
             {
-                EditorGUILayout.LabelField("形态与投喂状态", EditorStyles.boldLabel);
+                EditorGUILayout.LabelField("形态与投喂包", EditorStyles.boldLabel);
                 using var scroll = new EditorGUILayout.ScrollViewScope(_navigationScroll, GUILayout.ExpandHeight(true));
                 _navigationScroll = scroll.scrollPosition;
+
                 foreach (var form in _catalog.Forms)
                 {
                     if (form == null)
                         continue;
+
                     bool active = _formId == form.Id;
-                    if (DrawNavigationButton(active, FormLabel(form), "编辑形态与默认交互"))
+                    if (DrawNavigationButton(active, FormLabel(form), $"形态 ID: {form.Id}"))
                     {
                         _formId = form.Id;
                         _itemId = null;
@@ -194,25 +253,28 @@ namespace DesktopGame.Editor
                         _scroll = Vector2.zero;
                         GUIUtility.ExitGUI();
                     }
+
                     if (!active || _items == null)
                         continue;
+
                     foreach (var item in _items.Items)
                     {
                         if (!IsFeedableArchive(item) || !ArchiveBelongsToForm(item, form.Id))
                             continue;
+
                         using (new EditorGUILayout.HorizontalScope())
                         {
                             GUILayout.Space(13);
-                            if (DrawNavigationButton(_itemId == item.Id, "+ " + ArchiveLabel(item), "查看这个 ZIP 的投喂效果"))
+                            if (DrawNavigationButton(_itemId == item.Id, "+ " + ArchiveLabel(item), $"物品 ID: {item.Id}"))
                             {
                                 _itemId = item.Id;
                                 _tab = 1;
                                 _scroll = Vector2.zero;
-                                _recipe = FindArchiveRecipe(item.Id);
                                 GUIUtility.ExitGUI();
                             }
                         }
                     }
+
                     EditorGUILayout.Space(5);
                 }
             }
@@ -269,26 +331,28 @@ namespace DesktopGame.Editor
                 return;
             }
 
-            var serialized = new SerializedObject(_catalog);
+            var serialized = GetSerializedCatalog();
             var item = FindEntry(serialized.FindProperty("Forms"), form.Id);
             if (item == null)
                 return;
 
+            bool builtIn = IsBuiltInForm(form.Id);
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
             {
                 EditorGUILayout.LabelField("外观与交互", EditorStyles.boldLabel);
                 EditorGUILayout.PropertyField(item.FindPropertyRelative("Label"), new GUIContent("形态名称"));
-                using (new EditorGUI.DisabledScope(true))
-                    EditorGUILayout.PropertyField(item.FindPropertyRelative("Id"), new GUIContent("存档 ID"));
-                DrawOptionFields(item, IsBuiltInForm(form.Id), 0);
+                DrawEditableIdField(item.FindPropertyRelative("Id"), builtIn, ref _formId);
+                DrawOptionFields(item, builtIn, 0);
 
                 var uiStyle = item.FindPropertyRelative("UiStyle");
                 uiStyle.enumValueIndex = EditorGUILayout.Popup("交互菜单", uiStyle.enumValueIndex, MenuStyles);
                 bool radial = uiStyle.enumValueIndex == (int)PetFormUiStyle.Radial;
                 var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(radial ? PetPrefabPath : CompactPrefabPath);
                 using (new EditorGUI.DisabledScope(prefab == null))
+                {
                     if (GUILayout.Button(radial ? "编辑 3D 环形菜单 Prefab" : "编辑 2D 交互菜单 Prefab"))
                         AssetDatabase.OpenAsset(prefab);
+                }
             }
 
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
@@ -303,19 +367,63 @@ namespace DesktopGame.Editor
                 }
                 EditorGUILayout.LabelField("默认可用动作", EditorStyles.miniBoldLabel);
                 DrawActionIds(item.FindPropertyRelative("DefaultActions"), false);
-                EditorGUILayout.HelpBox("在左侧选 ZIP 查看投喂后会新增的入口和动作。", MessageType.None);
             }
+
             serialized.ApplyModifiedProperties();
+
+            DrawFormDialogueSummary(form);
 
             if (archive != null)
                 DrawArchivePreview(form, archive);
+        }
+
+        private void DrawFormDialogueSummary(PetFormOption form)
+        {
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+            {
+                EditorGUILayout.LabelField("WWDialogue / WWEvent 形态联动", EditorStyles.boldLabel);
+
+                string formConditionHint = $"{DesktopEventKeys.FlagPetForm} == {form.Id}";
+                string evolveEventKey = DesktopEventKeys.PetEvolved(form.Id);
+
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    EditorGUILayout.LabelField("日常对话过滤条件", formConditionHint);
+                    if (GUILayout.Button("复制 ID", GUILayout.Width(64)))
+                        EditorGUIUtility.systemCopyBuffer = form.Id;
+                }
+
+                if (!string.Equals(form.Id, DesktopPetGrowthCatalog.BlockId, StringComparison.Ordinal))
+                    EditorGUILayout.LabelField("首次进化事件 Key", evolveEventKey);
+
+                int conditionMatches = CountFormDialogueConditions(_cachedDialogueDb, form.Id);
+                int evolveMatches = CountEventDialogueEntries(_cachedDialogueDb, evolveEventKey);
+                EditorGUILayout.LabelField("已配置对话条目",
+                    _cachedDialogueDb == null
+                        ? "未找到 VivianDialogueDatabase"
+                        : $"条件匹配此形态 {conditionMatches} 条  ·  进化事件触发 {evolveMatches} 条");
+
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    using (new EditorGUI.DisabledScope(_cachedDialogueDb == null))
+                    {
+                        if (GUILayout.Button("打开 WWDialogue 编辑台词"))
+                            DialogueEditorWindow.Open(_cachedDialogueDb);
+                    }
+                    using (new EditorGUI.DisabledScope(_cachedEventCatalog == null))
+                    {
+                        if (GUILayout.Button("在 WWEvent 中查看事件"))
+                            WWEventStudioWindow.Open(_cachedEventCatalog);
+                    }
+                }
+            }
         }
 
         private void DrawArchive(PetFormOption form, ItemDefinition archive)
         {
             if (archive == null)
             {
-                EditorGUILayout.HelpBox("从左侧选择一个 ZIP，查看和编辑它在桌宠侧的投喂反应规则。", MessageType.Info);
+                EditorGUILayout.HelpBox("从左侧选择一个 ZIP，查看和编辑它在桌宠侧的投喂反应规则。合成配方请点击右上角「WWCraft」编辑。", MessageType.Info);
                 return;
             }
 
@@ -328,14 +436,25 @@ namespace DesktopGame.Editor
                 EditorGUILayout.LabelField("ZIP 名称", ArchiveLabel(archive));
                 if (!string.IsNullOrWhiteSpace(archive.Description))
                     EditorGUILayout.LabelField("物品说明", archive.Description, EditorStyles.wordWrappedLabel);
-                if (_items != null && GUILayout.Button("在 WWItem 物品编辑器中编辑名称/图标"))
+
+                using (new EditorGUILayout.HorizontalScope())
                 {
-                    Selection.activeObject = _items;
-                    ItemCatalogWindow.Open();
+                    if (_items != null && GUILayout.Button("在 WWItem 中编辑物品"))
+                    {
+                        Selection.activeObject = _items;
+                        ItemCatalogWindow.Open();
+                    }
+
+                    var recipe = FindArchiveRecipe(archive.Id);
+                    using (new EditorGUI.DisabledScope(_database == null))
+                    {
+                        if (GUILayout.Button(recipe != null ? "在 WWCraft 中查看配方" : "打开 WWCraft 创建配方"))
+                            WWCraftEditorWindow.Open(_database, recipe);
+                    }
                 }
             }
 
-            var serialized = new SerializedObject(_catalog);
+            var serialized = GetSerializedCatalog();
             var feedRules = serialized.FindProperty("FeedRules");
             var ruleProp = FindFeedRuleProperty(feedRules, archive.Id);
             if (ruleProp == null)
@@ -372,14 +491,18 @@ namespace DesktopGame.Editor
             }
 
             string feedEventKey = DesktopEventKeys.PetFed(archive.Id);
-            var dialogueDb = AssetDatabase.LoadAssetAtPath<DialogueDatabase>(DesktopEventAssetSync.VivianDialoguePath);
-            var eventCatalog = AssetDatabase.LoadAssetAtPath<EventCatalog>(DesktopEventAssetSync.EventCatalogPath);
-            var feedEntry = FindFeedDialogueEntry(dialogueDb, feedEventKey);
+            var feedEntry = FindFeedDialogueEntry(_cachedDialogueDb, feedEventKey);
 
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
             {
                 EditorGUILayout.LabelField("WWEvent 事件与 WWDialogue 投喂台词", EditorStyles.boldLabel);
-                EditorGUILayout.LabelField("触发事件 Key", feedEventKey);
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    EditorGUILayout.LabelField("触发事件 Key", feedEventKey);
+                    if (GUILayout.Button("复制 Key", GUILayout.Width(68)))
+                        EditorGUIUtility.systemCopyBuffer = feedEventKey;
+                }
+
                 if (feedEntry?.Conversation?.Lines?.Count > 0)
                 {
                     foreach (var line in feedEntry.Conversation.Lines)
@@ -399,18 +522,14 @@ namespace DesktopGame.Editor
 
                 using (new EditorGUILayout.HorizontalScope())
                 {
-                    using (new EditorGUI.DisabledScope(dialogueDb == null))
+                    using (new EditorGUI.DisabledScope(_cachedDialogueDb == null))
                         if (GUILayout.Button("在 WWDialogue 中编辑台词"))
-                            DialogueEditorWindow.Open(dialogueDb);
-                    using (new EditorGUI.DisabledScope(eventCatalog == null))
+                            DialogueEditorWindow.Open(_cachedDialogueDb);
+                    using (new EditorGUI.DisabledScope(_cachedEventCatalog == null))
                         if (GUILayout.Button("在 WWEvent 中查看事件"))
-                            WWEventStudioWindow.Open(eventCatalog);
+                            WWEventStudioWindow.Open(_cachedEventCatalog);
                 }
             }
-
-            var recipe = FindArchiveRecipe(archive.Id);
-            if (recipe != null && GUILayout.Button("查看对应 WWCraft 配方"))
-                WWCraftEditorWindow.Open(_database, recipe);
         }
 
         private void DrawArchivePreview(PetFormOption form, ItemDefinition archive)
@@ -433,11 +552,12 @@ namespace DesktopGame.Editor
                     DrawPreviewForm("投喂前", origin, "任意可投喂的形态");
                     DrawPreviewForm("投喂后", destination, "—");
                 }
-                var dialogueDb = AssetDatabase.LoadAssetAtPath<DialogueDatabase>(DesktopEventAssetSync.VivianDialoguePath);
-                var feedEntry = FindFeedDialogueEntry(dialogueDb, DesktopEventKeys.PetFed(archive.Id));
+
+                var feedEntry = FindFeedDialogueEntry(_cachedDialogueDb, DesktopEventKeys.PetFed(archive.Id));
                 string previewLine = feedEntry?.Conversation?.Lines?.FirstOrDefault(l => l != null && !string.IsNullOrWhiteSpace(l.Text))?.Text;
                 if (!string.IsNullOrWhiteSpace(previewLine))
                     EditorGUILayout.LabelField(previewLine, EditorStyles.wordWrappedLabel);
+
                 foreach (var effect in rule.Effects ?? Enumerable.Empty<PetGrowthEffect>())
                 {
                     if (effect == null)
@@ -449,7 +569,7 @@ namespace DesktopGame.Editor
                     {
                         var speech = _catalog.FindSpeech(effect.TargetId);
                         if (speech?.Lines?.Length > 0)
-                            EditorGUILayout.LabelField("日常台词 · " + speech.Lines[0], EditorStyles.wordWrappedLabel);
+                            EditorGUILayout.LabelField("回退台词 · " + speech.Lines[0], EditorStyles.wordWrappedLabel);
                     }
                     if (effect.Kind == PetGrowthEffectKind.ActionList && _catalog.FindActionList(effect.TargetId) is { } actions)
                     {
@@ -458,194 +578,77 @@ namespace DesktopGame.Editor
                         EditorGUILayout.LabelField(names, EditorStyles.wordWrappedLabel);
                     }
                 }
+
                 if (!string.IsNullOrEmpty(rule.RequiredFormId) && rule.RequiredFormId != form?.Id)
                     EditorGUILayout.LabelField("需要先切换到「" + (_catalog.FindForm(rule.RequiredFormId)?.Label ?? rule.RequiredFormId) + "」。", EditorStyles.wordWrappedLabel);
             }
         }
 
-        private static SerializedProperty FindFeedRuleProperty(SerializedProperty feedRules, string archiveItemId)
+        private void DrawCatalog()
         {
-            if (feedRules == null || string.IsNullOrEmpty(archiveItemId))
-                return null;
-            for (int i = 0; i < feedRules.arraySize; i++)
-            {
-                var element = feedRules.GetArrayElementAtIndex(i);
-                var idProp = element.FindPropertyRelative("ArchiveItemId");
-                if (idProp != null && string.Equals(idProp.stringValue?.Trim(), archiveItemId, StringComparison.OrdinalIgnoreCase))
-                    return element;
-            }
-            return null;
-        }
+            _category = GUILayout.Toolbar(_category, Categories);
+            if (_category == 1)
+                EditorGUILayout.HelpBox("建议将正式多形态台词统一配置在 WWDialogue 中（条件 pet.form == <形态ID>），此处的说话方式仅作未配置对话时的轻量回退。", MessageType.Info);
 
-        private static void DrawPreviewForm(string title, PetFormOption form, string fallback)
-        {
-            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox, GUILayout.ExpandWidth(true)))
-            {
-                EditorGUILayout.LabelField(title, EditorStyles.miniLabel);
-                EditorGUILayout.LabelField(form?.Label ?? fallback, EditorStyles.boldLabel);
-                if (form != null)
-                    EditorGUILayout.LabelField(MenuStyles[(int)form.UiStyle], EditorStyles.miniLabel);
-            }
-        }
-
-        private static DialogueEntry FindFeedDialogueEntry(DialogueDatabase db, string eventKey)
-        {
-            if (db == null || string.IsNullOrWhiteSpace(eventKey))
-                return null;
-            return db.Entries.FirstOrDefault(e =>
-                e != null &&
-                (e.Triggers & DialogueTrigger.Event) != 0 &&
-                string.Equals(e.TriggerEventKey?.Trim(), eventKey, StringComparison.OrdinalIgnoreCase));
-        }
-
-        private CraftRecipe FindArchiveRecipe(string itemId) => _database?.Recipes.FirstOrDefault(recipe =>
-            recipe?.Outputs?.Any(output => string.Equals(output?.Id, itemId, StringComparison.OrdinalIgnoreCase)) == true);
-
-        private static SerializedProperty FindEntry(SerializedProperty list, string id)
-        {
+            var serialized = GetSerializedCatalog();
+            var list = serialized.FindProperty(CatalogProperties[_category]);
+            var seen = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < list.arraySize; i++)
             {
-                var element = list.GetArrayElementAtIndex(i);
-                if (element.FindPropertyRelative("Id")?.stringValue == id)
-                    return element;
-            }
-            return null;
-        }
-
-        private void DrawRecipes()
-        {
-            _database = (CraftDatabase)EditorGUILayout.ObjectField("配方库", _database, typeof(CraftDatabase), false);
-            if (_database == null)
-                return;
-
-            var recipes = _database.Recipes.Where(recipe => recipe != null &&
-                recipe.GetPayload<DesktopPackRecipePayload>() != null).ToArray();
-            if (recipes.Length != 0)
-            {
-                int selected = Mathf.Max(0, Array.IndexOf(recipes, _recipe));
-                _recipe = recipes[EditorGUILayout.Popup("ZIP 配方", selected,
-                    recipes.Select(RecipeLabel).ToArray())];
-            }
-            else
-                _recipe = null;
-
-            using (new EditorGUILayout.HorizontalScope())
-            {
-                if (GUILayout.Button("新建 ZIP 配方"))
-                {
-                    CreateRecipe();
-                    GUIUtility.ExitGUI();
-                }
-                using (new EditorGUI.DisabledScope(_recipe == null))
-                    if (GUILayout.Button("保存当前配方"))
-                        AssetDatabase.SaveAssetIfDirty(_recipe);
-            }
-
-            if (_recipe == null)
-                return;
-            var serialized = new SerializedObject(_recipe);
-            var payload = serialized.FindProperty("Payload");
-            EditorGUILayout.PropertyField(serialized.FindProperty("DisplayName"), new GUIContent("配方名称"));
-            using (new EditorGUI.DisabledScope(true))
-                EditorGUILayout.PropertyField(serialized.FindProperty("Id"), new GUIContent("配方 ID"));
-            EditorGUILayout.PropertyField(payload.FindPropertyRelative("OutputBaseName"), new GUIContent("ZIP 文件名"));
-            EditorGUILayout.PropertyField(payload.FindPropertyRelative("ConsumeSourceFolder"), new GUIContent("打包后删除源文件夹"));
-            EditorGUILayout.PropertyField(serialized.FindProperty("Enabled"), new GUIContent("启用"));
-            EditorGUILayout.PropertyField(serialized.FindProperty("Priority"), new GUIContent("匹配优先级"));
-            EditorGUILayout.PropertyField(serialized.FindProperty("PoolMatchMode"), new GUIContent("匹配模式"));
-            DrawIngredients(serialized.FindProperty("Ingredients"));
-            EditorGUILayout.PropertyField(serialized.FindProperty("Outputs"), new GUIContent("WWItem 产物 ID"), true);
-            var outputItem = _items?.Items.FirstOrDefault(candidate => IsFeedableArchive(candidate) &&
-                _recipe.Outputs?.Any(output => string.Equals(output?.Id, candidate.Id, StringComparison.OrdinalIgnoreCase)) == true);
-            if (outputItem != null)
-            {
-                EditorGUILayout.HelpBox("「" + ArchiveLabel(outputItem) + "」的投喂效果由桌宠侧 PetFeedRule 按 ItemId 管理。", MessageType.Info);
-                if (GUILayout.Button("前往「投喂与进化」编辑该 ZIP 的桌宠反应"))
-                {
-                    var rule = _catalog.FindFeedRule(outputItem.Id);
-                    _formId = EvolutionTarget(rule)
-                        ?? (string.IsNullOrEmpty(rule?.RequiredFormId) ? _formId : rule.RequiredFormId);
-                    _itemId = outputItem.Id;
-                    _tab = 1;
-                    _scroll = Vector2.zero;
-                    serialized.ApplyModifiedProperties();
-                    GUIUtility.ExitGUI();
-                }
-            }
-            else
-            {
-                EditorGUILayout.HelpBox("请在 Outputs 中绑定一个 WWItem 的 .zip 物品 ID（WWCraft 只负责将原料合成为物品 ID）。", MessageType.Warning);
-            }
-            serialized.ApplyModifiedProperties();
-        }
-
-        private static string RecipeLabel(CraftRecipe recipe)
-        {
-            string name = recipe.GetPayload<DesktopPackRecipePayload>().OutputBaseName;
-            return string.IsNullOrWhiteSpace(name) ? recipe.DisplayName : $"{name}.zip  ·  {recipe.DisplayName}";
-        }
-
-        private void CreateRecipe()
-        {
-            var recipe = CreateInstance<CraftRecipe>();
-            recipe.Id = "pet_zip_" + Guid.NewGuid().ToString("N");
-            recipe.name = recipe.Id;
-            recipe.DisplayName = "新投喂配方";
-            recipe.Group = "桌宠打包";
-            recipe.PoolMatchMode = CraftPoolMatchMode.ExactPool;
-            recipe.Payload = new DesktopPackRecipePayload();
-            recipe.Ingredients.Add(new CraftIngredient { Count = 1, Consume = false });
-            Undo.RegisterCreatedObjectUndo(recipe, "新建投喂配方");
-            Undo.RecordObject(_database, "添加投喂配方");
-            AssetDatabase.AddObjectToAsset(recipe, _database);
-            _database.AddRecipeReference(recipe);
-            EditorUtility.SetDirty(_database);
-            AssetDatabase.SaveAssetIfDirty(_database);
-            _recipe = recipe;
-        }
-
-        private void DrawIngredients(SerializedProperty ingredients)
-        {
-            EditorGUILayout.LabelField("吃什么（WWItem 原料）", EditorStyles.boldLabel);
-            var itemChoices = _items != null && _items.Items != null
-                ? _items.Items
-                    .Where(item => item != null && !string.IsNullOrWhiteSpace(item.Id))
-                    .Select(item => (item.Id, string.IsNullOrWhiteSpace(item.DisplayName) ? item.Id : $"{item.DisplayName} ({item.Id})"))
-                    .ToList()
-                : new List<(string Id, string Label)>();
-            for (int i = 0; i < ingredients.arraySize; i++)
-            {
-                var item = ingredients.GetArrayElementAtIndex(i);
-                var mode = item.FindPropertyRelative("MatchMode");
+                var item = list.GetArrayElementAtIndex(i);
+                var id = item.FindPropertyRelative("Id");
+                var label = item.FindPropertyRelative("Label");
+                bool builtInForm = _category == 0 && IsBuiltInForm(id.stringValue);
                 using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
                 {
                     using (new EditorGUILayout.HorizontalScope())
                     {
-                        EditorGUILayout.PropertyField(mode, new GUIContent("素材类型"));
-                        if (GUILayout.Button("移除", GUILayout.Width(52)))
+                        string title = string.IsNullOrWhiteSpace(label.stringValue) ? id.stringValue : $"{label.stringValue}  ({id.stringValue})";
+                        item.isExpanded = EditorGUILayout.Foldout(item.isExpanded, title, true);
+                        using (new EditorGUI.DisabledScope(builtInForm))
                         {
-                            ingredients.DeleteArrayElementAtIndex(i);
-                            break;
+                            if (GUILayout.Button("移除", GUILayout.Width(52)))
+                            {
+                                list.DeleteArrayElementAtIndex(i);
+                                break;
+                            }
                         }
                     }
-                    var key = item.FindPropertyRelative("TargetKey");
-                    if (mode.enumValueIndex == (int)CraftIngredientMatchMode.ExactId)
-                        DrawIdPopup("所需素材", key, itemChoices);
-                    else
-                        EditorGUILayout.PropertyField(key, new GUIContent("标签或谓词"));
-                    EditorGUILayout.PropertyField(item.FindPropertyRelative("Count"), new GUIContent("数量"));
-                    EditorGUILayout.PropertyField(item.FindPropertyRelative("Consume"), new GUIContent("打包时消耗素材"));
+
+                    if (string.IsNullOrWhiteSpace(id.stringValue) || !seen.Add(id.stringValue.Trim()))
+                        EditorGUILayout.HelpBox("存档 ID 不能为空且必须唯一（建议用小写英文和下划线，如 big_head）。", MessageType.Error);
+
+                    if (!item.isExpanded)
+                        continue;
+
+                    EditorGUILayout.PropertyField(label, new GUIContent("显示名称"));
+                    string dummy = null;
+                    DrawEditableIdField(id, builtInForm, ref dummy);
+                    DrawOptionFields(item, builtInForm, _category);
                 }
             }
-            if (GUILayout.Button("添加素材"))
+
+            if (GUILayout.Button("添加" + Categories[_category]))
+                AddOption(list);
+
+            serialized.ApplyModifiedProperties();
+        }
+
+        private static void DrawEditableIdField(SerializedProperty idProp, bool locked, ref string trackedSelection)
+        {
+            string prev = idProp.stringValue;
+            using (new EditorGUI.DisabledScope(locked))
             {
-                var item = ingredients.GetArrayElementAtIndex(ingredients.arraySize++);
-                item.FindPropertyRelative("MatchMode").enumValueIndex = 0;
-                item.FindPropertyRelative("TargetKey").stringValue = string.Empty;
-                item.FindPropertyRelative("Count").intValue = 1;
-                item.FindPropertyRelative("Consume").boolValue = false;
-                item.FindPropertyRelative("DistinctById").boolValue = false;
-                item.FindPropertyRelative("CustomParameter").stringValue = string.Empty;
+                string next = EditorGUILayout.DelayedTextField(
+                    new GUIContent("存档 ID", locked ? "内置核心形态 ID 不可修改" : "建议使用易读的小写英文 ID，便于在 WWDialogue / WWEvent 中引用"),
+                    prev);
+                if (!locked && !string.IsNullOrWhiteSpace(next) && !string.Equals(prev, next.Trim(), StringComparison.Ordinal))
+                {
+                    string trimmed = next.Trim();
+                    idProp.stringValue = trimmed;
+                    if (trackedSelection == prev)
+                        trackedSelection = trimmed;
+                }
             }
         }
 
@@ -701,48 +704,6 @@ namespace DesktopGame.Editor
             return options.Where(option => option != null).Select(option => (option.Id, option.Label));
         }
 
-        private void DrawCatalog()
-        {
-            _category = GUILayout.Toolbar(_category, Categories);
-            if (GUILayout.Button("保存候选内容"))
-                AssetDatabase.SaveAssetIfDirty(_catalog);
-
-            var serialized = new SerializedObject(_catalog);
-            var list = serialized.FindProperty(CatalogProperties[_category]);
-            var seen = new HashSet<string>();
-            for (int i = 0; i < list.arraySize; i++)
-            {
-                var item = list.GetArrayElementAtIndex(i);
-                var id = item.FindPropertyRelative("Id");
-                var label = item.FindPropertyRelative("Label");
-                bool establishedForm = _category == 0 && IsBuiltInForm(id.stringValue);
-                using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
-                {
-                    using (new EditorGUILayout.HorizontalScope())
-                    {
-                        item.isExpanded = EditorGUILayout.Foldout(item.isExpanded, label.stringValue, true);
-                        using (new EditorGUI.DisabledScope(establishedForm))
-                            if (GUILayout.Button("移除", GUILayout.Width(52)))
-                            {
-                                list.DeleteArrayElementAtIndex(i);
-                                break;
-                            }
-                    }
-                    if (string.IsNullOrWhiteSpace(id.stringValue) || !seen.Add(id.stringValue))
-                        EditorGUILayout.HelpBox("ID 必须唯一。", MessageType.Error);
-                    if (!item.isExpanded)
-                        continue;
-                    EditorGUILayout.PropertyField(label, new GUIContent("下拉显示名称"));
-                    using (new EditorGUI.DisabledScope(true))
-                        EditorGUILayout.PropertyField(id, new GUIContent("存档 ID"));
-                    DrawOptionFields(item, establishedForm, _category);
-                }
-            }
-            if (GUILayout.Button("添加候选项"))
-                AddOption(list);
-            serialized.ApplyModifiedProperties();
-        }
-
         private static bool IsBuiltInForm(string id) =>
             id == DesktopPetGrowthCatalog.BlockId || id == DesktopPetGrowthCatalog.PixelId ||
             id == DesktopPetGrowthCatalog.VivianId;
@@ -760,7 +721,7 @@ namespace DesktopGame.Editor
                         var prefab = item.FindPropertyRelative("Prefab");
                         EditorGUILayout.PropertyField(prefab, new GUIContent("角色 Prefab"));
                         if (prefab.objectReferenceValue == null)
-                            EditorGUILayout.HelpBox("绑定 Prefab 后，这个模型才会出现在配方下拉框里。", MessageType.Info);
+                            EditorGUILayout.HelpBox("绑定 Prefab 后，这个形态才会出现在投喂效果下拉框中。", MessageType.Info);
                         EditorGUILayout.PropertyField(item.FindPropertyRelative("Bounds"), new GUIContent("点击范围宽高"));
                         DrawActionIds(item.FindPropertyRelative("Actions"), true);
                     }
@@ -771,7 +732,7 @@ namespace DesktopGame.Editor
                         EditorGUILayout.PropertyField(idle, new GUIContent("待机 Sprite"));
                         EditorGUILayout.PropertyField(item.FindPropertyRelative("ReactionSprite"), new GUIContent("互动 Sprite"));
                         if (idle.objectReferenceValue == null)
-                            EditorGUILayout.HelpBox("待机 Sprite 未绑定。请放入导入的美术资产。", MessageType.Warning);
+                            EditorGUILayout.HelpBox("待机 Sprite 未绑定，请放入美术资产。", MessageType.Warning);
                         EditorGUILayout.PropertyField(item.FindPropertyRelative("Bounds"), new GUIContent("点击范围宽高"));
                     }
                     EditorGUILayout.PropertyField(item.FindPropertyRelative("Scale"), new GUIContent("显示缩放"));
@@ -779,7 +740,7 @@ namespace DesktopGame.Editor
                 case 1:
                     EditorGUILayout.PropertyField(item.FindPropertyRelative("Speaker"), new GUIContent("说话人"));
                     EditorGUILayout.PropertyField(item.FindPropertyRelative("LearnedLine"), new GUIContent("首次习得台词"));
-                    EditorGUILayout.PropertyField(item.FindPropertyRelative("Lines"), new GUIContent("平时点击台词"), true);
+                    EditorGUILayout.PropertyField(item.FindPropertyRelative("Lines"), new GUIContent("平时点击回退台词"), true);
                     break;
                 case 2:
                     DrawActionIds(item.FindPropertyRelative("ActionIds"), false);
@@ -802,8 +763,16 @@ namespace DesktopGame.Editor
 
         private void AddOption(SerializedProperty list)
         {
+            string prefix = _category switch
+            {
+                0 => "form_",
+                1 => "speech_",
+                2 => "actions_",
+                3 => "skill_",
+                _ => "pet_"
+            };
             var item = list.GetArrayElementAtIndex(list.arraySize++);
-            item.FindPropertyRelative("Id").stringValue = "pet_" + Guid.NewGuid().ToString("N");
+            item.FindPropertyRelative("Id").stringValue = prefix + (list.arraySize);
             item.FindPropertyRelative("Label").stringValue = "新" + Categories[_category];
             item.isExpanded = true;
             switch (_category)
@@ -839,6 +808,84 @@ namespace DesktopGame.Editor
                     item.FindPropertyRelative("ResultLine").stringValue = string.Empty;
                     break;
             }
+        }
+
+        private static SerializedProperty FindFeedRuleProperty(SerializedProperty feedRules, string archiveItemId)
+        {
+            if (feedRules == null || string.IsNullOrEmpty(archiveItemId))
+                return null;
+            for (int i = 0; i < feedRules.arraySize; i++)
+            {
+                var element = feedRules.GetArrayElementAtIndex(i);
+                var idProp = element.FindPropertyRelative("ArchiveItemId");
+                if (idProp != null && string.Equals(idProp.stringValue?.Trim(), archiveItemId, StringComparison.OrdinalIgnoreCase))
+                    return element;
+            }
+            return null;
+        }
+
+        private static void DrawPreviewForm(string title, PetFormOption form, string fallback)
+        {
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox, GUILayout.ExpandWidth(true)))
+            {
+                EditorGUILayout.LabelField(title, EditorStyles.miniLabel);
+                EditorGUILayout.LabelField(form?.Label ?? fallback, EditorStyles.boldLabel);
+                if (form != null)
+                    EditorGUILayout.LabelField(MenuStyles[(int)form.UiStyle], EditorStyles.miniLabel);
+            }
+        }
+
+        private static DialogueEntry FindFeedDialogueEntry(DialogueDatabase db, string eventKey)
+        {
+            if (db == null || string.IsNullOrWhiteSpace(eventKey))
+                return null;
+            return db.Entries.FirstOrDefault(e =>
+                e != null &&
+                (e.Triggers & DialogueTrigger.Event) != 0 &&
+                string.Equals(e.TriggerEventKey?.Trim(), eventKey, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static int CountFormDialogueConditions(DialogueDatabase db, string formId)
+        {
+            if (db?.Entries == null || string.IsNullOrWhiteSpace(formId))
+                return 0;
+            int count = 0;
+            foreach (var entry in db.Entries)
+            {
+                if (entry?.Conditions == null)
+                    continue;
+                if (entry.Conditions.Any(c =>
+                        c != null &&
+                        c.Kind == DialogueConditionKind.CustomFlag &&
+                        string.Equals(c.Key?.Trim(), DesktopEventKeys.FlagPetForm, StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(c.StringValue?.Trim(), formId, StringComparison.OrdinalIgnoreCase)))
+                    count++;
+            }
+            return count;
+        }
+
+        private static int CountEventDialogueEntries(DialogueDatabase db, string eventKey)
+        {
+            if (db?.Entries == null || string.IsNullOrWhiteSpace(eventKey))
+                return 0;
+            return db.Entries.Count(e =>
+                e != null &&
+                (e.Triggers & DialogueTrigger.Event) != 0 &&
+                string.Equals(e.TriggerEventKey?.Trim(), eventKey, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private CraftRecipe FindArchiveRecipe(string itemId) => _database?.Recipes.FirstOrDefault(recipe =>
+            recipe?.Outputs?.Any(output => string.Equals(output?.Id, itemId, StringComparison.OrdinalIgnoreCase)) == true);
+
+        private static SerializedProperty FindEntry(SerializedProperty list, string id)
+        {
+            for (int i = 0; i < list.arraySize; i++)
+            {
+                var element = list.GetArrayElementAtIndex(i);
+                if (element.FindPropertyRelative("Id")?.stringValue == id)
+                    return element;
+            }
+            return null;
         }
 
         private static void DrawActionIds(SerializedProperty list, bool withTrigger)

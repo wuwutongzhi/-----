@@ -6,7 +6,7 @@
 
 ## 项目目录与程序集
 
-- `Scenes` 放[启动与主菜单场景 Main.unity](Scenes/Main.unity)、[桌面玩法场景 Desktop.unity](Scenes/Desktop.unity)、[战斗场景 CombatGame.unity](Scenes/CombatGame.unity)与联调场景 [CraftItemPetTest.unity](Scenes/CraftItemPetTest.unity)；`Config` 放 UI 设置、音频目录、`VContainerSettings` 和游戏配置；`Input` 放 Input Actions 资产。
+- `Scenes` 放[启动与主菜单场景 Main.unity](Scenes/Main.unity)、[桌面玩法场景 Desktop.unity](Scenes/Desktop.unity)与[战斗场景 CombatGame.unity](Scenes/CombatGame.unity)；`Config` 放 UI 设置、音频目录、`VContainerSettings` 和游戏配置；`Input` 放 Input Actions 资产。
 - 业务 C# 代码位于 `Scripts` 下，单元测试位于 `Tests/Editor` 下，共划分 4 个程序集：
   - `DesktopGame.Runtime`（[DesktopGame.Runtime.asmdef](Scripts/DesktopGame.Runtime.asmdef)）：主游戏运行时代码，含 `Scripts/Bootstrap`（`GameLifetimeScope` 与 `SceneNavigator`）、`Scripts/Events`（`DesktopEventBridge` 与 `DesktopGameBlackboard`）、`Scripts/Save`、`Scripts/MainMenu`、`Scripts/Gameplay` 及 `Scripts/UI`。
   - `DesktopGame.MiniGame`（[DesktopGame.MiniGame.asmdef](Scripts/MiniGame/DesktopGame.MiniGame.asmdef)）：独立小游戏脚本（`Scripts/MiniGame`）。
