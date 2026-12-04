@@ -159,6 +159,17 @@ namespace DesktopGame
                 builder.RegisterEntryPoint<ChatServiceRuntimeDriver>();
             }
 
+            builder.Register<DesktopSaveMenuController>(Lifetime.Scoped);
+            builder.Register<DesktopAppLauncher>(Lifetime.Scoped);
+            builder.Register<DesktopInteractionController>(Lifetime.Scoped);
+            builder.Register(container => new DesktopPetAndChatCoordinator(
+                container.Resolve<DesktopAppLauncher>(),
+                container.Resolve<DesktopOsOverlayHost>(),
+                container.Resolve<ComputerFileSystemStore>(),
+                _petStage,
+                container.Resolve<DesktopPetGrowth>(),
+                _vivianChatDatabase != null ? container.Resolve<ChatService>() : null), Lifetime.Scoped);
+
             builder.RegisterEntryPoint(container =>
             {
                 DialogueService dlg = _vivianDialogueDatabase != null ? container.Resolve<DialogueService>() : null;

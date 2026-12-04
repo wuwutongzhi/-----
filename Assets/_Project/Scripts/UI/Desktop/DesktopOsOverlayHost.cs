@@ -115,6 +115,15 @@ namespace DesktopGame
             }
         }
 
+        internal void DetachDesktopView(DesktopView view)
+        {
+            if (!ReferenceEquals(_desktopView, view))
+                return;
+
+            _desktopView = null;
+            _dragDrop.EndDrag(null);
+        }
+
         public void RegisterDesktopGridMapper(Func<Vector2, (int col, int row, int maxCols, int maxRows)> mapper)
         {
             _desktopGridMapper = mapper;
@@ -306,6 +315,7 @@ namespace DesktopGame
                 UnityEngine.Object.Destroy(_overlayRoot.gameObject);
             _overlayRoot = null;
             _rootCanvas = null;
+            _desktopView = null;
             _desktopGridMapper = null;
             _openTextFileHandler = null;
             _openImageFileHandler = null;

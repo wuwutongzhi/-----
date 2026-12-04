@@ -107,14 +107,59 @@ namespace WWSave
             return Enqueue("Save", slotId, true, () => SaveCore(slotId, displayName, false));
         }
 
-        public Task<SaveResult<SaveSlot>> SaveAutomaticAsync(string displayName = null)
+        public Task<SaveResult<SaveSlot>> SaveAutomaticAsync(string displayName = null) =>
+            Enqueue("Auto Save", null, true, () => SaveAutomaticCore(displayName));
+
+        /// <summary>
+        /// Applies a change immediately before capture and rolls it back on failure before the queue advances.
+        /// Returning false from tryApply skips the save and requires the state to be unchanged.
+        /// Callbacks must not synchronously wait for work on this save queue.
+        /// </summary>
+        public Task<SaveResult<SaveSlot>> SaveAutomaticWithChangeAsync(string displayName, Func<bool> tryApply, Action rollback) =>
+            SaveAutomaticWithChangeAsync(displayName, tryApply, rollback, null);
+
+        /// <summary>
+        /// Runs onCommitted after a successful write and before the next queued operation.
+        /// Callbacks must not synchronously wait for work on this save queue.
+        /// </summary>
+        public Task<SaveResult<SaveSlot>> SaveAutomaticWithChangeAsync(
+            string displayName, Func<bool> tryApply, Action rollback, Action onCommitted)
         {
-            return Enqueue("Auto Save", null, true, () =>
+            if (tryApply == null)
+                throw new ArgumentNullException(nameof(tryApply));
+            if (rollback == null)
+                throw new ArgumentNullException(nameof(rollback));
+
+            return Enqueue("Auto Save", null, true, async () =>
             {
-                var id = $"auto-{CampaignId}-{Guid.NewGuid():N}";
-                return SaveCore(id, displayName, true);
+                EnsureUsable();
+                SaveResult<SaveSlot> result;
+                try
+                {
+                    if (!tryApply())
+                        return new SaveResult<SaveSlot>(SaveError.InvalidData, "The change could not be applied.");
+
+                    result = await SaveAutomaticCore(displayName);
+                }
+                catch
+                {
+                    InvokeSaveChangeCallback(rollback);
+                    throw;
+                }
+
+                InvokeSaveChangeCallback(result.Success ? onCommitted : rollback);
+                return result;
             });
         }
+
+        private static void InvokeSaveChangeCallback(Action callback)
+        {
+            try { callback?.Invoke(); }
+            catch (Exception error) { UnityEngine.Debug.LogException(error); }
+        }
+
+        private Task<SaveResult<SaveSlot>> SaveAutomaticCore(string displayName) =>
+            SaveCore($"auto-{CampaignId}-{Guid.NewGuid():N}", displayName, true);
 
         public Task<SaveResult<SaveSlot>> LoadAsync(string slotId)
         {

@@ -304,12 +304,15 @@ namespace DesktopGame
         {
             _changing = true;
             var previous = State;
-            string previousOutfit = _petState.ActiveOutfitId;
-            bool outfitChanged = outfit != null && outfit != previousOutfit;
+            string previousOutfit = null;
+            bool outfitChanged = false;
             var archive = (Record: (ComputerFileRecord)null, Index: -1);
-            bool committed = false;
-            try
+
+            bool TryApply()
             {
+                if (!ReferenceEquals(State, previous))
+                    return false;
+
                 if (archiveId != null)
                 {
                     archive = _files.TakeArchiveForPet(archiveId);
@@ -317,31 +320,43 @@ namespace DesktopGame
                         return false;
                 }
 
+                previousOutfit = _petState.ActiveOutfitId;
+                outfitChanged = outfit != null && outfit != previousOutfit;
                 _petState.PetGrowth = next;
                 if (outfitChanged)
                     _petState.ActiveOutfitId = outfit;
-                committed = await _petState.CommitChangeAsync("desktop pet growth");
-                return committed;
+                return true;
+            }
+
+            void Rollback()
+            {
+                if (!ReferenceEquals(State, next))
+                    return;
+
+                _petState.PetGrowth = previous;
+                if (outfitChanged && _petState.ActiveOutfitId == outfit)
+                    _petState.ActiveOutfitId = previousOutfit;
+                _files.FinishPetArchiveConsumption(archive.Record, archive.Index, committed: false);
+            }
+
+            bool committed;
+            try
+            {
+                committed = await _petState.CommitChangeAsync("desktop pet growth", TryApply, Rollback);
             }
             finally
             {
-                bool sameState = ReferenceEquals(State, next);
-                if (!committed && sameState)
-                {
-                    _petState.PetGrowth = previous;
-                    if (outfitChanged && _petState.ActiveOutfitId == outfit)
-                        _petState.ActiveOutfitId = previousOutfit;
-                }
                 _changing = false;
-                if (sameState)
-                    _files.FinishPetArchiveConsumption(archive.Record, archive.Index, committed);
-                if (committed && sameState)
-                {
-                    _petState.NotifyPetGrowthChanged();
-                    if (outfitChanged && _petState.ActiveOutfitId == outfit)
-                        _petState.NotifyOutfitChanged();
-                }
             }
+
+            if (committed && ReferenceEquals(State, next))
+            {
+                _files.FinishPetArchiveConsumption(archive.Record, archive.Index, committed: true);
+                _petState.NotifyPetGrowthChanged();
+                if (outfitChanged && _petState.ActiveOutfitId == outfit)
+                    _petState.NotifyOutfitChanged();
+            }
+            return committed;
         }
     }
 }

@@ -212,6 +212,18 @@ namespace DesktopGame
                 ? folder.Id
                 : null;
 
+            List<string> consumeFileIds = null;
+            if (exec.Match?.MatchedSlices != null)
+            {
+                consumeFileIds = new List<string>();
+                for (int i = 0; i < exec.Match.MatchedSlices.Count; i++)
+                {
+                    var slice = exec.Match.MatchedSlices[i];
+                    if ((slice.Consume || consumeFolderId != null) && !string.IsNullOrEmpty(slice.InstanceKey))
+                        consumeFileIds.Add(slice.InstanceKey);
+                }
+            }
+
             var created = await _fileSystem.CreateArchiveAsync(
                 targetParentId,
                 desiredBaseName,
@@ -223,17 +235,9 @@ namespace DesktopGame
                 maxCols,
                 maxRows,
                 consumeFolderId,
-                itemId: archiveItem?.Id);
-
-            if (created != null && string.IsNullOrEmpty(consumeFolderId) && exec.Match?.MatchedSlices != null)
-            {
-                for (int i = 0; i < exec.Match.MatchedSlices.Count; i++)
-                {
-                    var slice = exec.Match.MatchedSlices[i];
-                    if (slice.Consume && !string.IsNullOrEmpty(slice.InstanceKey))
-                        await _fileSystem.DeleteFileAsync(slice.InstanceKey);
-                }
-            }
+                itemId: archiveItem?.Id,
+                sourceFolderId: folder.Id,
+                consumeFileIds: consumeFileIds);
 
             if (created == null)
                 return new PackFolderResult(false, "压缩失败", "无法创建压缩包，请重试。", null);

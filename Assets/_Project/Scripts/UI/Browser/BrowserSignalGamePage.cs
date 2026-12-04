@@ -23,6 +23,7 @@ namespace DesktopGame
         private bool _open;
         private bool _active;
         private bool _processing;
+        private bool _saveFailed;
 
         public override bool AllowOuterScroll => false;
 
@@ -60,6 +61,7 @@ namespace DesktopGame
             if (!_active || _processing || _files.TryGetFile(RewardId, out _))
                 return;
 
+            _saveFailed = false;
             if (SignalOrder[_correctCount] != signal)
             {
                 _correctCount = 0;
@@ -80,11 +82,12 @@ namespace DesktopGame
             RefreshStatus();
             try
             {
-                await _files.ClaimWebTextFileAsync(
+                var claimed = await _files.ClaimWebTextFileAsync(
                     RewardId,
                     ComputerFileSystemStore.DesktopId,
                     "中继频率",
                     "【校验通过】\n\n中继频率：91.7 MHz。\n完整巡检手册：desk.local/downloads");
+                _saveFailed = claimed == null;
             }
             finally
             {
@@ -99,8 +102,10 @@ namespace DesktopGame
         {
             bool claimed = _files.TryGetFile(RewardId, out _);
             _blue.interactable = _yellow.interactable = _red.interactable = _active && !claimed && !_processing;
-            _status.text = claimed ? "校验已通过。奖励「中继频率.txt」首次领取时保存到桌面。"
-                : _processing ? "正在保存奖励…" : $"校验进度  {_correctCount} / {SignalOrder.Length}";
+            _status.text = _processing ? "正在保存奖励…"
+                : claimed ? "校验已通过。奖励「中继频率.txt」首次领取时保存到桌面。"
+                : _saveFailed ? "奖励保存失败，请重新校验后重试。"
+                : $"校验进度  {_correctCount} / {SignalOrder.Length}";
         }
     }
 }

@@ -1,9 +1,12 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using Cysharp.Threading.Tasks;
 using NUnit.Framework;
+using UnityEngine;
 using UnityEngine.TestTools;
+using WWSave;
 
 namespace DesktopGame.Tests.Editor
 {
@@ -152,5 +155,102 @@ namespace DesktopGame.Tests.Editor
             Assert.IsTrue(reloadedStore.TryGetFile(file.Id, out var restoredFile));
             Assert.AreEqual("persisted text", restoredFile.Content);
         });
+
+        [UnityTest]
+        public IEnumerator FeedRollback_WhenOriginalFolderIsGone_RestoresArchiveOnDesktop() => UniTask.ToCoroutine(async () =>
+        {
+            var folder = await _store.CreateFolderAsync(ComputerFileSystemStore.DocumentsId, "Source");
+            var archive = await _store.CreateArchiveAsync(folder.Id, "reward", "recipe", "summary");
+            var collision = await _store.CreateArchiveAsync(ComputerFileSystemStore.DesktopId, "reward", "recipe", "summary");
+            var taken = _store.TakeArchiveForPet(archive.Id);
+            Assert.AreSame(archive, taken.Record);
+            Assert.IsTrue(await _store.DeleteFolderAsync(folder.Id));
+
+            int changes = 0;
+            _store.Changed += () => changes++;
+            _store.FinishPetArchiveConsumption(taken.Record, taken.Index, committed: false);
+
+            Assert.AreEqual(1, changes);
+            Assert.IsTrue(_store.TryGetFile(archive.Id, out var restored));
+            Assert.AreEqual(ComputerFileSystemStore.DesktopId, restored.ParentId);
+            Assert.AreEqual("reward (2).zip", restored.Name);
+            Assert.AreNotEqual((collision.DesktopColumn, collision.DesktopRow), (restored.DesktopColumn, restored.DesktopRow));
+            Assert.GreaterOrEqual(restored.DesktopColumn, 0);
+            Assert.GreaterOrEqual(restored.DesktopRow, 0);
+        });
+
+        [UnityTest]
+        public IEnumerator ClaimWebTextFileAsync_WhenSaveFails_KeepsRewardHiddenAndAllowsRetry() => UniTask.ToCoroutine(async () =>
+        {
+            var probe = new SaveCaptureProbe();
+            using var registration = _saveManager.Register(probe);
+            const string id = "wwweb.relay-frequency";
+            UniTask<ComputerFileRecord> concurrent = default;
+            bool captured = false;
+            bool visibleWhileSaving = false;
+            bool couldPaste = false;
+            probe.ExpectFailure("create desktop text file");
+            probe.OnCapture = () =>
+            {
+                probe.OnCapture = null;
+                captured = _store.CaptureState().Files.Exists(file => file.Id == id);
+                visibleWhileSaving = _store.TryGetFile(id, out _) || _store.GetDesktopFiles().Exists(file => file.Id == id);
+                _store.SetFileClipboard(id, cut: false);
+                couldPaste = _store.CanPasteFile(ComputerFileSystemStore.DownloadsId);
+                concurrent = _store.ClaimWebTextFileAsync(id, ComputerFileSystemStore.DesktopId, "Reward", "91.7");
+                probe.FailCapture();
+            };
+            var visibility = new List<bool>();
+            _store.Changed += () => visibility.Add(_store.TryGetFile(id, out _));
+
+            var failed = await _store.ClaimWebTextFileAsync(id, ComputerFileSystemStore.DesktopId, "Reward", "91.7");
+
+            Assert.IsNull(failed);
+            Assert.IsNull(await concurrent);
+            Assert.IsTrue(captured);
+            Assert.IsFalse(visibleWhileSaving);
+            Assert.IsFalse(couldPaste);
+            Assert.IsFalse(_store.TryGetFile(id, out _));
+            Assert.IsEmpty(visibility);
+            var retried = await _store.ClaimWebTextFileAsync(id, ComputerFileSystemStore.DesktopId, "Reward", "91.7");
+            Assert.IsNotNull(retried);
+            Assert.AreEqual("91.7", retried.TextContent);
+            Assert.IsTrue(_store.TryGetFile(id, out _));
+            CollectionAssert.AreEqual(new[] { true }, visibility);
+        });
+    }
+
+    internal sealed class SaveCaptureProbe : ISaveable<int>
+    {
+        private const string FailureMessage = "Injected test capture failure.";
+
+        public string SaveId => "test_save_capture";
+        public Action OnCapture { get; set; }
+        public int CaptureCount { get; private set; }
+
+        public int CaptureState()
+        {
+            CaptureCount++;
+            OnCapture?.Invoke();
+            return 0;
+        }
+
+        public void RestoreState(int state) { }
+
+        public void FailNext(string context)
+        {
+            ExpectFailure(context);
+            OnCapture = () =>
+            {
+                OnCapture = null;
+                FailCapture();
+            };
+        }
+
+        public void ExpectFailure(string context) =>
+            LogAssert.Expect(LogType.Error,
+                $"[GameSaveManager] AutoSave after {context} failed: CaptureFailed - '{SaveId}' could not be captured: {FailureMessage}");
+
+        public void FailCapture() => throw new InvalidOperationException(FailureMessage);
     }
 }

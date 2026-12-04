@@ -68,13 +68,29 @@ namespace DesktopGame
         internal UniTask SetSettingAsync<T>(string key, T value) =>
             _saveSystem.Settings.SetAsync(key, value).AsUniTask();
 
-        public async UniTask<bool> CommitChangeAsync(string context = null)
+        public UniTask<bool> CommitChangeAsync(string context = null) =>
+            CommitChangeAsync(context, null, null);
+
+        internal async UniTask<bool> CommitChangeAsync(string context, Func<bool> tryApply, Action rollback, Action onCommitted = null)
         {
             await EnsureSettingsLoadedAsync();
             if (IsAutoSave)
             {
+                bool rejected = false;
+                bool TryApply()
+                {
+                    bool applied = tryApply();
+                    rejected = !applied;
+                    return applied;
+                }
+
                 string label = $"自动存档 · {DateTime.Now:MM-dd HH:mm}";
-                var result = await _saveSystem.SaveAutomaticAsync(label).AsUniTask();
+                var operation = tryApply == null
+                    ? _saveSystem.SaveAutomaticAsync(label)
+                    : _saveSystem.SaveAutomaticWithChangeAsync(label, TryApply, rollback, onCommitted);
+                var result = await operation.AsUniTask();
+                if (rejected)
+                    return false;
                 if (!result.Success)
                 {
                     string suffix = string.IsNullOrEmpty(context) ? string.Empty : $" after {context}";
@@ -87,6 +103,21 @@ namespace DesktopGame
                 return true;
             }
 
+            if (tryApply != null)
+            {
+                try
+                {
+                    if (!tryApply())
+                        return false;
+                }
+                catch
+                {
+                    rollback?.Invoke();
+                    throw;
+                }
+            }
+
+            onCommitted?.Invoke();
             SetDirty(true);
             return true;
         }

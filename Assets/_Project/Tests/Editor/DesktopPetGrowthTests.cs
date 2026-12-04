@@ -7,6 +7,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
 using WWEvent;
+using WWSave;
 
 namespace DesktopGame.Tests.Editor
 {
@@ -149,6 +150,67 @@ namespace DesktopGame.Tests.Editor
             Assert.IsTrue(switched);
             Assert.AreEqual(DesktopPetGrowthCatalog.BlockId, _growth.ActiveForm.Id);
             Assert.IsFalse(await _growth.SelectFormAsync(DesktopPetGrowthCatalog.VivianId));
+        });
+
+        [UnityTest]
+        public IEnumerator FeedAsync_SaveFailure_DoesNotLeakIntoAdjacentQueuedSaves() => UniTask.ToCoroutine(async () =>
+        {
+            _catalog.FeedRules.Add(new PetFeedRule
+            {
+                ArchiveItemId = "zip_pixel_starter",
+                ConsumeOnFeed = true,
+                Effects = new List<PetGrowthEffect>
+                {
+                    new() { Kind = PetGrowthEffectKind.Form, TargetId = DesktopPetGrowthCatalog.PixelId }
+                }
+            });
+            var folder = await _fileSystem.CreateFolderAsync(ComputerFileSystemStore.DocumentsId, "Feed source");
+            var archive = await _fileSystem.CreateArchiveAsync(folder.Id, "starter", "recipe", "summary", itemId: "zip_pixel_starter");
+            Assert.IsTrue(_fileSystem.TryGetFile(archive.Id, out var entry));
+
+            var probe = new SaveCaptureProbe();
+            using var registration = _saveManager.Register(probe);
+            probe.ExpectFailure("desktop pet growth");
+            UniTask<SaveResult<SaveSlot>> beforeFeed = default;
+            UniTask<PetFeedResult> feeding = default;
+            UniTask<SaveResult<SaveSlot>> afterFeed = default;
+            UniTask<bool> folderDeletion = default;
+            probe.OnCapture = () =>
+            {
+                switch (probe.CaptureCount)
+                {
+                    case 2: // Queue all three operations behind this capture.
+                        beforeFeed = _saveManager.SaveToManualSlotAsync(0);
+                        feeding = _growth.FeedAsync(entry);
+                        afterFeed = _saveManager.SaveToManualSlotAsync(1);
+                        break;
+                    case 4: // Delete the original parent after the archive has been reserved.
+                        folderDeletion = _fileSystem.DeleteFolderAsync(folder.Id);
+                        probe.FailCapture();
+                        break;
+                }
+            };
+
+            var initial = await _saveManager.SaveToManualSlotAsync(2);
+            Assert.IsTrue(initial.Success, initial.Message);
+            Assert.IsTrue((await beforeFeed).Success);
+            Assert.IsFalse((await feeding).Accepted);
+            Assert.IsTrue((await afterFeed).Success);
+            Assert.IsTrue(await folderDeletion);
+            Assert.AreEqual(DesktopPetGrowthCatalog.BlockId, _growth.State.FormId);
+            Assert.IsFalse(_fileSystem.FolderExists(folder.Id));
+            Assert.IsTrue(_fileSystem.TryGetFile(archive.Id, out var restored));
+            Assert.AreEqual(ComputerFileSystemStore.DesktopId, restored.ParentId);
+
+            Assert.IsTrue(await _saveManager.LoadSlotAsync(GameSaveManager.GetManualSlotId(0)));
+            Assert.AreEqual(DesktopPetGrowthCatalog.BlockId, _growth.State.FormId);
+            Assert.IsTrue(_fileSystem.TryGetFile(archive.Id, out var earlier));
+            Assert.AreEqual(folder.Id, earlier.ParentId);
+
+            Assert.IsTrue(await _saveManager.LoadSlotAsync(GameSaveManager.GetManualSlotId(1)));
+            Assert.AreEqual(DesktopPetGrowthCatalog.BlockId, _growth.State.FormId);
+            Assert.IsTrue(_fileSystem.TryGetFile(archive.Id, out var later));
+            Assert.AreEqual(ComputerFileSystemStore.DesktopId, later.ParentId);
         });
     }
 }

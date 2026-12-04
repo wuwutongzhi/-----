@@ -40,37 +40,37 @@ namespace DesktopGame
         private readonly IDisposable _registration;
         private readonly List<ComputerFolderRecord> _userFolders = new();
         private readonly List<ComputerFileRecord> _files = new();
-        private string _clipboardFileId;
-        private bool _clipboardCut;
-        private bool _petConsumedDemoArchive;
+        private readonly ComputerFolderOperations _folderOperations;
+        private readonly ComputerFileOperations _fileOperations;
+        private readonly DesktopClipboard _clipboard;
+        private readonly ComputerArchiveTransactionCoordinator _archives;
+        private ComputerFileRecord _pendingCreation;
+        private bool _deferredChange;
 
         public string SaveId => "computer_fs";
         public int DataVersion => 1;
         public IReadOnlyList<ComputerFolderRecord> UserFolders => _userFolders;
         public IReadOnlyList<ComputerFileRecord> AllFiles => _files;
+        internal IReadOnlyList<ComputerFileRecord> FilesIncludingPendingCreation =>
+            _pendingCreation == null ? _files : new List<ComputerFileRecord>(_files) { _pendingCreation };
 
         public event Action Changed;
 
         public ComputerFileSystemStore(GameSaveManager saveManager)
         {
-            _saveManager = saveManager ?? throw new ArgumentNullException(nameof(saveManager));
-            SeedDefaultFiles();
-            _registration = _saveManager.Register(this);
+            _saveManager = saveManager;
+            _folderOperations = new ComputerFolderOperations(this, BuiltInFolders, _userFolders, _files);
+            _fileOperations = new ComputerFileOperations(this, _files);
+            _clipboard = new DesktopClipboard(this, _fileOperations);
+            _archives = new ComputerArchiveTransactionCoordinator(this, _fileOperations, _files);
+            ComputerFileSystemSnapshotMapper.SeedDefaultFiles(_files);
+            _registration = _saveManager?.Register(this);
         }
 
-        public void Dispose()
-        {
-            _registration?.Dispose();
-        }
+        public void Dispose() => _registration?.Dispose();
 
-        public bool FolderExists(string folderId)
-        {
-            if (string.IsNullOrEmpty(folderId))
-                return false;
-            if (folderId == RootId)
-                return true;
-            return TryGetFolder(folderId, out _);
-        }
+        public bool FolderExists(string folderId) =>
+            !string.IsNullOrEmpty(folderId) && TryGetFolder(folderId, out _);
 
         public bool TryGetFolder(string folderId, out ComputerFolderEntry entry)
         {
@@ -108,7 +108,7 @@ namespace DesktopGame
             var rec = FindFileRecord(fileId);
             if (rec != null)
             {
-                entry = ToEntry(rec);
+                entry = ComputerFileOperations.ToEntry(rec);
                 return true;
             }
 
@@ -160,7 +160,7 @@ namespace DesktopGame
                 var rec = _files[i];
                 if (filterFolder && !string.Equals(rec.ParentId, folderId, StringComparison.Ordinal))
                     continue;
-                var entry = ToEntry(rec);
+                var entry = ComputerFileOperations.ToEntry(rec);
                 if (entry.Kind == kind)
                     result.Add(entry);
             }
@@ -199,7 +199,7 @@ namespace DesktopGame
             {
                 var f = _files[i];
                 if (string.Equals(f.ParentId, parent, StringComparison.Ordinal))
-                    result.Add(ToEntry(f));
+                    result.Add(ComputerFileOperations.ToEntry(f));
             }
 
             return result;
@@ -287,131 +287,38 @@ namespace DesktopGame
             int maxCols,
             int maxRows,
             string excludeId = null) =>
-            DesktopGridAllocator.FindNearestFreeCell(_userFolders, _files, desiredCol, desiredRow, maxCols, maxRows, excludeId);
+            DesktopGridAllocator.FindNearestFreeCell(_userFolders, FilesIncludingPendingCreation,
+                desiredCol, desiredRow, maxCols, maxRows, excludeId);
 
-        // ==================== Folder Operations ====================
+        public UniTask<ComputerFolderRecord> CreateFolderAsync(string parentId, string desiredName = null) =>
+            _folderOperations.CreateFolderAsync(parentId, desiredName);
 
-        public async UniTask<ComputerFolderRecord> CreateFolderAsync(string parentId, string desiredName = null)
-        {
-            string parent = FolderExists(parentId) ? parentId : RootId;
-            if (parent == DesktopId)
-                return await CreateFolderOnDesktopAsync(1, 0, 12, 7, desiredName);
-
-            string baseName = string.IsNullOrWhiteSpace(desiredName) ? "文件夹" : desiredName.Trim();
-            string uniqueName = MakeUniqueFolderName(parent, baseName, excludeFolderId: null);
-
-            var record = new ComputerFolderRecord
-            {
-                Id = Guid.NewGuid().ToString("N"),
-                ParentId = parent,
-                Name = uniqueName,
-                DesktopColumn = -1,
-                DesktopRow = -1
-            };
-            _userFolders.Add(record);
-            Changed?.Invoke();
-            await _saveManager.CommitChangeAsync("create folder");
-            return record;
-        }
-
-        public async UniTask<ComputerFolderRecord> CreateFolderOnDesktopAsync(
+        public UniTask<ComputerFolderRecord> CreateFolderOnDesktopAsync(
             int desiredCol,
             int desiredRow,
             int maxCols,
             int maxRows,
-            string desiredName = null)
-        {
-            string baseName = string.IsNullOrWhiteSpace(desiredName) ? "文件夹" : desiredName.Trim();
-            string uniqueName = MakeUniqueFolderName(DesktopId, baseName, excludeFolderId: null);
-            var (col, row) = FindNearestFreeDesktopCell(desiredCol, desiredRow, maxCols, maxRows);
+            string desiredName = null) =>
+            _folderOperations.CreateFolderOnDesktopAsync(desiredCol, desiredRow, maxCols, maxRows, desiredName);
 
-            var record = new ComputerFolderRecord
-            {
-                Id = Guid.NewGuid().ToString("N"),
-                ParentId = DesktopId,
-                Name = uniqueName,
-                DesktopColumn = col,
-                DesktopRow = row
-            };
-            _userFolders.Add(record);
-            Changed?.Invoke();
-            await _saveManager.CommitChangeAsync("create desktop folder");
-            return record;
-        }
-
-        public async UniTask<bool> MoveFolderAsync(
+        public UniTask<bool> MoveFolderAsync(
             string folderId,
             string targetParentId,
             int desiredCol = -1,
             int desiredRow = -1,
             int maxCols = 12,
-            int maxRows = 7)
-        {
-            if (!CanMoveFolder(folderId, targetParentId))
-                return false;
+            int maxRows = 7) =>
+            _folderOperations.MoveFolderAsync(folderId, targetParentId, desiredCol, desiredRow, maxCols, maxRows);
 
-            var record = FindUserFolderRecord(folderId);
-            if (record == null)
-                return false;
-
-            if (targetParentId == DesktopId)
-            {
-                var (col, row) = FindNearestFreeDesktopCell(desiredCol, desiredRow, maxCols, maxRows, excludeId: record.Id);
-                bool sameParent = string.Equals(record.ParentId, DesktopId, StringComparison.Ordinal);
-                if (sameParent && record.DesktopColumn == col && record.DesktopRow == row)
-                    return true;
-
-                if (!sameParent)
-                    record.Name = MakeUniqueFolderName(DesktopId, record.Name, excludeFolderId: record.Id);
-
-                record.ParentId = DesktopId;
-                record.DesktopColumn = col;
-                record.DesktopRow = row;
-                Changed?.Invoke();
-                return await _saveManager.CommitChangeAsync("move folder to desktop");
-            }
-            else
-            {
-                if (string.Equals(record.ParentId, targetParentId, StringComparison.Ordinal))
-                    return true;
-
-                record.Name = MakeUniqueFolderName(targetParentId, record.Name, excludeFolderId: record.Id);
-                record.ParentId = targetParentId;
-                record.DesktopColumn = -1;
-                record.DesktopRow = -1;
-                Changed?.Invoke();
-                return await _saveManager.CommitChangeAsync("move folder");
-            }
-        }
-
-        public async UniTask<ComputerRenameResult> RenameFolderAsync(string folderId, string newName)
-        {
-            string trimmed = newName?.Trim();
-            if (!IsValidRename(trimmed))
-                return ComputerRenameResult.InvalidName;
-
-            var target = FindUserFolderRecord(folderId);
-            if (target == null)
-                return ComputerRenameResult.Unavailable;
-
-            string uniqueName = MakeUniqueFolderName(target.ParentId, trimmed, excludeFolderId: target.Id);
-            if (string.Equals(target.Name, uniqueName, StringComparison.Ordinal))
-                return ComputerRenameResult.Success;
-
-            target.Name = uniqueName;
-            Changed?.Invoke();
-            return await _saveManager.CommitChangeAsync("rename folder")
-                ? ComputerRenameResult.Success : ComputerRenameResult.SaveFailed;
-        }
+        public UniTask<ComputerRenameResult> RenameFolderAsync(string folderId, string newName) =>
+            _folderOperations.RenameFolderAsync(folderId, newName);
 
         public async UniTask<bool> DeleteFolderAsync(string folderId)
         {
-            if (string.IsNullOrEmpty(folderId) || folderId == RootId || FindUserFolderRecord(folderId) == null)
+            if (string.IsNullOrEmpty(folderId) || folderId == RootId || !TryRemoveUserFolderTree(folderId))
                 return false;
 
-            RemoveUserFolderTreeInMemory(folderId);
-            Changed?.Invoke();
-            return await _saveManager.CommitChangeAsync("delete folder");
+            return await CommitAsync("delete folder");
         }
 
         public async UniTask<bool> ClearUserFoldersAsync()
@@ -431,19 +338,11 @@ namespace DesktopGame
                 }
             }
 
-            Changed?.Invoke();
-            return await _saveManager.CommitChangeAsync("clear user files and folders");
+            return await CommitAsync("clear user files and folders");
         }
 
-        // ==================== File Operations (Extension-Driven!) ====================
-
-        public UniTask<ComputerFileRecord> CreateTextFileAsync(string parentId, string desiredBaseName = null, string initialText = "")
-        {
-            string parent = FolderExists(parentId) ? parentId : RootId;
-            if (parent == DesktopId)
-                return CreateTextFileOnDesktopAsync(1, 0, 12, 7, desiredBaseName, initialText);
-            return StoreTextFileAsync(parent, -1, -1, desiredBaseName, initialText);
-        }
+        public UniTask<ComputerFileRecord> CreateTextFileAsync(string parentId, string desiredBaseName = null, string initialText = "") =>
+            _fileOperations.CreateTextFileAsync(parentId, desiredBaseName, initialText);
 
         public UniTask<ComputerFileRecord> CreateTextFileOnDesktopAsync(
             int desiredCol,
@@ -451,82 +350,20 @@ namespace DesktopGame
             int maxCols,
             int maxRows,
             string desiredBaseName = null,
-            string initialText = "")
-        {
-            var (col, row) = FindNearestFreeDesktopCell(desiredCol, desiredRow, maxCols, maxRows);
-            return StoreTextFileAsync(DesktopId, col, row, desiredBaseName, initialText);
-        }
+            string initialText = "") =>
+            _fileOperations.CreateTextFileOnDesktopAsync(desiredCol, desiredRow, maxCols, maxRows, desiredBaseName, initialText);
 
         public UniTask<ComputerFileRecord> ClaimWebTextFileAsync(
-            string fileId, string destination, string fileName, string contents)
-        {
-            if (string.IsNullOrWhiteSpace(fileId))
-                throw new ArgumentException("A download file ID is required.", nameof(fileId));
-
-            var existing = FindFileRecord(fileId);
-            if (existing != null)
-                return UniTask.FromResult(existing);
-
-            if (destination != DesktopId && destination != DownloadsId)
-                throw new ArgumentException("Use the virtual desktop or Downloads.", nameof(destination));
-
-            var (column, row) = destination == DesktopId
-                ? FindNearestFreeDesktopCell(1, 0, 12, 7)
-                : (-1, -1);
-            return StoreTextFileAsync(destination, column, row, fileName, contents, fileId);
-        }
+            string fileId, string destination, string fileName, string contents) =>
+            _fileOperations.ClaimWebTextFileAsync(fileId, destination, fileName, contents);
 
         internal bool TryAddWebDownload(string id, string baseName, string extension, string text,
             string imageKey, string videoKey, string materialId, string packRecipeId, string packSummary,
-            string itemId = null)
-        {
-            if (FindFileRecord(id) != null)
-                return false;
+            string itemId = null) =>
+            _fileOperations.TryAddWebDownload(id, baseName, extension, text, imageKey, videoKey,
+                materialId, packRecipeId, packSummary, itemId);
 
-            string resolvedItemId = !string.IsNullOrWhiteSpace(itemId) ? itemId : materialId;
-            _files.Add(new ComputerFileRecord
-            {
-                Id = id,
-                ParentId = DownloadsId,
-                BaseName = MakeUniqueFileBaseName(DownloadsId, baseName, extension, excludeFileId: null),
-                Extension = extension,
-                TextContent = text,
-                ImageKey = imageKey,
-                VideoKey = videoKey,
-                ItemId = resolvedItemId,
-                MaterialId = materialId,
-                PackRecipeId = packRecipeId,
-                PackSummary = packSummary
-            });
-            Changed?.Invoke();
-            return true;
-        }
-
-        private async UniTask<ComputerFileRecord> StoreTextFileAsync(
-            string parent, int col, int row, string desiredBaseName, string initialText, string fileId = null)
-        {
-            string baseName = string.IsNullOrWhiteSpace(desiredBaseName) ? "文本文档" : desiredBaseName.Trim();
-            string uniqueBase = MakeUniqueFileBaseName(parent, baseName, ComputerFileExtensions.Txt, excludeFileId: null);
-
-            var record = new ComputerFileRecord
-            {
-                Id = fileId ?? Guid.NewGuid().ToString("N"),
-                ParentId = parent,
-                BaseName = uniqueBase,
-                Extension = ComputerFileExtensions.Txt,
-                IsBuiltIn = false,
-                IsCorrupted = false,
-                TextContent = initialText ?? string.Empty,
-                DesktopColumn = col,
-                DesktopRow = row
-            };
-            _files.Add(record);
-            Changed?.Invoke();
-            await _saveManager.CommitChangeAsync(parent == DesktopId ? "create desktop text file" : "create text file");
-            return record;
-        }
-
-        public async UniTask<ComputerFileRecord> CreateArchiveAsync(
+        public UniTask<ComputerFileRecord> CreateArchiveAsync(
             string parentId,
             string desiredBaseName,
             string packRecipeId,
@@ -537,121 +374,145 @@ namespace DesktopGame
             int maxCols = 12,
             int maxRows = 7,
             string consumeUserFolderId = null,
-            string itemId = null)
-        {
-            string parent = FolderExists(parentId) ? parentId : RootId;
-            string baseName = string.IsNullOrWhiteSpace(desiredBaseName) ? "压缩包" : desiredBaseName.Trim();
-            if (baseName.EndsWith(ComputerFileExtensions.Zip, StringComparison.OrdinalIgnoreCase))
-                baseName = baseName.Substring(0, baseName.Length - ComputerFileExtensions.Zip.Length).Trim();
-            if (string.IsNullOrEmpty(baseName))
-                baseName = "压缩包";
+            string itemId = null) =>
+            _archives.CreateArchiveAsync(parentId, desiredBaseName, packRecipeId, packSummary, subtitle,
+                desiredCol, desiredRow, maxCols, maxRows, consumeUserFolderId, itemId, consumeUserFolderId, null);
 
-            string uniqueBase = MakeUniqueFileBaseName(parent, baseName, ComputerFileExtensions.Zip, excludeFileId: null);
-
-            int col = -1;
-            int row = -1;
-            if (parent == DesktopId)
-            {
-                (col, row) = FindNearestFreeDesktopCell(desiredCol, desiredRow, maxCols, maxRows);
-            }
-
-            var record = new ComputerFileRecord
-            {
-                Id = Guid.NewGuid().ToString("N"),
-                ParentId = parent,
-                BaseName = uniqueBase,
-                Extension = ComputerFileExtensions.Zip,
-                IsBuiltIn = false,
-                IsCorrupted = false,
-                TextContent = packSummary ?? string.Empty,
-                Subtitle = subtitle ?? string.Empty,
-                PackRecipeId = packRecipeId ?? string.Empty,
-                PackSummary = packSummary ?? string.Empty,
-                ItemId = itemId,
-                DesktopColumn = col,
-                DesktopRow = row
-            };
-            _files.Add(record);
-
-            if (!string.IsNullOrEmpty(consumeUserFolderId) && FindUserFolderRecord(consumeUserFolderId) != null)
-            {
-                RemoveUserFolderTreeInMemory(consumeUserFolderId);
-            }
-
-            Changed?.Invoke();
-            await _saveManager.CommitChangeAsync("pack folder archive");
-            return record;
-        }
-
-        private void RemoveUserFolderTreeInMemory(string folderId)
-        {
-            var toRemove = new HashSet<string>(StringComparer.Ordinal) { folderId };
-            bool expanded;
-            do
-            {
-                expanded = false;
-                for (int i = 0; i < _userFolders.Count; i++)
-                {
-                    var f = _userFolders[i];
-                    if (!toRemove.Contains(f.Id) && toRemove.Contains(f.ParentId))
-                    {
-                        toRemove.Add(f.Id);
-                        expanded = true;
-                    }
-                }
-            } while (expanded);
-
-            _userFolders.RemoveAll(f => toRemove.Contains(f.Id));
-            // Keep built-in files safe (move back to Root if user moved them inside a deleted folder); remove user files inside deleted folders
-            for (int i = _files.Count - 1; i >= 0; i--)
-            {
-                if (!toRemove.Contains(_files[i].ParentId))
-                    continue;
-                if (_files[i].IsBuiltIn)
-                {
-                    _files[i].ParentId = RootId;
-                    _files[i].DesktopColumn = -1;
-                    _files[i].DesktopRow = -1;
-                }
-                else
-                {
-                    _files.RemoveAt(i);
-                }
-            }
-        }
+        internal UniTask<ComputerFileRecord> CreateArchiveAsync(
+            string parentId, string desiredBaseName, string packRecipeId, string packSummary, string subtitle,
+            int desiredCol, int desiredRow, int maxCols, int maxRows, string consumeUserFolderId, string itemId,
+            string sourceFolderId, IReadOnlyList<string> consumeFileIds) =>
+            _archives.CreateArchiveAsync(parentId, desiredBaseName, packRecipeId, packSummary, subtitle,
+                desiredCol, desiredRow, maxCols, maxRows, consumeUserFolderId, itemId, sourceFolderId, consumeFileIds);
 
         /// <summary>
         /// Renames a file and applies DesktopExplorer-style extension morphing via ComputerFileMorpher.
         /// </summary>
-        public async UniTask<ComputerRenameResult> RenameFileAsync(string fileId, string newFullName)
+        public UniTask<ComputerRenameResult> RenameFileAsync(string fileId, string newFullName) =>
+            _fileOperations.RenameFileAsync(fileId, newFullName);
+
+        public UniTask<ComputerFileRecord> CreateImageFileAsync(
+            string parentId,
+            string desiredBaseName,
+            string imageKey,
+            string subtitle = "",
+            string extension = ComputerFileExtensions.Png) =>
+            _fileOperations.CreateImageFileAsync(parentId, desiredBaseName, imageKey, subtitle, extension);
+
+        public UniTask<ComputerFileRecord> CreateMaterialFileAsync(
+            string parentId,
+            string desiredBaseName,
+            string extension,
+            string materialId,
+            string subtitle = "",
+            string imageKey = "",
+            string textContent = "",
+            int desiredCol = -1,
+            int desiredRow = -1,
+            int maxCols = 12,
+            int maxRows = 7) =>
+            _fileOperations.CreateMaterialFileAsync(parentId, desiredBaseName, extension, materialId, subtitle,
+                imageKey, textContent, desiredCol, desiredRow, maxCols, maxRows);
+
+        public UniTask<bool> UpdateFileTextAsync(
+            string fileId,
+            string newText,
+            bool applyCompilationResult = false,
+            string compiledMaterialId = "",
+            string compiledRuleId = "") =>
+            _fileOperations.UpdateFileTextAsync(fileId, newText, applyCompilationResult, compiledMaterialId, compiledRuleId);
+
+        internal void SetFileClipboard(string fileId, bool cut) =>
+            _clipboard.SetFileClipboard(fileId, cut);
+
+        internal bool CanPasteFile(string targetFolderId) => _clipboard.CanPasteFile(targetFolderId);
+
+        internal UniTask<ComputerFilePasteResult> PasteFileAsync(string targetFolderId) =>
+            _clipboard.PasteFileAsync(targetFolderId);
+
+        public UniTask<bool> MoveFileAsync(
+            string fileId,
+            string targetParentId,
+            int desiredCol = -1,
+            int desiredRow = -1,
+            int maxCols = 12,
+            int maxRows = 7) =>
+            _fileOperations.MoveFileAsync(fileId, targetParentId, desiredCol, desiredRow, maxCols, maxRows);
+
+        public UniTask<bool> DeleteFileAsync(string fileId) =>
+            _fileOperations.DeleteFileAsync(fileId);
+
+        internal (ComputerFileRecord Record, int Index) TakeArchiveForPet(string fileId) =>
+            _archives.TakeArchiveForPet(fileId);
+
+        internal void FinishPetArchiveConsumption(ComputerFileRecord record, int index, bool committed) =>
+            _archives.FinishPetArchiveConsumption(record, index, committed);
+
+        public ComputerFileSystemSaveState CaptureState() =>
+            ComputerFileSystemSnapshotMapper.Capture(_userFolders, FilesIncludingPendingCreation, _archives.PetConsumedDemoArchive);
+
+        public void RestoreState(ComputerFileSystemSaveState state)
         {
-            string trimmed = newFullName?.Trim();
-            if (!IsValidRename(trimmed))
-                return ComputerRenameResult.InvalidName;
-
-            var record = FindFileRecord(fileId);
-            if (record == null)
-                return ComputerRenameResult.Unavailable;
-
-            ComputerFileExtensions.SplitFileName(trimmed, record.Extension, out string newBase, out string newExt);
-            string uniqueBase = MakeUniqueFileBaseName(record.ParentId, newBase, newExt, excludeFileId: record.Id);
-
-            bool nameChanged = !string.Equals(record.BaseName, uniqueBase, StringComparison.Ordinal);
-            bool extChanged = !string.Equals(record.Extension, newExt, StringComparison.OrdinalIgnoreCase);
-            if (!nameChanged && !extChanged)
-                return ComputerRenameResult.Success;
-
-            if (extChanged)
-                ComputerFileMorpher.ApplyExtensionConversion(record, newExt);
-
-            record.BaseName = uniqueBase;
-            record.Extension = newExt;
-            Changed?.Invoke();
-            return await _saveManager.CommitChangeAsync("rename file")
-                ? ComputerRenameResult.Success : ComputerRenameResult.SaveFailed;
+            _clipboard.Clear();
+            _archives.PetConsumedDemoArchive = state?.PetConsumedDemoArchive == true;
+            ComputerFileSystemSnapshotMapper.Restore(state, BuiltInFolders, _userFolders, _files, _archives.PetConsumedDemoArchive);
+            NotifyChanged();
         }
 
-        private static bool IsValidRename(string name)
+        internal void NotifyChanged()
+        {
+            if (_pendingCreation != null)
+                _deferredChange = true;
+            else
+                Changed?.Invoke();
+        }
+
+        // The queue owns this record until the write succeeds. Public reads only use _files.
+        internal void StageFileCreation(ComputerFileRecord record) => _pendingCreation = record;
+
+        internal bool IsPendingFileId(string fileId) => _pendingCreation != null && _pendingCreation.Id == fileId;
+
+        internal UniTask<bool> CommitAsync(string reason)
+        {
+            NotifyChanged();
+            return _saveManager?.CommitChangeAsync(reason) ?? UniTask.FromResult(true);
+        }
+
+        internal UniTask<bool> CommitFileCreationAsync(string reason, Func<bool> tryApply, Action rollback = null)
+        {
+            void PublishCreation()
+            {
+                _files.Add(_pendingCreation);
+                _pendingCreation = null;
+                _deferredChange = false;
+                NotifyChanged();
+            }
+
+            void Rollback()
+            {
+                _pendingCreation = null;
+                rollback?.Invoke();
+                // An independent edit may have requested a refresh while the capture was being saved.
+                if (_deferredChange)
+                {
+                    _deferredChange = false;
+                    NotifyChanged();
+                }
+            }
+
+            if (_saveManager != null)
+                return _saveManager.CommitChangeAsync(reason, tryApply, Rollback, PublishCreation);
+
+            bool committed = tryApply();
+            if (committed)
+                PublishCreation();
+            return UniTask.FromResult(committed);
+        }
+
+        internal bool TryRemoveUserFolderTree(string folderId, List<Action> undo = null) =>
+            _folderOperations.TryRemoveUserFolderTree(folderId, undo);
+
+        internal static bool IsValidRename(string name)
         {
             if (string.IsNullOrEmpty(name) || name.EndsWith(".", StringComparison.Ordinal))
                 return false;
@@ -664,470 +525,7 @@ namespace DesktopGame
             return true;
         }
 
-        public async UniTask<ComputerFileRecord> CreateImageFileAsync(
-            string parentId,
-            string desiredBaseName,
-            string imageKey,
-            string subtitle = "",
-            string extension = ComputerFileExtensions.Png)
-        {
-            string parent = FolderExists(parentId) ? parentId : DownloadsId;
-            string normExt = ComputerFileExtensions.NormalizeExtension(string.IsNullOrWhiteSpace(extension) ? ComputerFileExtensions.Png : extension);
-            if (ComputerFileExtensions.ResolveKind(normExt) != ComputerFileKind.Image)
-                normExt = ComputerFileExtensions.Png;
-
-            string baseName = string.IsNullOrWhiteSpace(desiredBaseName) ? "聊天图片" : desiredBaseName.Trim();
-            if (baseName.EndsWith(ComputerFileExtensions.Png, StringComparison.OrdinalIgnoreCase) ||
-                baseName.EndsWith(ComputerFileExtensions.Jpg, StringComparison.OrdinalIgnoreCase) ||
-                baseName.EndsWith(ComputerFileExtensions.Img, StringComparison.OrdinalIgnoreCase))
-            {
-                baseName = baseName.Substring(0, baseName.Length - 4).Trim();
-            }
-            if (string.IsNullOrEmpty(baseName))
-                baseName = "聊天图片";
-
-            string uniqueBase = MakeUniqueFileBaseName(parent, baseName, normExt, excludeFileId: null);
-
-            var record = new ComputerFileRecord
-            {
-                Id = Guid.NewGuid().ToString("N"),
-                ParentId = parent,
-                BaseName = uniqueBase,
-                Extension = normExt,
-                IsBuiltIn = false,
-                IsCorrupted = false,
-                ImageKey = imageKey ?? string.Empty,
-                Subtitle = subtitle ?? string.Empty,
-                DesktopColumn = -1,
-                DesktopRow = -1
-            };
-            _files.Add(record);
-            Changed?.Invoke();
-            await _saveManager.CommitChangeAsync("download image file");
-            return record;
-        }
-
-        public async UniTask<ComputerFileRecord> CreateMaterialFileAsync(
-            string parentId,
-            string desiredBaseName,
-            string extension,
-            string materialId,
-            string subtitle = "",
-            string imageKey = "",
-            string textContent = "",
-            int desiredCol = -1,
-            int desiredRow = -1,
-            int maxCols = 12,
-            int maxRows = 7)
-        {
-            string parent = FolderExists(parentId) ? parentId : RootId;
-            string normExt = ComputerFileExtensions.NormalizeExtension(string.IsNullOrWhiteSpace(extension) ? ComputerFileExtensions.Txt : extension);
-            string baseName = string.IsNullOrWhiteSpace(desiredBaseName) ? "素材文件" : desiredBaseName.Trim();
-            string uniqueBase = MakeUniqueFileBaseName(parent, baseName, normExt, excludeFileId: null);
-
-            int col = -1;
-            int row = -1;
-            if (parent == DesktopId)
-                (col, row) = FindNearestFreeDesktopCell(desiredCol, desiredRow, maxCols, maxRows);
-
-            var record = new ComputerFileRecord
-            {
-                Id = Guid.NewGuid().ToString("N"),
-                ParentId = parent,
-                BaseName = uniqueBase,
-                Extension = normExt,
-                IsBuiltIn = false,
-                IsCorrupted = false,
-                TextContent = textContent ?? string.Empty,
-                ImageKey = imageKey ?? string.Empty,
-                Subtitle = subtitle ?? string.Empty,
-                ItemId = materialId?.Trim() ?? string.Empty,
-                MaterialId = materialId?.Trim() ?? string.Empty,
-                DesktopColumn = col,
-                DesktopRow = row
-            };
-            _files.Add(record);
-            Changed?.Invoke();
-            await _saveManager.CommitChangeAsync("create material file");
-            return record;
-        }
-
-        public async UniTask<bool> UpdateFileTextAsync(
-            string fileId,
-            string newText,
-            bool applyCompilationResult = false,
-            string compiledMaterialId = "",
-            string compiledRuleId = "")
-        {
-            var record = FindFileRecord(fileId);
-            if (record == null)
-                return false;
-
-            string safeText = newText ?? string.Empty;
-            string nextItem = applyCompilationResult ? (compiledMaterialId?.Trim() ?? string.Empty) : record.ItemId;
-            string nextMat = applyCompilationResult ? (compiledMaterialId?.Trim() ?? string.Empty) : record.MaterialId;
-            string nextRule = applyCompilationResult ? (compiledRuleId?.Trim() ?? string.Empty) : record.CompiledRuleId;
-
-            bool textSame = string.Equals(record.TextContent ?? string.Empty, safeText, StringComparison.Ordinal);
-            bool itemSame = string.Equals(record.ItemId ?? string.Empty, nextItem ?? string.Empty, StringComparison.Ordinal);
-            bool matSame = string.Equals(record.MaterialId ?? string.Empty, nextMat ?? string.Empty, StringComparison.Ordinal);
-            bool ruleSame = string.Equals(record.CompiledRuleId ?? string.Empty, nextRule ?? string.Empty, StringComparison.Ordinal);
-            if (textSame && itemSame && matSame && ruleSame)
-                return true;
-
-            record.TextContent = safeText;
-            if (applyCompilationResult)
-            {
-                record.ItemId = nextItem;
-                record.MaterialId = nextMat;
-                record.CompiledRuleId = nextRule;
-            }
-            Changed?.Invoke();
-            return await _saveManager.CommitChangeAsync("edit file text");
-        }
-
-        internal void SetFileClipboard(string fileId, bool cut)
-        {
-            if (FindFileRecord(fileId) == null)
-                return;
-
-            _clipboardFileId = fileId;
-            _clipboardCut = cut;
-        }
-
-        internal bool CanPasteFile(string targetFolderId) => GetPasteSource(targetFolderId) != null;
-
-        internal async UniTask<ComputerFilePasteResult> PasteFileAsync(string targetFolderId)
-        {
-            var source = GetPasteSource(targetFolderId);
-            if (source == null)
-                return ComputerFilePasteResult.Unavailable;
-
-            bool saved;
-            if (_clipboardCut)
-            {
-                // MoveFileAsync updates the current game before attempting to save.
-                _clipboardFileId = null;
-                _clipboardCut = false;
-                saved = await MoveFileAsync(source.Id, targetFolderId);
-            }
-            else
-            {
-                var copy = CloneFileRecord(source);
-                if (source.IsBuiltIn && source.Id == "note" && string.IsNullOrWhiteSpace(copy.ItemId))
-                {
-                    copy.ItemId = "txt_note_builtin";
-                    copy.MaterialId = "txt_note_builtin";
-                }
-                copy.Id = Guid.NewGuid().ToString("N");
-                copy.ParentId = targetFolderId;
-                copy.BaseName = MakeUniqueFileBaseName(targetFolderId, source.BaseName, source.Extension, excludeFileId: null);
-                copy.IsBuiltIn = false;
-                (copy.DesktopColumn, copy.DesktopRow) = targetFolderId == DesktopId
-                    ? FindNearestFreeDesktopCell(1, 0, 12, 7)
-                    : (-1, -1);
-                _files.Add(copy);
-                Changed?.Invoke();
-                saved = await _saveManager.CommitChangeAsync("copy file");
-            }
-
-            return saved ? ComputerFilePasteResult.Success : ComputerFilePasteResult.SaveFailed;
-        }
-
-        private ComputerFileRecord GetPasteSource(string targetFolderId)
-        {
-            if (_clipboardFileId == null || !FolderExists(targetFolderId))
-                return null;
-
-            var source = FindFileRecord(_clipboardFileId);
-            return _clipboardCut && source?.ParentId == targetFolderId ? null : source;
-        }
-
-        public async UniTask<bool> MoveFileAsync(
-            string fileId,
-            string targetParentId,
-            int desiredCol = -1,
-            int desiredRow = -1,
-            int maxCols = 12,
-            int maxRows = 7)
-        {
-            if (!CanMoveFile(fileId, targetParentId))
-                return false;
-
-            var record = FindFileRecord(fileId);
-            if (record == null)
-                return false;
-
-            if (targetParentId == DesktopId)
-            {
-                var (col, row) = FindNearestFreeDesktopCell(desiredCol, desiredRow, maxCols, maxRows, excludeId: record.Id);
-                bool sameParent = string.Equals(record.ParentId, DesktopId, StringComparison.Ordinal);
-                if (sameParent && record.DesktopColumn == col && record.DesktopRow == row)
-                    return true;
-
-                if (!sameParent)
-                    record.BaseName = MakeUniqueFileBaseName(DesktopId, record.BaseName, record.Extension, excludeFileId: record.Id);
-
-                record.ParentId = DesktopId;
-                record.DesktopColumn = col;
-                record.DesktopRow = row;
-                Changed?.Invoke();
-                return await _saveManager.CommitChangeAsync("move file to desktop");
-            }
-            else
-            {
-                if (string.Equals(record.ParentId, targetParentId, StringComparison.Ordinal))
-                    return true;
-
-                record.BaseName = MakeUniqueFileBaseName(targetParentId, record.BaseName, record.Extension, excludeFileId: record.Id);
-                record.ParentId = targetParentId;
-                record.DesktopColumn = -1;
-                record.DesktopRow = -1;
-                Changed?.Invoke();
-                return await _saveManager.CommitChangeAsync("move file");
-            }
-        }
-
-        public async UniTask<bool> DeleteFileAsync(string fileId)
-        {
-            var record = FindFileRecord(fileId);
-            if (record == null || record.IsBuiltIn)
-                return false;
-
-            _files.Remove(record);
-            Changed?.Invoke();
-            return await _saveManager.CommitChangeAsync("delete file");
-        }
-
-        internal (ComputerFileRecord Record, int Index) TakeArchiveForPet(string fileId)
-        {
-            var record = FindFileRecord(fileId);
-            if (record == null || record.IsBuiltIn || ComputerFileMorpher.GetEffectiveKind(record) != ComputerFileKind.Archive)
-                return (null, -1);
-
-            int index = _files.IndexOf(record);
-            _files.RemoveAt(index);
-            if (record.Id == ComputerDefaultFilesCatalog.DemoPetArchiveId)
-                _petConsumedDemoArchive = true;
-            return (record, index);
-        }
-
-        internal void FinishPetArchiveConsumption(ComputerFileRecord record, int index, bool committed)
-        {
-            if (record == null)
-                return;
-            if (committed)
-                Changed?.Invoke();
-            else
-            {
-                if (record.Id == ComputerDefaultFilesCatalog.DemoPetArchiveId)
-                    _petConsumedDemoArchive = false;
-                _files.Insert(Math.Min(index, _files.Count), record);
-            }
-        }
-
-        private static ComputerFileEntry ToEntry(ComputerFileRecord rec)
-        {
-            string resolvedItemId = !string.IsNullOrEmpty(rec.ItemId) ? rec.ItemId : rec.MaterialId;
-            return new ComputerFileEntry(
-                rec.Id,
-                rec.ParentId,
-                rec.BaseName,
-                rec.Extension,
-                ComputerFileMorpher.GetEffectiveKind(rec),
-                rec.IsBuiltIn,
-                rec.TextContent ?? string.Empty,
-                rec.ImageKey ?? string.Empty,
-                rec.Subtitle ?? string.Empty,
-                rec.DesktopColumn,
-                rec.DesktopRow,
-                rec.PackRecipeId ?? string.Empty,
-                rec.PackSummary ?? string.Empty,
-                rec.MaterialId ?? string.Empty,
-                rec.CompiledRuleId ?? string.Empty,
-                rec.VideoKey ?? string.Empty,
-                resolvedItemId);
-        }
-
-        // ==================== Persistence ====================
-
-        public ComputerFileSystemSaveState CaptureState()
-        {
-            var folderCopy = new List<ComputerFolderRecord>(_userFolders.Count);
-            for (int i = 0; i < _userFolders.Count; i++)
-            {
-                var f = _userFolders[i];
-                folderCopy.Add(new ComputerFolderRecord
-                {
-                    Id = f.Id,
-                    ParentId = f.ParentId,
-                    Name = f.Name,
-                    DesktopColumn = f.DesktopColumn,
-                    DesktopRow = f.DesktopRow
-                });
-            }
-
-            var fileCopy = new List<ComputerFileRecord>(_files.Count);
-            for (int i = 0; i < _files.Count; i++)
-                fileCopy.Add(CloneFileRecord(_files[i]));
-
-            return new ComputerFileSystemSaveState
-            {
-                Folders = folderCopy,
-                Files = fileCopy,
-                PetConsumedDemoArchive = _petConsumedDemoArchive
-            };
-        }
-
-        public void RestoreState(ComputerFileSystemSaveState state)
-        {
-            _clipboardFileId = null;
-            _clipboardCut = false;
-            _userFolders.Clear();
-            _files.Clear();
-            _petConsumedDemoArchive = state?.PetConsumedDemoArchive == true;
-
-            var validFolderIds = new HashSet<string>(StringComparer.Ordinal) { RootId };
-            for (int i = 0; i < BuiltInFolders.Length; i++)
-                validFolderIds.Add(BuiltInFolders[i].Id);
-
-            if (state?.Folders != null)
-            {
-                var pending = new List<ComputerFolderRecord>();
-                var seen = new HashSet<string>(validFolderIds, StringComparer.Ordinal);
-                for (int i = 0; i < state.Folders.Count; i++)
-                {
-                    var raw = state.Folders[i];
-                    if (raw == null || string.IsNullOrWhiteSpace(raw.Id) || string.IsNullOrWhiteSpace(raw.Name))
-                        continue;
-                    string id = raw.Id.Trim();
-                    if (!seen.Add(id))
-                        continue;
-                    pending.Add(new ComputerFolderRecord
-                    {
-                        Id = id,
-                        ParentId = string.IsNullOrWhiteSpace(raw.ParentId) ? RootId : raw.ParentId.Trim(),
-                        Name = raw.Name.Trim(),
-                        DesktopColumn = raw.DesktopColumn,
-                        DesktopRow = raw.DesktopRow
-                    });
-                }
-
-                bool addedAny;
-                do
-                {
-                    addedAny = false;
-                    for (int i = pending.Count - 1; i >= 0; i--)
-                    {
-                        var candidate = pending[i];
-                        if (validFolderIds.Contains(candidate.ParentId))
-                        {
-                            _userFolders.Add(candidate);
-                            validFolderIds.Add(candidate.Id);
-                            pending.RemoveAt(i);
-                            addedAny = true;
-                        }
-                    }
-                } while (addedAny);
-            }
-
-            var seenFileIds = new HashSet<string>(StringComparer.Ordinal);
-            if (state?.Files != null && state.Files.Count > 0)
-            {
-                for (int i = 0; i < state.Files.Count; i++)
-                {
-                    var raw = state.Files[i];
-                    if (raw == null || string.IsNullOrWhiteSpace(raw.Id))
-                        continue;
-                    string id = raw.Id.Trim();
-                    if (!seenFileIds.Add(id))
-                        continue;
-
-                    var copy = CloneFileRecord(raw);
-                    copy.Id = id;
-                    copy.ParentId = !string.IsNullOrWhiteSpace(copy.ParentId) && validFolderIds.Contains(copy.ParentId)
-                        ? copy.ParentId
-                        : RootId;
-                    if (string.IsNullOrWhiteSpace(copy.BaseName))
-                        copy.BaseName = "未命名";
-                    copy.Extension = ComputerFileExtensions.NormalizeExtension(
-                        string.IsNullOrWhiteSpace(copy.Extension) ? ComputerFileExtensions.Txt : copy.Extension);
-                    ComputerDefaultFilesCatalog.MigrateLegacyRecord(copy);
-                    _files.Add(copy);
-                }
-            }
-
-            // Ensure all default built-in files exist (seamless upgrade for older saves)
-            EnsureDefaultFilesPresent(seenFileIds);
-
-            // Normalize desktop grid positions across both desktop folders and desktop files
-            DesktopGridAllocator.NormalizePositions(_userFolders, _files);
-
-            Changed?.Invoke();
-        }
-
-        private void SeedDefaultFiles()
-        {
-            _files.Clear();
-            EnsureDefaultFilesPresent(new HashSet<string>(StringComparer.Ordinal));
-        }
-
-        private void EnsureDefaultFilesPresent(HashSet<string> existingIds)
-        {
-            var defaults = ComputerDefaultFilesCatalog.CreateDefaultFiles();
-            for (int i = 0; i < defaults.Count; i++)
-            {
-                if (_petConsumedDemoArchive && defaults[i].Id == ComputerDefaultFilesCatalog.DemoPetArchiveId)
-                    continue;
-                if (existingIds.Add(defaults[i].Id))
-                    _files.Add(defaults[i]);
-            }
-        }
-
-        private static ComputerFileRecord CloneFileRecord(ComputerFileRecord src)
-        {
-            var cross = new List<ComputerFileCrossPayload>();
-            if (src.CrossPayloads != null)
-            {
-                for (int i = 0; i < src.CrossPayloads.Count; i++)
-                {
-                    var p = src.CrossPayloads[i];
-                    if (p == null) continue;
-                    cross.Add(new ComputerFileCrossPayload
-                    {
-                        Extension = p.Extension,
-                        TextContent = p.TextContent,
-                        ImageKey = p.ImageKey,
-                        VideoKey = p.VideoKey,
-                        Subtitle = p.Subtitle
-                    });
-                }
-            }
-
-            return new ComputerFileRecord
-            {
-                Id = src.Id,
-                ParentId = src.ParentId,
-                BaseName = src.BaseName,
-                Extension = src.Extension,
-                IsBuiltIn = src.IsBuiltIn,
-                IsCorrupted = src.IsCorrupted,
-                TextContent = src.TextContent,
-                ImageKey = src.ImageKey,
-                VideoKey = src.VideoKey,
-                Subtitle = src.Subtitle,
-                PackRecipeId = src.PackRecipeId,
-                PackSummary = src.PackSummary,
-                ItemId = src.ItemId,
-                MaterialId = src.MaterialId,
-                CompiledRuleId = src.CompiledRuleId,
-                DesktopColumn = src.DesktopColumn,
-                DesktopRow = src.DesktopRow,
-                CrossPayloads = cross
-            };
-        }
-
-        private ComputerFolderRecord FindUserFolderRecord(string folderId)
+        internal ComputerFolderRecord FindUserFolderRecord(string folderId)
         {
             for (int i = 0; i < _userFolders.Count; i++)
             {
@@ -1137,7 +535,7 @@ namespace DesktopGame
             return null;
         }
 
-        private ComputerFileRecord FindFileRecord(string fileId)
+        internal ComputerFileRecord FindFileRecord(string fileId)
         {
             for (int i = 0; i < _files.Count; i++)
             {
@@ -1145,63 +543,6 @@ namespace DesktopGame
                     return _files[i];
             }
             return null;
-        }
-
-        private string MakeUniqueFolderName(string parentId, string desiredName, string excludeFolderId)
-        {
-            var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            for (int i = 0; i < BuiltInFolders.Length; i++)
-            {
-                if (string.Equals(BuiltInFolders[i].ParentId, parentId, StringComparison.Ordinal))
-                    used.Add(BuiltInFolders[i].Name);
-            }
-            for (int i = 0; i < _userFolders.Count; i++)
-            {
-                var f = _userFolders[i];
-                if (string.Equals(f.ParentId, parentId, StringComparison.Ordinal) &&
-                    !string.Equals(f.Id, excludeFolderId, StringComparison.Ordinal))
-                    used.Add(f.Name);
-            }
-
-            if (!used.Contains(desiredName))
-                return desiredName;
-
-            for (int suffix = 2; suffix < 1000; suffix++)
-            {
-                string candidate = $"{desiredName} ({suffix})";
-                if (!used.Contains(candidate))
-                    return candidate;
-            }
-
-            return $"{desiredName}_{Guid.NewGuid().ToString("N").Substring(0, 4)}";
-        }
-
-        private string MakeUniqueFileBaseName(string parentId, string desiredBaseName, string extension, string excludeFileId)
-        {
-            string normExt = ComputerFileExtensions.NormalizeExtension(extension);
-            var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            for (int i = 0; i < _files.Count; i++)
-            {
-                var f = _files[i];
-                if (string.Equals(f.ParentId, parentId, StringComparison.Ordinal) &&
-                    string.Equals(f.Extension, normExt, StringComparison.OrdinalIgnoreCase) &&
-                    !string.Equals(f.Id, excludeFileId, StringComparison.Ordinal))
-                {
-                    used.Add(f.BaseName);
-                }
-            }
-
-            if (!used.Contains(desiredBaseName))
-                return desiredBaseName;
-
-            for (int suffix = 2; suffix < 1000; suffix++)
-            {
-                string candidate = $"{desiredBaseName} ({suffix})";
-                if (!used.Contains(candidate))
-                    return candidate;
-            }
-
-            return $"{desiredBaseName}_{Guid.NewGuid().ToString("N").Substring(0, 4)}";
         }
     }
 }

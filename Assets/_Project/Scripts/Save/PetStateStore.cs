@@ -66,8 +66,8 @@ namespace DesktopGame
             _registration?.Dispose();
         }
 
-        internal UniTask<bool> CommitChangeAsync(string context = null) =>
-            _saveManager.CommitChangeAsync(context);
+        internal UniTask<bool> CommitChangeAsync(string context, Func<bool> tryApply, Action rollback) =>
+            _saveManager.CommitChangeAsync(context, tryApply, rollback);
 
         /// <summary>
         /// Applies edited radial slots in memory and commits via GameSaveManager.
