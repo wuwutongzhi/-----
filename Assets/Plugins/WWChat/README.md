@@ -15,7 +15,7 @@ WWChat 专为 **LINE / JINE（主播女孩重度依赖）/ 贴纸互动养成** 
 - **`ChatService`**：纯 C# 多频道并发状态机，支持 `TryTriggerEvent(eventKey)`、`IChatExternalContext`（读写 Flag/Stat 与派发 `OnSignal`）、`IChatAudioPlayer`（可选 `SoundCueId` + `AudioClip` 回退路由到 `WWAudio`）、以及 `CaptureState()` / `RestoreState()` 完整存档。
 - **通用附件消息（`ChatMessageKind.Attachment`）**：通过 `ChatAttachmentData` 携带透明 `Key` / `Title` / `Subtitle` / `Category` / `Icon`，零耦合 `WWItem` 或业务文件系统。
 - **编辑器外部 Key 同步**：项目 Editor 可实现 `IChatExternalKeyProvider` 注入事件、Flag、Stat、Signal、AudioCue 与附件 Key 下拉与静态校验。
-- **`ChatController` + `ChatDefaultView`**：开箱即用的场景宿主与 UI Toolkit 聊天窗口视图；接入自定义 UI（如桌面窗口 App）时直接订阅 `ChatService` 事件即可。
+- **`ChatController`**：提供场景宿主。自定义 UI 可以订阅 `ChatService` 的事件来展示聊天内容。
 
 ## 职责边界与测试
 

@@ -11,7 +11,6 @@ WWDialogue 专为 3D/2D 场景角色互动、拾取反馈、桌宠与环境叙�
 | `DialogueTriggerSource` (`WWDialogue/Dialogue Trigger`) | **挂在任意触发点**（拾取物、门、机关、NPC、区域） | 支持 4 种模式：**直连会话**（拾取物推荐）、**内联台词**（零资产写几句旁白/吐槽）、**角色互动池**、**事件键**。 |
 | `DialogueWorldAnchor` | 场景任意 3D 位置 | 为「3D 世界空间字（米塔风格）」提供具名锚点。 |
 | `DialogueSceneController` | 场景宿主物体 | 协调 `DialogueService`、自动驱动 Actor 演出、按展示形式路由给对应 `IDialoguePresentationView`，并处理非阻塞自动推进计时。 |
-| `DialogueDefaultView` | 场景 UI 物体 | 内置 UI Toolkit 视图，原生支持 **底部对话框**、**内心独白**、**轻字幕/边走边聊** 三种形式切换。 |
 
 ## 编辑器核心特性（`WW/Dialogue/对话编辑器`）
 
