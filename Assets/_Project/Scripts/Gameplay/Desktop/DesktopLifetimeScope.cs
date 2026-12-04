@@ -148,6 +148,17 @@ namespace DesktopGame
                 }
             }
 
+            builder.Register(container => new PetDialogueController(
+                container.Resolve<PetWorldStage>(),
+                container.Resolve<DesktopPetGrowth>(),
+                container.Resolve<PetStateStore>(),
+                _vivianDialogueDatabase != null ? container.Resolve<DialogueService>() : null,
+                resolvedVivian,
+                resolvedVivian != null && _petStage != null ? container.Resolve<VivianDialogueActor>() : null),
+                Lifetime.Transient);
+            builder.Register<PetRadialMenuController>(Lifetime.Transient);
+            builder.Register<PetGiftAndFeedHandler>(Lifetime.Transient);
+
             if (_vivianChatDatabase != null)
             {
                 builder.Register(container =>

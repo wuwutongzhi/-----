@@ -103,6 +103,13 @@ namespace DesktopGame
                 EventSystem.current.SetSelectedGameObject(_rows[0].gameObject);
         }
 
+        internal void ClearCommands()
+        {
+            foreach (var row in _rows)
+                if (row != null)
+                    row.onClick.RemoveAllListeners();
+        }
+
         private Button AddRow()
         {
             var row = Instantiate(_rowTemplate, _rowsRoot);

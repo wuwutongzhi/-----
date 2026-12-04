@@ -150,16 +150,6 @@ namespace DesktopGame
         public bool IsSettingsVisible => _settingsPanel != null && _settingsPanel.activeSelf;
         public bool IsAnySubPanelVisible => IsEditorVisible || IsOutfitVisible || IsSettingsVisible;
 
-        private void Awake()
-        {
-            BindHoverTooltips();
-        }
-
-        private void OnDestroy()
-        {
-            UnbindHoverTooltips();
-        }
-
         private void OnDisable() => RestoreMenuFocus();
 
         private void Update()
@@ -174,7 +164,7 @@ namespace DesktopGame
             _dialogueBubble.localScale = Vector3.one * _bubbleScale;
         }
 
-        private void BindHoverTooltips()
+        internal void BindHoverTooltips()
         {
             if (_hoverBound || _allHoverWedges == null)
                 return;
@@ -187,7 +177,7 @@ namespace DesktopGame
             }
         }
 
-        private void UnbindHoverTooltips()
+        internal void UnbindHoverTooltips()
         {
             if (!_hoverBound || _allHoverWedges == null)
                 return;
@@ -388,7 +378,6 @@ namespace DesktopGame
             if (_radialMenu == null)
                 return;
 
-            BindHoverTooltips();
             HideCompactMenu();
             HideAllSubPanels();
             HideTooltip();
@@ -431,6 +420,12 @@ namespace DesktopGame
             if (_compactMenu != null)
                 _compactMenu.gameObject.SetActive(false);
             SyncBackdrop();
+        }
+
+        internal void ClearCompactMenuCommands()
+        {
+            if (_compactMenu != null)
+                _compactMenu.ClearCommands();
         }
 
         public void SetRadialMenuAvailability(bool actions, bool speech, bool growth, bool settings, bool rotation, bool outfit)
